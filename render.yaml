@@ -1,0 +1,17 @@
+# Render Blueprint: one free web service that runs the FastAPI backend and serves the React UI.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: links-app
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && npm ci --prefix frontend && npm run build --prefix frontend
+    startCommand: uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Both values are secrets: Render asks you for them when you create the Blueprint.
+      - key: DATABASE_URL # Neon connection string, e.g. postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require
+        sync: false
+      - key: API_KEY # Any long random string; the UI and the iOS Share Extension send it in the X-API-Key header
+        sync: false

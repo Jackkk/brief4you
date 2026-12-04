@@ -1,0 +1,121 @@
+import re
+import time
+
+from .conftest import AUTH
+
+ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+def create(client, url="https://www.youtube.com/watch?v=dQw4w9WgXcQ", title=None):
+    body = {"url": url}
+    if title is not None:
+        body["title"] = title
+    return client.post("/api/links", json=body, headers=AUTH)
+
+
+def test_health_needs_no_key(client):
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json() == {"status": "ok"}
+
+
+def test_missing_or_wrong_key_is_401(client):
+    assert client.get("/api/links").status_code == 401
+    assert client.get("/api/links", headers={"X-API-Key": "nope"}).status_code == 401
+    assert client.post("/api/links", json={"url": "https://a.com"}).status_code == 401
+    # Auth is checked before body validation.
+    assert client.post("/api/links", json={"url": "bad"}).status_code == 401
+    assert client.delete("/api/links/1").status_code == 401
+
+
+def test_api_key_unset_on_server_rejects_everything(client, monkeypatch):
+    monkeypatch.delenv("API_KEY")
+    assert client.get("/api/links", headers=AUTH).status_code == 401
+    assert client.get("/api/links", headers={"X-API-Key": ""}).status_code == 401
+
+
+def test_create_and_get(client):
+    r = create(client, title="Never gonna")
+    assert r.status_code == 201
+    link = r.json()
+    assert set(link) == {"id", "url", "title", "created_at", "updated_at"}
+    assert link["url"] == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    assert link["title"] == "Never gonna"
+    assert ISO_Z.match(link["created_at"]) and ISO_Z.match(link["updated_at"])
+
+    r = client.get(f"/api/links/{link['id']}", headers=AUTH)
+    assert r.status_code == 200
+    assert r.json() == link
+
+
+def test_create_without_title_gives_null(client):
+    r = create(client, url="http://example.com/page")
+    assert r.status_code == 201
+    assert r.json()["title"] is None
+
+
+def test_create_rejects_non_http_urls(client):
+    for bad in ["not a url", "ftp://example.com/file", "javascript:alert(1)", "https://", ""]:
+        assert create(client, url=bad).status_code == 422, bad
+    assert client.post("/api/links", json={}, headers=AUTH).status_code == 422
+    assert client.post("/api/links", json={"url": 123}, headers=AUTH).status_code == 422
+
+
+def test_list_is_newest_first(client):
+    first = create(client, url="https://a.com").json()
+    second = create(client, url="https://b.com").json()
+    r = client.get("/api/links", headers=AUTH)
+    assert r.status_code == 200
+    assert [l["id"] for l in r.json()] == [second["id"], first["id"]]
+
+
+def test_update_partial(client):
+    link = create(client, title="old").json()
+    time.sleep(1.1)
+    r = client.put(f"/api/links/{link['id']}", json={"title": "new"}, headers=AUTH)
+    assert r.status_code == 200
+    updated = r.json()
+    assert updated["title"] == "new"
+    assert updated["url"] == link["url"]
+    assert updated["created_at"] == link["created_at"]
+    assert updated["updated_at"] > link["updated_at"]
+
+    r = client.put(f"/api/links/{link['id']}", json={"url": "https://youtu.be/xyz"}, headers=AUTH)
+    assert r.json()["url"] == "https://youtu.be/xyz"
+    assert r.json()["title"] == "new"
+
+    r = client.put(f"/api/links/{link['id']}", json={"title": None}, headers=AUTH)
+    assert r.json()["title"] is None
+
+
+def test_update_validation(client):
+    link = create(client).json()
+    assert client.put(f"/api/links/{link['id']}", json={"url": "mailto:x@y.z"}, headers=AUTH).status_code == 422
+    assert client.put(f"/api/links/{link['id']}", json={"url": None}, headers=AUTH).status_code == 422
+
+
+def test_delete(client):
+    link = create(client).json()
+    r = client.delete(f"/api/links/{link['id']}", headers=AUTH)
+    assert r.status_code == 204
+    assert r.content == b""
+    assert client.get(f"/api/links/{link['id']}", headers=AUTH).status_code == 404
+
+
+def test_unknown_id_is_404(client):
+    assert client.get("/api/links/9999", headers=AUTH).status_code == 404
+    assert client.put("/api/links/9999", json={"title": "x"}, headers=AUTH).status_code == 404
+    assert client.delete("/api/links/9999", headers=AUTH).status_code == 404
+
+
+def test_cors_preflight(client):
+    r = client.options(
+        "/api/links",
+        headers={
+            "Origin": "https://example.com",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "X-API-Key, Content-Type",
+        },
+    )
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] in ("*", "https://example.com")

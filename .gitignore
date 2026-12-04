@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+
+# Node / build output
+node_modules/
+frontend/dist/
+
+# Local secrets
+.env
+
+.DS_Store
