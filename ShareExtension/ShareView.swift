@@ -145,6 +145,10 @@ struct ShareView: View {
                     analysisSections(link.analysis?.sections ?? [])
                 case .error:
                     analysisFailed(link)
+                    // A failed re-analysis keeps the previous result, so show it below the error.
+                    if let sections = link.analysis?.sections, !sections.isEmpty {
+                        analysisSections(sections)
+                    }
                 }
             }
         }
