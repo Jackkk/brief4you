@@ -10,8 +10,15 @@ services:
     healthCheckPath: /health
     autoDeploy: true
     envVars:
-      # Both values are secrets: Render asks you for them when you create the Blueprint.
+      # Secrets (sync: false): Render asks for them when you create the Blueprint.
+      # On an existing service, add them in Render -> your service -> Environment (see README).
       - key: DATABASE_URL # Neon connection string, e.g. postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require
         sync: false
       - key: API_KEY # Any long random string; the UI and the iOS Share Extension send it in the X-API-Key header
         sync: false
+      - key: TRANSCRIPT_API_KEY # From https://transcriptapi.com/dashboard/api-keys (YouTube transcripts)
+        sync: false
+      - key: GEMINI_API_KEY # From https://aistudio.google.com/apikey (summaries with Google Gemini)
+        sync: false
+      - key: GEMINI_MODEL # Gemini model used for the analysis; change it here to try another model
+        value: gemini-3.5-flash-lite

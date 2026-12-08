@@ -1,11 +1,21 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Literal, Optional
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
 MAX_URL_LENGTH = 2048
 MAX_TITLE_LENGTH = 500
+MAX_PROMPT_TITLE_LENGTH = 200
+MAX_INSTRUCTION_LENGTH = 4000
+
+
+def iso8601(value: datetime) -> str:
+    # Always UTC, second precision, "Z" suffix (e.g. 2026-12-04T21:30:00Z):
+    # parses with Swift's default .iso8601 decoder and JavaScript's Date.
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def validate_http_url(value: str) -> str:
@@ -53,6 +63,22 @@ class LinkUpdate(BaseModel):
         return self
 
 
+class SectionOut(BaseModel):
+    prompt_id: int
+    title: str
+    content: str  # Markdown
+
+
+class AnalysisOut(BaseModel):
+    model: str
+    generated_at: datetime
+    sections: List[SectionOut]
+
+    @field_serializer("generated_at")
+    def _iso8601(self, value: datetime) -> str:
+        return iso8601(value)
+
+
 class LinkOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -61,11 +87,57 @@ class LinkOut(BaseModel):
     title: Optional[str]
     created_at: datetime
     updated_at: datetime
+    analysis_status: Literal["none", "done", "error"]
+    analysis_error: Optional[str]
+    analysis: Optional[AnalysisOut]
 
     @field_serializer("created_at", "updated_at")
     def _iso8601(self, value: datetime) -> str:
-        # Always UTC, second precision, "Z" suffix (e.g. 2026-12-04T21:30:00Z):
-        # parses with Swift's default .iso8601 decoder and JavaScript's Date.
-        if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return iso8601(value)
+
+
+def clean_required_text(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("must not be empty")
+    return value
+
+
+class PromptCreate(BaseModel):
+    title: str = Field(max_length=MAX_PROMPT_TITLE_LENGTH)
+    instruction: str = Field(max_length=MAX_INSTRUCTION_LENGTH)
+    position: Optional[int] = None  # default: added at the end
+    enabled: bool = True
+
+    _check_text = field_validator("title", "instruction")(clean_required_text)
+
+
+class PromptUpdate(BaseModel):
+    """Partial update: only the fields present in the request body are changed."""
+
+    title: Optional[str] = Field(default=None, max_length=MAX_PROMPT_TITLE_LENGTH)
+    instruction: Optional[str] = Field(default=None, max_length=MAX_INSTRUCTION_LENGTH)
+    position: Optional[int] = None
+    enabled: Optional[bool] = None
+
+    @field_validator("title", "instruction")
+    @classmethod
+    def _check_text(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else clean_required_text(value)
+
+    @model_validator(mode="after")
+    def _no_nulls(self):
+        for field in self.model_fields_set:
+            if getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
+class PromptOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    instruction: str
+    position: int
+    enabled: bool

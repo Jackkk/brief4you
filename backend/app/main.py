@@ -5,8 +5,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect
 
-from .database import Base, engine
+from .database import Base, SessionLocal, engine
+from .models import DEFAULT_PROMPTS, Prompt
 from .routes import router
 
 # Built React UI (created by `npm run build` in ../frontend).
@@ -15,7 +17,13 @@ FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)  # creates the "links" table if it does not exist yet
+    first_start = not inspect(engine).has_table("prompts")
+    Base.metadata.create_all(bind=engine)  # creates the missing tables (links, link_analyses, prompts)
+    if first_start:
+        # Only the very first time: if you later delete all prompts, they are not re-created.
+        with SessionLocal() as db:
+            db.add_all(Prompt(position=i, **p) for i, p in enumerate(DEFAULT_PROMPTS, start=1))
+            db.commit()
     yield
 
 

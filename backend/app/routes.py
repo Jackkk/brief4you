@@ -1,15 +1,17 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .analysis import analyze_link
 from .auth import require_api_key
 from .database import get_db
-from .models import Link, utcnow
-from .schemas import LinkCreate, LinkOut, LinkUpdate
+from .models import Link, Prompt, utcnow
+from .schemas import LinkCreate, LinkOut, LinkUpdate, PromptCreate, PromptOut, PromptUpdate
+from .youtube import is_youtube_url
 
-router = APIRouter(prefix="/api", tags=["links"], dependencies=[Depends(require_api_key)])
+router = APIRouter(prefix="/api", dependencies=[Depends(require_api_key)])
 
 
 def _get_or_404(db: Session, link_id: int) -> Link:
@@ -19,28 +21,36 @@ def _get_or_404(db: Session, link_id: int) -> Link:
     return link
 
 
-@router.get("/links", response_model=List[LinkOut])
+# ---------- Links ----------
+
+
+@router.get("/links", response_model=List[LinkOut], tags=["links"])
 def list_links(db: Session = Depends(get_db)):
     return db.scalars(select(Link).order_by(Link.created_at.desc(), Link.id.desc())).all()
 
 
-@router.post("/links", response_model=LinkOut, status_code=status.HTTP_201_CREATED)
+@router.post("/links", response_model=LinkOut, status_code=status.HTTP_201_CREATED, tags=["links"])
 def create_link(payload: LinkCreate, db: Session = Depends(get_db)):
     link = Link(url=payload.url, title=payload.title)
     db.add(link)
     db.commit()
     db.refresh(link)
+    # YouTube video: get the transcript + Gemini analysis now (takes ~5-15 s), so the answer contains it.
+    if is_youtube_url(link.url):
+        analyze_link(db, link)
     return link
 
 
-@router.get("/links/{link_id}", response_model=LinkOut)
+@router.get("/links/{link_id}", response_model=LinkOut, tags=["links"])
 def get_link(link_id: int, db: Session = Depends(get_db)):
     return _get_or_404(db, link_id)
 
 
-@router.put("/links/{link_id}", response_model=LinkOut)
+@router.put("/links/{link_id}", response_model=LinkOut, tags=["links"])
 def update_link(link_id: int, payload: LinkUpdate, db: Session = Depends(get_db)):
     link = _get_or_404(db, link_id)
+    if "url" in payload.model_fields_set and payload.url != link.url:
+        link.analysis_row = None  # the old analysis was for another video
     for field in payload.model_fields_set:
         setattr(link, field, getattr(payload, field))
     link.updated_at = utcnow()
@@ -49,9 +59,63 @@ def update_link(link_id: int, payload: LinkUpdate, db: Session = Depends(get_db)
     return link
 
 
-@router.delete("/links/{link_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/links/{link_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["links"])
 def delete_link(link_id: int, db: Session = Depends(get_db)):
     link = _get_or_404(db, link_id)
     db.delete(link)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/links/{link_id}/analyze", response_model=LinkOut, tags=["links"])
+def reanalyze_link(link_id: int, db: Session = Depends(get_db)):
+    """Run the analysis again with the current prompts."""
+    link = _get_or_404(db, link_id)
+    if not is_youtube_url(link.url):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This link is not a YouTube video")
+    analyze_link(db, link)
+    return link
+
+
+# ---------- Prompts (the questions asked to Gemini) ----------
+
+
+def _get_prompt_or_404(db: Session, prompt_id: int) -> Prompt:
+    prompt = db.get(Prompt, prompt_id)
+    if prompt is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prompt not found")
+    return prompt
+
+
+@router.get("/prompts", response_model=List[PromptOut], tags=["prompts"])
+def list_prompts(db: Session = Depends(get_db)):
+    return db.scalars(select(Prompt).order_by(Prompt.position, Prompt.id)).all()
+
+
+@router.post("/prompts", response_model=PromptOut, status_code=status.HTTP_201_CREATED, tags=["prompts"])
+def create_prompt(payload: PromptCreate, db: Session = Depends(get_db)):
+    position = payload.position
+    if position is None:  # add at the end
+        position = (db.scalar(select(func.max(Prompt.position))) or 0) + 1
+    prompt = Prompt(title=payload.title, instruction=payload.instruction, position=position, enabled=payload.enabled)
+    db.add(prompt)
+    db.commit()
+    db.refresh(prompt)
+    return prompt
+
+
+@router.put("/prompts/{prompt_id}", response_model=PromptOut, tags=["prompts"])
+def update_prompt(prompt_id: int, payload: PromptUpdate, db: Session = Depends(get_db)):
+    prompt = _get_prompt_or_404(db, prompt_id)
+    for field in payload.model_fields_set:
+        setattr(prompt, field, getattr(payload, field))
+    db.commit()
+    db.refresh(prompt)
+    return prompt
+
+
+@router.delete("/prompts/{prompt_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["prompts"])
+def delete_prompt(prompt_id: int, db: Session = Depends(get_db)):
+    db.delete(_get_prompt_or_404(db, prompt_id))
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

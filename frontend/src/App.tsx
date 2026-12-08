@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiKeyStore, linksApi } from "./api";
 import type { Link, LinkInput } from "./types";
+import { isYouTubeUrl } from "./types";
 import ApiKeyForm from "./components/ApiKeyForm";
 import LinkForm from "./components/LinkForm";
 import LinkList from "./components/LinkList";
+import PromptsPage from "./components/PromptsPage";
 
 export default function App() {
   const [apiKey, setApiKey] = useState<string | null>(apiKeyStore.get());
@@ -11,6 +13,9 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
+  const [page, setPage] = useState<"links" | "prompts">("links");
+  const [analyzingNew, setAnalyzingNew] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof ApiError && err.status === 401) {
@@ -51,6 +56,27 @@ export default function App() {
     }
   };
 
+  const addLink = async (input: LinkInput) => {
+    // For YouTube videos the server fetches the transcript and asks Gemini before answering (~10 s).
+    setAnalyzingNew(isYouTubeUrl(input.url));
+    const ok = await run(async () => setOpenId((await linksApi.create(input)).id));
+    setAnalyzingNew(false);
+    return ok;
+  };
+
+  const reanalyze = async (id: number) => {
+    setError(null);
+    try {
+      const updated = await linksApi.analyze(id);
+      setLinks((all) => all.map((l) => (l.id === id ? updated : l)));
+      setOpenId(id);
+      return true;
+    } catch (err) {
+      handleError(err);
+      return false;
+    }
+  };
+
   if (!apiKey) {
     return (
       <main className="container">
@@ -71,10 +97,20 @@ export default function App() {
     <main className="container">
       <header className="header">
         <h1>My Links</h1>
-        <div className="header-actions">
-          <button onClick={() => void load()} disabled={loading}>
-            {loading ? "Loading…" : "Refresh"}
+        <nav className="tabs">
+          <button className={page === "links" ? "tab active" : "tab"} onClick={() => setPage("links")}>
+            Links
           </button>
+          <button className={page === "prompts" ? "tab active" : "tab"} onClick={() => setPage("prompts")}>
+            Prompts
+          </button>
+        </nav>
+        <div className="header-actions">
+          {page === "links" && (
+            <button onClick={() => void load()} disabled={loading}>
+              {loading ? "Loading…" : "Refresh"}
+            </button>
+          )}
           <button
             className="secondary"
             onClick={() => {
@@ -88,17 +124,31 @@ export default function App() {
         </div>
       </header>
 
-      <LinkForm submitLabel="Add link" onSubmit={(input: LinkInput) => run(() => linksApi.create(input))} />
-
       {error && <p className="error" role="alert">{error}</p>}
-      {loading && links.length === 0 ? (
-        <p className="muted">Loading… (the free server can take up to a minute to wake up)</p>
+
+      {page === "prompts" ? (
+        <PromptsPage onError={handleError} />
       ) : (
-        <LinkList
-          links={links}
-          onUpdate={(id, input) => run(() => linksApi.update(id, input))}
-          onDelete={(id) => run(() => linksApi.remove(id))}
-        />
+        <>
+          <LinkForm submitLabel="Add link" onSubmit={addLink} />
+          {analyzingNew && (
+            <p className="muted analysis-loading">
+              <span className="spinner" aria-hidden /> Saving and analysing the video (transcript + Gemini)… this takes
+              about 10 seconds.
+            </p>
+          )}
+          {loading && links.length === 0 ? (
+            <p className="muted">Loading… (the free server can take up to a minute to wake up)</p>
+          ) : (
+            <LinkList
+              links={links}
+              openId={openId}
+              onUpdate={(id, input) => run(() => linksApi.update(id, input))}
+              onDelete={(id) => run(() => linksApi.remove(id))}
+              onReanalyze={reanalyze}
+            />
+          )}
+        </>
       )}
     </main>
   );

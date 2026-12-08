@@ -47,3 +47,54 @@ button.danger:hover { background: var(--danger); color: #fff; }
 
 .error { color: var(--danger); }
 .muted { color: var(--muted); }
+
+/* Tabs (Links | Prompts) */
+.tabs { display: flex; gap: 4px; margin-right: auto; margin-left: 16px; margin-bottom: 16px; }
+.tab { background: #fff; color: #1f2328; border-color: var(--border); }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Link item: main row + analysis below */
+.link-item { flex-direction: column; align-items: stretch; }
+.link-main { display: flex; align-items: center; gap: 12px; }
+button.small { padding: 4px 10px; font-size: 0.85rem; }
+.small-text { font-size: 0.8rem; }
+
+/* AI analysis */
+.analysis { border-top: 1px dashed var(--border); padding-top: 8px; }
+.analysis-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.analysis-error { flex: 1 1 200px; font-size: 0.9rem; }
+.analysis summary { cursor: pointer; display: flex; align-items: center; gap: 8px; list-style: none; }
+.analysis summary::before { content: "▸"; color: var(--muted); }
+.analysis[open] summary::before { content: "▾"; }
+.analysis-section h3 { font-size: 1rem; margin: 14px 0 4px; }
+.markdown { line-height: 1.5; overflow-wrap: anywhere; }
+.markdown p { margin: 4px 0; }
+.markdown ul, .markdown ol { margin: 4px 0; padding-left: 22px; }
+.analysis > button { margin-top: 12px; }
+.analysis-loading { display: flex; align-items: center; gap: 8px; }
+.badge { white-space: nowrap; flex-shrink: 0; font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eaeef2; color: var(--muted); }
+.badge-done { background: #dafbe1; color: #1a7f37; }
+.badge-error { background: #ffebe9; color: var(--danger); }
+.spinner {
+  width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent);
+  border-radius: 50%; display: inline-block; animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Prompts page */
+textarea {
+  font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff;
+  width: 100%; resize: vertical;
+}
+textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.prompt-form { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.prompt-title { font-weight: 600; }
+.prompt-instruction { color: var(--muted); font-size: 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.order-buttons { display: flex; flex-direction: column; gap: 4px; }
+.toggle { display: flex; align-items: center; gap: 4px; font-size: 0.9rem; white-space: nowrap; }
+.link-item.disabled .link-info { opacity: 0.5; }
+@media (max-width: 600px) { .link-main { flex-wrap: wrap; } }
+.prompt-item .link-main { flex-wrap: wrap; }
+.prompt-item .link-info { flex: 1 1 240px; }
+.prompt-item .link-actions { margin-left: auto; align-items: center; }
+.toggle input { padding: 0; margin: 0; }

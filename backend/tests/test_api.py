@@ -38,7 +38,7 @@ def test_create_and_get(client):
     r = create(client, title="Never gonna")
     assert r.status_code == 201
     link = r.json()
-    assert set(link) == {"id", "url", "title", "created_at", "updated_at"}
+    assert set(link) == {"id", "url", "title", "created_at", "updated_at", "analysis_status", "analysis_error", "analysis"}
     assert link["url"] == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
     assert link["title"] == "Never gonna"
     assert ISO_Z.match(link["created_at"]) and ISO_Z.match(link["updated_at"])

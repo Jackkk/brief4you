@@ -1,4 +1,4 @@
-import type { Link, LinkInput } from "./types";
+import type { Link, LinkInput, Prompt, PromptInput } from "./types";
 
 // Same origin by default (FastAPI serves this UI). Set VITE_API_BASE_URL to call another server.
 const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "";
@@ -50,4 +50,14 @@ export const linksApi = {
   update: (id: number, input: Partial<LinkInput>) =>
     request<Link>(`/api/links/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   remove: (id: number) => request<void>(`/api/links/${id}`, { method: "DELETE" }),
+  /** Runs the transcript + Gemini analysis again with the current prompts (takes ~5-15 s). */
+  analyze: (id: number) => request<Link>(`/api/links/${id}/analyze`, { method: "POST" }),
+};
+
+export const promptsApi = {
+  list: () => request<Prompt[]>("/api/prompts"),
+  create: (input: PromptInput) => request<Prompt>("/api/prompts", { method: "POST", body: JSON.stringify(input) }),
+  update: (id: number, input: Partial<PromptInput>) =>
+    request<Prompt>(`/api/prompts/${id}`, { method: "PUT", body: JSON.stringify(input) }),
+  remove: (id: number) => request<void>(`/api/prompts/${id}`, { method: "DELETE" }),
 };

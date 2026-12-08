@@ -20,3 +20,18 @@ def get_database_url() -> str:
 
 def get_api_key() -> str:
     return os.getenv("API_KEY", "").strip()
+
+
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
+def get_transcript_api_key() -> str:
+    return os.getenv("TRANSCRIPT_API_KEY", "").strip()
+
+
+def get_gemini_api_key() -> str:
+    return os.getenv("GEMINI_API_KEY", "").strip()
+
+
+def get_gemini_model() -> str:
+    return os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
