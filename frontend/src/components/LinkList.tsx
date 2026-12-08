@@ -34,7 +34,7 @@ export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyz
   return (
     <ul className="link-list">
       {links.map((link) => (
-        <li key={link.id} className="link-item">
+        <li key={link.id} id={`link-${link.id}`} className={link.id === openId ? "link-item highlight" : "link-item"}>
           {editingId === link.id ? (
             <LinkForm
               initial={{ url: link.url, title: link.title }}

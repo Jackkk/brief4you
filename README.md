@@ -57,7 +57,7 @@ Every `/api/...` call needs the header `X-API-Key: <your API key>`; without it (
 |---|---|---|---|
 | GET | `/health` (no key needed) | | `{"status":"ok"}` — also used to wake up the server |
 | GET | `/api/links` | | list of links, newest first |
-| POST | `/api/links` | `{"url": "https://…", "title": "optional"}` | **201** + the new link, with its analysis for YouTube videos (**422** if the URL is not http/https) |
+| POST | `/api/links` | `{"url": "https://…", "title": "optional"}` | **201** + the new link, with its analysis for YouTube videos. **200** + the existing link if this YouTube video is already saved (see below). **422** if the URL is not http/https |
 | GET | `/api/links/{id}` | | the link (**404** if not found) |
 | PUT | `/api/links/{id}` | `{"url"?: "…", "title"?: "…"}` (only the fields you send change) | the updated link (changing the URL clears the old analysis) |
 | DELETE | `/api/links/{id}` | | **204** (no content) |
@@ -95,6 +95,9 @@ A link looks like this:
   If a **Re-analyze** fails, the previous good `analysis` is kept and still returned).
 - `content` is **Markdown** (short paragraphs or bullet lists), written in the language of the video.
 - If you don't give a title, the YouTube video title is used.
+- **Same video shared twice**: `youtu.be/ID`, `watch?v=ID&t=42`, `/shorts/ID`, `m.youtube.com/…` are recognised as the same video.
+  The server answers at once (no new transcript or Gemini call) with the link already saved and its analysis, instead of creating a duplicate.
+  If that saved link has no analysis yet or an error, it is analysed again. To redo a good analysis (e.g. after editing prompts), use **Re-analyze**.
 
 A prompt looks like this: `{"id": 1, "title": "Summary", "instruction": "Summarize the video in…", "position": 1, "enabled": true}`
 

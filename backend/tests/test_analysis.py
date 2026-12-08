@@ -1,9 +1,13 @@
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from google.genai import errors
+from sqlalchemy import text
 
 from app import transcript as transcript_module
+from app.database import Base, engine
 from app.errors import AnalysisError
+from app.main import app
 from app.youtube import youtube_video_id
 
 from .conftest import AUTH
@@ -270,3 +274,72 @@ def test_deleted_prompts_are_not_recreated_on_restart(client):
         client.delete(f"/api/prompts/{p['id']}", headers=AUTH)
     with TestClient(app) as restarted:  # runs the startup code again
         assert restarted.get("/api/prompts", headers=AUTH).json() == []
+
+
+# ---------- Same video shared twice ----------
+
+
+def test_same_video_in_other_url_forms_returns_saved_analysis(client, fake_ai):
+    first = create(client, url=YT)
+    assert first.status_code == 201
+    assert len(fake_ai.requests) == 1
+
+    for url in ["https://youtu.be/dQw4w9WgXcQ?si=x", "https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=42",
+                "https://www.youtube.com/shorts/dQw4w9WgXcQ"]:
+        again = create(client, url=url)
+        assert again.status_code == 200  # existing link, not a new one
+        assert again.json() == first.json()
+
+    assert fake_ai.transcript_calls == 1 and len(fake_ai.requests) == 1  # no second TranscriptAPI / Gemini call
+    assert len(client.get("/api/links", headers=AUTH).json()) == 1
+    # Another video or a non-YouTube URL still creates a new link.
+    assert create(client, url="https://youtu.be/9hE5-98ZeCg").status_code == 201
+    assert create(client, url="https://example.com").status_code == 201
+    assert create(client, url="https://example.com").status_code == 201
+
+
+def test_same_video_after_error_is_reanalysed_on_the_existing_link(client, fake_ai):
+    fake_ai.transcript_error = AnalysisError("TranscriptAPI rate limit reached.")
+    first = create(client, url=YT).json()
+    assert first["analysis_status"] == "error"
+
+    fake_ai.transcript_error = None
+    again = create(client, url="https://youtu.be/dQw4w9WgXcQ")
+    assert again.status_code == 200
+    assert again.json()["id"] == first["id"] and again.json()["analysis_status"] == "done"
+    assert fake_ai.transcript_calls == 2
+    assert len(client.get("/api/links", headers=AUTH).json()) == 1
+
+
+def test_reanalyze_button_still_forces_a_new_analysis(client, fake_ai):
+    link = create(client, url=YT).json()
+    client.post(f"/api/links/{link['id']}/analyze", headers=AUTH)
+    assert fake_ai.transcript_calls == 2
+
+
+def test_editing_the_url_updates_the_video_lookup(client, fake_ai):
+    link = create(client, url=YT).json()
+    client.put(f"/api/links/{link['id']}", json={"url": "https://youtu.be/9hE5-98ZeCg"}, headers=AUTH)
+    assert create(client, url=YT).status_code == 201  # the old video is no longer saved
+    r = create(client, url="https://www.youtube.com/watch?v=9hE5-98ZeCg")
+    assert r.status_code == 200 and r.json()["id"] == link["id"]
+
+
+def test_startup_adds_video_id_column_to_old_database(fake_ai):
+    # A database created before the video_id column existed (like the one on Neon).
+    Base.metadata.drop_all(bind=engine)
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE links (id INTEGER PRIMARY KEY, url TEXT NOT NULL, title VARCHAR(500), "
+                          "created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)"))
+        conn.execute(text("INSERT INTO links VALUES (1, 'https://youtu.be/dQw4w9WgXcQ', 'Old', "
+                          "'2026-01-01 00:00:00', '2026-01-01 00:00:00'), "
+                          "(2, 'https://example.com', NULL, '2026-01-01 00:00:00', '2026-01-01 00:00:00')"))
+    with TestClient(app) as c:
+        with engine.connect() as conn:
+            assert conn.execute(text("SELECT id, video_id FROM links ORDER BY id")).all() == [
+                (1, "dQw4w9WgXcQ"), (2, None)]
+        # The old, never-analysed link is reused and analysed now.
+        r = create(c, url=YT)
+        assert r.status_code == 200 and r.json()["id"] == 1 and r.json()["analysis_status"] == "done"
+    with TestClient(app):  # second start: migration is a no-op
+        pass

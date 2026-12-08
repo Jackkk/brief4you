@@ -16,6 +16,8 @@ export default function App() {
   const [page, setPage] = useState<"links" | "prompts">("links");
   const [analyzingNew, setAnalyzingNew] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [scrollToId, setScrollToId] = useState<number | null>(null);
 
   const handleError = useCallback((err: unknown) => {
     if (err instanceof ApiError && err.status === 401) {
@@ -58,11 +60,27 @@ export default function App() {
 
   const addLink = async (input: LinkInput) => {
     // For YouTube videos the server fetches the transcript and asks Gemini before answering (~10 s).
+    // If the same video is already saved, the server answers at once with the existing link.
     setAnalyzingNew(isYouTubeUrl(input.url));
-    const ok = await run(async () => setOpenId((await linksApi.create(input)).id));
+    setNotice(null);
+    const ok = await run(async () => {
+      const saved = await linksApi.create(input);
+      if (links.some((l) => l.id === saved.id)) setNotice("This video is already saved: here is its analysis.");
+      setOpenId(saved.id);
+      setScrollToId(saved.id);
+    });
     setAnalyzingNew(false);
     return ok;
   };
+
+  // Bring the link that was just added (or found again) into view.
+  useEffect(() => {
+    const element = scrollToId === null ? null : document.getElementById(`link-${scrollToId}`);
+    if (element) {
+      element.scrollIntoView({ behavior: "smooth", block: "center" });
+      setScrollToId(null);
+    }
+  }, [scrollToId, links]);
 
   const reanalyze = async (id: number) => {
     setError(null);
@@ -131,6 +149,7 @@ export default function App() {
       ) : (
         <>
           <LinkForm submitLabel="Add link" onSubmit={addLink} />
+          {notice && <p className="notice">{notice}</p>}
           {analyzingNew && (
             <p className="muted analysis-loading">
               <span className="spinner" aria-hidden /> Saving and analysing the video (transcript + Gemini)… this takes

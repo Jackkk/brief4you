@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
@@ -9,7 +9,7 @@ from .auth import require_api_key
 from .database import get_db
 from .models import Link, Prompt, utcnow
 from .schemas import LinkCreate, LinkOut, LinkUpdate, PromptCreate, PromptOut, PromptUpdate
-from .youtube import is_youtube_url
+from .youtube import is_youtube_url, youtube_video_id
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_api_key)])
 
@@ -29,8 +29,24 @@ def list_links(db: Session = Depends(get_db)):
     return db.scalars(select(Link).order_by(Link.created_at.desc(), Link.id.desc())).all()
 
 
+def _find_video(db: Session, video_id: str) -> Optional[Link]:
+    """The saved link for this YouTube video: preferably one with a successful analysis, else the newest."""
+    links = db.scalars(select(Link).where(Link.video_id == video_id).order_by(Link.id.desc())).all()
+    return next((link for link in links if link.analysis_status == "done"), links[0] if links else None)
+
+
 @router.post("/links", response_model=LinkOut, status_code=status.HTTP_201_CREATED, tags=["links"])
-def create_link(payload: LinkCreate, db: Session = Depends(get_db)):
+def create_link(payload: LinkCreate, response: Response, db: Session = Depends(get_db)):
+    # Same YouTube video already saved (even under another URL form)? Return it instead of a duplicate:
+    # instant if it was already analysed (no TranscriptAPI / Gemini call), else analyse it now.
+    video_id = youtube_video_id(payload.url)
+    existing = _find_video(db, video_id) if video_id else None
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        if existing.analysis_status != "done":
+            analyze_link(db, existing)
+        return existing
+
     link = Link(url=payload.url, title=payload.title)
     db.add(link)
     db.commit()

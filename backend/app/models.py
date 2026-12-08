@@ -2,9 +2,10 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from .database import Base
+from .youtube import youtube_video_id
 
 
 def utcnow() -> datetime:
@@ -19,6 +20,14 @@ class Link(Base):
     title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    # YouTube video id (e.g. "9hE5-98ZeCg"), None for other links. Used to find a video already saved
+    # under another URL form (youtu.be/…, watch?v=…&t=…, /shorts/…). Kept in sync with `url` below.
+    video_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, index=True)
+
+    @validates("url")
+    def _set_video_id(self, _key: str, url: str) -> str:
+        self.video_id = youtube_video_id(url) if url else None
+        return url
 
     # The AI analysis of the video (none for non-YouTube links). Deleted together with the link.
     analysis_row: Mapped[Optional["LinkAnalysis"]] = relationship(
