@@ -1,14 +1,15 @@
 # MyTestApp — YouTube Share Extension
 
-A minimal iOS app with a **Share Extension**. In YouTube, tap **Share**, pick **My Test App**, and a screen opens showing the video's URL and saves it to your own server.
+A minimal iOS app with a **Share Extension**. In YouTube, tap **Share**, pick **My Test App**, and a screen opens showing the video's URL. It saves the link to your own server, which also returns an AI analysis of the video (summary, main insights, conclusion, …).
 
 ## Contents
 - `MyTestApp/`: the main SwiftUI app (a simple placeholder screen).
 - `ShareExtension/`: the share extension.
   - `ShareViewController.swift`: hosts the SwiftUI screen.
   - `Config.swift`: **your server address and API key (edit this once)**.
-  - `ShareView.swift`: finds the shared URL, displays it, and saves it.
-  - `LinksAPI.swift`: sends the URL to your server (`POST /api/links`).
+  - `ShareView.swift`: finds the shared URL, displays it, saves it, and shows the video analysis.
+  - `MarkdownText.swift`: displays the analysis text (paragraphs, bullet and numbered lists, bold, italic, links).
+  - `LinksAPI.swift`: sends the URL to your server (`POST /api/links`) and can ask it to analyze the video again (`POST /api/links/{id}/analyze`).
   - `Info.plist`: share-extension settings (accepts 1 web URL or text).
   - `Base.lproj/MainInterface.storyboard`: the extension's entry point.
 
@@ -39,9 +40,11 @@ static let apiKey  = "PASTE-YOUR-API-KEY-HERE"          // the same key your ser
 Run the app again from Xcode after editing, so the iPhone gets the new values.
 
 ### What you'll see when sharing
-- **Saving… (the server may take up to a minute to wake up)**: a free Render server sleeps when unused, so the first save can take 30–60 seconds. The app waits up to 90 seconds.
-- **Saved ✓**: the link is in your database. The video title appears if the server found one.
-- **An error with a Retry button**: for example:
+- **Analyzing video…** (for YouTube links) or **Saving…** (other links), with a seconds counter: the server gets the video's transcript and asks Gemini to analyze it, which usually takes 5–15 seconds. A free Render server sleeps when unused, so the first save can take another 30–60 seconds. The app waits up to 120 seconds.
+- **Saved ✓ followed by the analysis**: one card per section (for example *Summary*, *Main insights*, *Conclusion*). The sections come from the prompts configured on the server, so their number and titles can change. Scroll to read them all.
+- **Saved ✓** only: the link is saved but wasn't analyzed (not a YouTube video, or an older server without analysis). The video title appears if the server found one.
+- **Saved, but analysis failed: …** with a **Retry analysis** button: the link is saved, but the transcript or the analysis failed (for example, the video has no captions). Tap **Retry analysis** to try again.
+- **An error with a Retry button**: the link could not be saved. For example:
   - *The server rejected the API key (401)*: check `apiKey`.
   - *Can't reach the server*: the server may be down or still starting. Tap **Retry**.
   - *The server isn't set up yet*: you haven't edited `Config.swift` yet.

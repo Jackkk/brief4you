@@ -13,6 +13,7 @@
 		6DF46BC412291CB28B30090A /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2FA770A93DAD106743092FFA /* ShareExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		7DC4962D3FD9F0FD39E93A4D /* MyTestAppApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 891D8A4D34C14A0D60AA2BD0 /* MyTestAppApp.swift */; };
 		8D9B9575D0107A047B5824AD /* LinksAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = E54CE9FB80FA92CDEA5C8802 /* LinksAPI.swift */; };
+		A1B2C3D4E5F6071829304A5B /* MarkdownText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A5C /* MarkdownText.swift */; };
 		E61508515520BAF9BE9C82D1 /* MainInterface.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 28192DF169D19EAB8A2B820A /* MainInterface.storyboard */; };
 		E88E8FBDA2E0786317ECE19A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10C2BB31EA2CFEF187830D3 /* Assets.xcassets */; };
 		FF9475086AB55E39ECA900A6 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087E8C68F27ABE2D8D93F78D /* Config.swift */; };
@@ -54,6 +55,7 @@
 		CBC764824CBEF109D13758E6 /* MyTestApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyTestApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D53C3E926154DB48F7681E54 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/MainInterface.storyboard; sourceTree = "<group>"; };
 		E54CE9FB80FA92CDEA5C8802 /* LinksAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinksAPI.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6071829304A5C /* MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownText.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -91,6 +93,7 @@
 				087E8C68F27ABE2D8D93F78D /* Config.swift */,
 				187C1322C441D4E34B0FA354 /* Info.plist */,
 				E54CE9FB80FA92CDEA5C8802 /* LinksAPI.swift */,
+				A1B2C3D4E5F6071829304A5C /* MarkdownText.swift */,
 				27DB054164A643157F01D7D8 /* ShareView.swift */,
 				7DA8EE2591CC48B9AEF04890 /* ShareViewController.swift */,
 				28192DF169D19EAB8A2B820A /* MainInterface.storyboard */,
@@ -202,6 +205,7 @@
 			files = (
 				FF9475086AB55E39ECA900A6 /* Config.swift in Sources */,
 				8D9B9575D0107A047B5824AD /* LinksAPI.swift in Sources */,
+				A1B2C3D4E5F6071829304A5B /* MarkdownText.swift in Sources */,
 				35D2C2234FD927D2F38F1FF9 /* ShareView.swift in Sources */,
 				498C08D6CE4FC6FA981EEE7D /* ShareViewController.swift in Sources */,
 			);

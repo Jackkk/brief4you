@@ -13,8 +13,12 @@ struct ShareView: View {
         case idle
         case saving
         case saved(SavedLink?)
+        case reanalyzing(SavedLink)
         case failed(String)
     }
+
+    /// Error from the last "Retry analysis" tap, shown under the saved link.
+    @State private var retryAnalysisError: String?
 
     var body: some View {
         NavigationStack {
@@ -65,10 +69,22 @@ struct ShareView: View {
 
     private func save(_ url: URL) async {
         saveState = .saving
+        retryAnalysisError = nil
         do {
             saveState = .saved(try await LinksAPI.save(url))
         } catch {
             saveState = .failed(LinksAPI.message(for: error))
+        }
+    }
+
+    private func retryAnalysis(_ link: SavedLink, id: String) async {
+        saveState = .reanalyzing(link)
+        retryAnalysisError = nil
+        do {
+            saveState = .saved(try await LinksAPI.analyze(id: id) ?? link)
+        } catch {
+            retryAnalysisError = LinksAPI.message(for: error)
+            saveState = .saved(link)
         }
     }
 
@@ -78,23 +94,18 @@ struct ShareView: View {
         case .idle:
             EmptyView()
         case .saving:
-            HStack(spacing: 10) {
-                ProgressView()
-                Text("Saving… (the server may take up to a minute to wake up)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            if url.isYouTube {
+                WaitingView(
+                    title: "Analyzing video…",
+                    detail: "Getting the transcript and a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up."
+                )
+            } else {
+                WaitingView(title: "Saving…", detail: "The server may take up to a minute to wake up.")
             }
+        case .reanalyzing:
+            WaitingView(title: "Analyzing video…", detail: "This usually takes 5–15 seconds.")
         case .saved(let link):
-            VStack(spacing: 6) {
-                Label("Saved ✓", systemImage: "checkmark.circle.fill")
-                    .font(.headline)
-                    .foregroundStyle(.green)
-                if let title = link?.title, !title.isEmpty {
-                    Text(title)
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                }
-            }
+            savedView(link)
         case .failed(let message):
             VStack(spacing: 10) {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -103,6 +114,82 @@ struct ShareView: View {
                     .multilineTextAlignment(.center)
                 Button("Retry") {
                     Task { await save(url) }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func savedView(_ link: SavedLink?) -> some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 6) {
+                // On analysis errors the warning below already says the link was saved.
+                if link?.analysisStatus != .error {
+                    Label("Saved ✓", systemImage: "checkmark.circle.fill")
+                        .font(.headline)
+                        .foregroundStyle(.green)
+                }
+                if let title = link?.title, !title.isEmpty {
+                    Text(title)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                }
+            }
+
+            if let link {
+                switch link.analysisStatus {
+                case .none:
+                    EmptyView()
+                case .done:
+                    analysisSections(link.analysis?.sections ?? [])
+                case .error:
+                    analysisFailed(link)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func analysisSections(_ sections: [SavedLink.Section]) -> some View {
+        if sections.isEmpty {
+            Text("The analysis came back empty.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } else {
+            VStack(spacing: 12) {
+                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !section.title.isEmpty {
+                            Text(section.title)
+                                .font(.headline)
+                        }
+                        MarkdownText(section.content)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+    }
+
+    private func analysisFailed(_ link: SavedLink) -> some View {
+        let reason = link.analysisError.flatMap { $0.isEmpty ? nil : $0 } ?? "unknown error"
+        return VStack(spacing: 10) {
+            Label("Saved, but analysis failed: \(reason)", systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline)
+                .foregroundStyle(.orange)
+                .multilineTextAlignment(.center)
+            if let retryAnalysisError {
+                Text(retryAnalysisError)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let id = link.id {
+                Button("Retry analysis") {
+                    Task { await retryAnalysis(link, id: id) }
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -271,8 +358,41 @@ nonisolated enum SharedContentReader {
     }
 }
 
+/// A spinner with a short explanation and a seconds counter, so a long wait doesn't look stuck.
+private struct WaitingView: View {
+    let title: String
+    let detail: String
+    @State private var start = Date.now
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text(title)
+                    .font(.headline)
+                TimelineView(.periodic(from: start, by: 1)) { context in
+                    Text("\(Int(context.date.timeIntervalSince(start))) s")
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+}
+
 private extension URL {
     nonisolated var isWebURL: Bool {
         scheme?.lowercased() == "http" || scheme?.lowercased() == "https"
+    }
+
+    /// Used only to pick the waiting message; the server decides what gets analyzed.
+    nonisolated var isYouTube: Bool {
+        guard let host = host?.lowercased() else { return false }
+        return host == "youtu.be" || host == "youtube.com" || host.hasSuffix(".youtube.com")
     }
 }
