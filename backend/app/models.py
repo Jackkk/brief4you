@@ -69,6 +69,22 @@ class LinkAnalysis(Base):
     link: Mapped[Link] = relationship(back_populates="analysis_row")
 
 
+class VideoTranscript(Base):
+    """Transcript of one YouTube video from TranscriptAPI, saved so it is never paid for twice.
+
+    Not returned in the link JSON (it can be long); see GET /api/links/{id}/transcript.
+    """
+
+    __tablename__ = "video_transcripts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    video_id: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    language: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    video_title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class Prompt(Base):
     """One question asked to Gemini about each video. Editable from the UI (Prompts page)."""
 

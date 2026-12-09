@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from .analysis import analyze_link
 from .auth import require_api_key
 from .database import get_db
-from .models import Link, Prompt, utcnow
-from .schemas import LinkCreate, LinkOut, LinkUpdate, PromptCreate, PromptOut, PromptUpdate
+from .models import Link, Prompt, VideoTranscript, utcnow
+from .schemas import LinkCreate, LinkOut, LinkUpdate, PromptCreate, PromptOut, PromptUpdate, TranscriptOut
 from .youtube import is_youtube_url, youtube_video_id
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_api_key)])
@@ -91,6 +91,18 @@ def reanalyze_link(link_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This link is not a YouTube video")
     analyze_link(db, link)
     return link
+
+
+@router.get("/links/{link_id}/transcript", response_model=TranscriptOut, tags=["links"])
+def get_link_transcript(link_id: int, db: Session = Depends(get_db)):
+    """The saved transcript of the video (kept out of the link JSON because it can be long)."""
+    link = _get_or_404(db, link_id)
+    transcript = None
+    if link.video_id:
+        transcript = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == link.video_id))
+    if transcript is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No transcript saved for this link")
+    return transcript
 
 
 # ---------- Prompts (the questions asked to Gemini) ----------

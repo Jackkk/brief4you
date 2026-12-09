@@ -3,14 +3,15 @@ import logging
 import time
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .config import get_gemini_api_key, get_gemini_model, get_transcript_api_key
 from .errors import AnalysisError
 from .gemini import PromptSpec, generate_sections
-from .models import Link, LinkAnalysis, Prompt, utcnow
+from .models import Link, LinkAnalysis, Prompt, VideoTranscript, utcnow
 from .schemas import MAX_TITLE_LENGTH
-from .transcript import fetch_transcript
+from .transcript import Transcript, fetch_transcript
 from .youtube import youtube_video_id
 
 logger = logging.getLogger("uvicorn.error")
@@ -19,6 +20,27 @@ logger = logging.getLogger("uvicorn.error")
 def enabled_prompts(db: Session) -> list:
     rows = db.scalars(select(Prompt).where(Prompt.enabled.is_(True)).order_by(Prompt.position, Prompt.id)).all()
     return [PromptSpec(id=p.id, title=p.title, instruction=p.instruction) for p in rows]
+
+
+def get_transcript(db: Session, video_id: str) -> Transcript:
+    """The stored transcript of this video, or download it from TranscriptAPI and store it."""
+    saved = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == video_id))
+    if saved is not None:
+        return Transcript(text=saved.text, language=saved.language, video_title=saved.video_title)
+    if not get_transcript_api_key():
+        raise AnalysisError("TRANSCRIPT_API_KEY is not set on the server (Render → Environment).")
+    transcript = fetch_transcript(video_id)
+    db.add(VideoTranscript(
+        video_id=video_id,
+        text=transcript.text,
+        language=(transcript.language or None) and transcript.language[:20],
+        video_title=(transcript.video_title or None) and transcript.video_title[:500],
+    ))
+    try:
+        db.commit()  # saved right away: kept even if the Gemini step fails
+    except IntegrityError:  # the same video was saved at the same moment by another request
+        db.rollback()
+    return transcript
 
 
 def analyze_link(db: Session, link: Link) -> None:
@@ -32,13 +54,11 @@ def analyze_link(db: Session, link: Link) -> None:
         prompts = enabled_prompts(db)
         if not prompts:
             raise AnalysisError("No enabled prompts. Enable at least one prompt on the Prompts page.")
-        # Check both keys first so we don't spend a transcript credit for nothing.
-        if not get_transcript_api_key():
-            raise AnalysisError("TRANSCRIPT_API_KEY is not set on the server (Render → Environment).")
+        # Check the Gemini key first so we don't spend a transcript credit for nothing.
         if not get_gemini_api_key():
             raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).")
 
-        transcript = fetch_transcript(video_id)
+        transcript = get_transcript(db, video_id)  # from the database if this video was already fetched
         transcript_seconds = time.monotonic() - started
         if not link.title and transcript.video_title:
             link.title = transcript.video_title.strip()[:MAX_TITLE_LENGTH] or None

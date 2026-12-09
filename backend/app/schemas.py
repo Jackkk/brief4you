@@ -96,6 +96,20 @@ class LinkOut(BaseModel):
         return iso8601(value)
 
 
+class TranscriptOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    video_id: str
+    language: Optional[str]
+    video_title: Optional[str]
+    text: str
+    fetched_at: datetime
+
+    @field_serializer("fetched_at")
+    def _iso8601(self, value: datetime) -> str:
+        return iso8601(value)
+
+
 def clean_required_text(value: str) -> str:
     value = value.strip()
     if not value:

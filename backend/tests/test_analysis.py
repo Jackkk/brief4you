@@ -148,12 +148,12 @@ def test_reanalyze_uses_current_prompts(client, fake_ai):
     assert [s["title"] for s in r.json()["analysis"]["sections"]] == ["Verdict", "Summary"]
 
     # A failed re-analysis reports the error but keeps the previous good result.
-    fake_ai.transcript_error = AnalysisError("boom")
+    fake_ai.gemini_error = AnalysisError("boom")
     r = client.post(f"/api/links/{link['id']}/analyze", headers=AUTH)
     assert r.json()["analysis_status"] == "error" and r.json()["analysis_error"] == "boom"
     assert [s["title"] for s in r.json()["analysis"]["sections"]] == ["Verdict", "Summary"]
 
-    fake_ai.transcript_error = None
+    fake_ai.gemini_error = None
     r = client.post(f"/api/links/{link['id']}/analyze", headers=AUTH)
     assert r.json()["analysis_status"] == "done" and r.json()["analysis_error"] is None
 
@@ -314,7 +314,8 @@ def test_same_video_after_error_is_reanalysed_on_the_existing_link(client, fake_
 def test_reanalyze_button_still_forces_a_new_analysis(client, fake_ai):
     link = create(client, url=YT).json()
     client.post(f"/api/links/{link['id']}/analyze", headers=AUTH)
-    assert fake_ai.transcript_calls == 2
+    assert len(fake_ai.requests) == 2  # Gemini is asked again
+    assert fake_ai.transcript_calls == 1  # but the saved transcript is reused
 
 
 def test_editing_the_url_updates_the_video_lookup(client, fake_ai):
@@ -343,3 +344,50 @@ def test_startup_adds_video_id_column_to_old_database(fake_ai):
         assert r.status_code == 200 and r.json()["id"] == 1 and r.json()["analysis_status"] == "done"
     with TestClient(app):  # second start: migration is a no-op
         pass
+
+
+# ---------- Saved transcripts ----------
+
+
+def test_transcript_is_saved_but_not_in_link_json(client, fake_ai):
+    link = create(client, url=YT).json()
+    assert "transcript" not in str(link).lower()
+    assert all("transcript" not in str(l).lower() for l in client.get("/api/links", headers=AUTH).json())
+
+    r = client.get(f"/api/links/{link['id']}/transcript", headers=AUTH)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["video_id"] == "dQw4w9WgXcQ" and body["text"] == "Transcript of dQw4w9WgXcQ"
+    assert body["language"] == "en" and body["video_title"] == "Fake video title"
+    assert ISO_Z.match(body["fetched_at"])
+    assert client.get(f"/api/links/{link['id']}/transcript").status_code == 401
+
+
+def test_transcript_kept_when_gemini_fails_and_reused(client, fake_ai):
+    fake_ai.gemini_error = AnalysisError("Gemini is temporarily unavailable.")
+    link = create(client, url=YT).json()
+    assert link["analysis_status"] == "error"
+    assert client.get(f"/api/links/{link['id']}/transcript", headers=AUTH).status_code == 200
+
+    fake_ai.gemini_error = None
+    r = client.post(f"/api/links/{link['id']}/analyze", headers=AUTH)
+    assert r.json()["analysis_status"] == "done"
+    assert fake_ai.transcript_calls == 1  # no second TranscriptAPI call (no credit used)
+    assert "Transcript of dQw4w9WgXcQ" in fake_ai.requests[-1]  # same Gemini input
+
+
+def test_saved_transcript_works_without_transcript_key(client, fake_ai, monkeypatch):
+    link = create(client, url=YT).json()
+    monkeypatch.delenv("TRANSCRIPT_API_KEY")
+    r = client.post(f"/api/links/{link['id']}/analyze", headers=AUTH)
+    assert r.json()["analysis_status"] == "done"
+
+
+def test_transcript_endpoint_404(client, fake_ai):
+    assert client.get("/api/links/9999/transcript", headers=AUTH).status_code == 404
+    other = create(client, url="https://example.com").json()
+    assert client.get(f"/api/links/{other['id']}/transcript", headers=AUTH).status_code == 404
+    fake_ai.transcript_error = AnalysisError("This video has no captions/transcript, so it cannot be analysed.")
+    failed = create(client, url=YT).json()
+    r = client.get(f"/api/links/{failed['id']}/transcript", headers=AUTH)
+    assert r.status_code == 404 and r.json()["detail"] == "No transcript saved for this link"

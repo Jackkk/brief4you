@@ -62,6 +62,7 @@ Every `/api/...` call needs the header `X-API-Key: <your API key>`; without it (
 | PUT | `/api/links/{id}` | `{"url"?: "…", "title"?: "…"}` (only the fields you send change) | the updated link (changing the URL clears the old analysis) |
 | DELETE | `/api/links/{id}` | | **204** (no content) |
 | POST | `/api/links/{id}/analyze` | | runs the analysis again with the current prompts → the link (**400** if not a YouTube video) |
+| GET | `/api/links/{id}/transcript` | | the saved transcript `{video_id, language, video_title, text, fetched_at}` (**404** if none). Not shown in the UI; kept out of the link JSON because it can be long |
 | GET | `/api/prompts` | | the prompts, in order |
 | POST | `/api/prompts` | `{"title": "…", "instruction": "…", "position"?: 4, "enabled"?: true}` | **201** + the new prompt (added at the end if no position) |
 | PUT | `/api/prompts/{id}` | any of `title`, `instruction`, `position`, `enabled` | the updated prompt |
@@ -98,6 +99,8 @@ A link looks like this:
 - **Same video shared twice**: `youtu.be/ID`, `watch?v=ID&t=42`, `/shorts/ID`, `m.youtube.com/…` are recognised as the same video.
   The server answers at once (no new transcript or Gemini call) with the link already saved and its analysis, instead of creating a duplicate.
   If that saved link has no analysis yet or an error, it is analysed again. To redo a good analysis (e.g. after editing prompts), use **Re-analyze**.
+- **Transcripts are saved** in the database (table `video_transcripts`, one per video) the first time they are downloaded.
+  **Re-analyze** reuses the saved transcript: only Gemini is asked again, so no TranscriptAPI credit is used.
 
 A prompt looks like this: `{"id": 1, "title": "Summary", "instruction": "Summarize the video in…", "position": 1, "enabled": true}`
 
