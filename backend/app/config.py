@@ -19,7 +19,41 @@ def get_database_url() -> str:
 
 
 def get_api_key() -> str:
+    """Old shared key (X-API-Key header). Transition only: delete API_KEY on Render to turn it off."""
     return os.getenv("API_KEY", "").strip()
+
+
+def get_neon_auth_url() -> str:
+    """Neon Auth base URL, e.g. https://ep-xxx.neonauth.eu-central-1.aws.neon.tech/neondb/auth"""
+    return os.getenv("NEON_AUTH_URL", "").strip().rstrip("/")
+
+
+def _email_list(name: str, default: str) -> set:
+    return {e.strip().lower() for e in os.getenv(name, default).split(",") if e.strip()}
+
+
+DEFAULT_OWNER_EMAIL = "jack.roubaud@gmail.com"
+
+
+def get_admin_emails() -> set:
+    return _email_list("ADMIN_EMAILS", DEFAULT_OWNER_EMAIL)
+
+
+def get_legacy_owner_email() -> str:
+    """The account that receives the links saved before sign-in existed."""
+    return os.getenv("LEGACY_OWNER_EMAIL", DEFAULT_OWNER_EMAIL).strip().lower()
+
+
+def get_daily_analysis_limit() -> int:
+    """New Gemini analyses per user per day (0 = unlimited). Admins are never limited."""
+    try:
+        return max(0, int(os.getenv("DAILY_ANALYSIS_LIMIT", "20")))
+    except ValueError:
+        return 20
+
+
+def get_mobile_redirect_uris() -> set:
+    return {u.strip() for u in os.getenv("MOBILE_REDIRECT_URIS", "linksapp://auth").split(",") if u.strip()}
 
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"

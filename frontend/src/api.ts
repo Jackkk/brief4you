@@ -1,13 +1,15 @@
-import type { Link, LinkInput, Prompt, PromptInput } from "./types";
+import type { AppConfig, Link, LinkInput, Me, Prompt, PromptInput, TokenResponse } from "./types";
+import type { Language } from "./i18n";
 
 // Same origin by default (FastAPI serves this UI). Set VITE_API_BASE_URL to call another server.
 const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "";
-const KEY_STORAGE = "linksApiKey";
+const TOKEN_STORAGE = "linksToken";
 
-export const apiKeyStore = {
-  get: (): string | null => localStorage.getItem(KEY_STORAGE),
-  set: (key: string) => localStorage.setItem(KEY_STORAGE, key),
-  clear: () => localStorage.removeItem(KEY_STORAGE),
+/** The app token given by the backend after Google sign-in (valid 365 days, revoked on sign-out). */
+export const tokenStore = {
+  get: (): string | null => localStorage.getItem(TOKEN_STORAGE),
+  set: (token: string) => localStorage.setItem(TOKEN_STORAGE, token),
+  clear: () => localStorage.removeItem(TOKEN_STORAGE),
 };
 
 export class ApiError extends Error {
@@ -28,12 +30,14 @@ function errorMessage(status: number, body: unknown): string {
   return `Request failed (HTTP ${status})`;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** `bearer` overrides the stored app token (used with a Neon JWT during sign-in). */
+async function request<T>(path: string, init: RequestInit = {}, bearer?: string): Promise<T> {
+  const token = bearer ?? tokenStore.get();
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      "X-API-Key": apiKeyStore.get() ?? "",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
   });
@@ -44,13 +48,28 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+export const configApi = {
+  get: () => request<AppConfig>("/api/config"),
+};
+
+export const authApi = {
+  /** Web: exchange the Neon JWT for an app token. */
+  session: (neonJwt: string) => request<TokenResponse>("/api/auth/session", { method: "POST" }, neonJwt),
+  /** iPhone sign-in page: get the URL that sends the one-time code back to the app. */
+  mobileAuthorize: (neonJwt: string, body: Record<string, string>) =>
+    request<{ redirect_url: string }>("/api/auth/mobile/authorize", { method: "POST", body: JSON.stringify(body) }, neonJwt),
+  logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+  me: () => request<Me>("/api/me"),
+  updateMe: (language: Language) => request<Me>("/api/me", { method: "PATCH", body: JSON.stringify({ language }) }),
+};
+
 export const linksApi = {
   list: () => request<Link[]>("/api/links"),
   create: (input: LinkInput) => request<Link>("/api/links", { method: "POST", body: JSON.stringify(input) }),
   update: (id: number, input: Partial<LinkInput>) =>
     request<Link>(`/api/links/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   remove: (id: number) => request<void>(`/api/links/${id}`, { method: "DELETE" }),
-  /** Runs the transcript + Gemini analysis again with the current prompts (takes ~5-15 s). */
+  /** Admin: runs the analysis again with the current prompts. Others: retry after an error (~5-15 s). */
   analyze: (id: number) => request<Link>(`/api/links/${id}/analyze`, { method: "POST" }),
 };
 

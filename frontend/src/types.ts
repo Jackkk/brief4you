@@ -8,6 +8,7 @@ export interface AnalysisSection {
 export interface Analysis {
   model: string;
   generated_at: string; // ISO 8601, UTC
+  language: "en" | "fr";
   sections: AnalysisSection[];
 }
 
@@ -18,6 +19,8 @@ export interface Link {
   title: string | null;
   created_at: string; // ISO 8601, UTC
   updated_at: string;
+  video_id: string | null; // YouTube video id, null for other links
+  language: "en" | "fr" | null;
   analysis_status: "none" | "done" | "error";
   analysis_error: string | null;
   analysis: Analysis | null;
@@ -48,3 +51,27 @@ const YOUTUBE = /^https?:\/\/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?
 
 /** Same rule as the backend (backend/app/youtube.py), used only for display. */
 export const isYouTubeUrl = (url: string) => YOUTUBE.test(url.trim());
+
+/** The signed-in user (GET /api/me). */
+export interface Me {
+  id: string;
+  email: string;
+  name: string | null;
+  image: string | null;
+  language: "en" | "fr";
+  is_admin: boolean;
+  daily_limit: number | null; // null = unlimited
+  analyses_today: number;
+}
+
+export interface TokenResponse {
+  token: string;
+  token_type: "Bearer";
+  expires_at: string;
+  user: Me;
+}
+
+export interface AppConfig {
+  neon_auth_url: string | null;
+  mobile_redirect_uris: string[];
+}

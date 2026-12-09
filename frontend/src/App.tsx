@@ -1,33 +1,93 @@
-import { useCallback, useEffect, useState } from "react";
-import { ApiError, apiKeyStore, linksApi } from "./api";
-import type { Link, LinkInput } from "./types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, authApi, linksApi, tokenStore } from "./api";
+import { getNeonJwt, neonSignOut } from "./auth";
+import { useI18n, type Language } from "./i18n";
+import type { Link, LinkInput, Me } from "./types";
 import { isYouTubeUrl } from "./types";
-import ApiKeyForm from "./components/ApiKeyForm";
+import LanguageSwitch from "./components/LanguageSwitch";
 import LinkForm from "./components/LinkForm";
 import LinkList from "./components/LinkList";
+import MobileLogin from "./components/MobileLogin";
+import ProfilePage from "./components/ProfilePage";
 import PromptsPage from "./components/PromptsPage";
+import SignIn from "./components/SignIn";
 
 export default function App() {
-  const [apiKey, setApiKey] = useState<string | null>(apiKeyStore.get());
+  // Page opened by the iPhone app to sign in (see components/MobileLogin.tsx).
+  if (window.location.pathname === "/mobile-login") return <MobileLogin />;
+  return <LinksApp />;
+}
+
+function LinksApp() {
+  const { t, setLang } = useI18n();
+  const [token, setToken] = useState<string | null>(tokenStore.get());
+  const [checking, setChecking] = useState(!tokenStore.get());
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   const [links, setLinks] = useState<Link[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [keyError, setKeyError] = useState<string | null>(null);
-  const [page, setPage] = useState<"links" | "prompts">("links");
+  const [page, setPage] = useState<"links" | "prompts" | "profile">("links");
   const [analyzingNew, setAnalyzingNew] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [scrollToId, setScrollToId] = useState<number | null>(null);
 
-  const handleError = useCallback((err: unknown) => {
-    if (err instanceof ApiError && err.status === 401) {
-      apiKeyStore.clear();
-      setApiKey(null);
-      setKeyError("That API key was rejected. Please enter it again.");
-      return;
-    }
-    setError(err instanceof Error ? err.message : String(err));
+  const signedOut = useCallback((message: string | null) => {
+    tokenStore.clear();
+    setToken(null);
+    setMe(null);
+    setLinks([]);
+    setPage("links");
+    setAuthMessage(message);
   }, []);
+
+  // Read the current translation through a ref so that switching language does not re-run the data effects.
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const handleError = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) return signedOut(tRef.current("sessionExpired"));
+      setError(err instanceof Error ? err.message : String(err));
+    },
+    [signedOut],
+  );
+
+  // Back from Google (or still signed in with Neon): exchange the Neon JWT for our app token.
+  useEffect(() => {
+    if (tokenStore.get()) return;
+    // Only report errors when we are really coming back from Google (Neon adds this parameter).
+    const returningFromGoogle = window.location.search.includes("neon_auth_session_verifier");
+    getNeonJwt()
+      .catch((err) => {
+        if (returningFromGoogle) throw err;
+        return null;
+      })
+      .then(async (jwt) => {
+        if (!jwt) return;
+        const session = await authApi.session(jwt);
+        tokenStore.set(session.token);
+        setMe(session.user);
+        setLang(session.user.language);
+        setToken(session.token);
+      })
+      .catch(() => setAuthMessage(t("signInFailed")))
+      .finally(() => setChecking(false));
+    // Runs once on page load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadMe = useCallback(async () => {
+    try {
+      const user = await authApi.me();
+      setMe(user);
+      return user;
+    } catch (err) {
+      handleError(err);
+      return null;
+    }
+  }, [handleError]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -42,8 +102,20 @@ export default function App() {
   }, [handleError]);
 
   useEffect(() => {
-    if (apiKey) void load();
-  }, [apiKey, load]);
+    if (!token) return;
+    void loadMe().then((user) => user && setLang(user.language));
+    void load();
+  }, [token, load, loadMe, setLang]);
+
+  const changeLanguage = (lang: Language) => {
+    if (me) authApi.updateMe(lang).then(setMe).catch(handleError);
+  };
+
+  const signOut = async () => {
+    await authApi.logout().catch(() => undefined);
+    await neonSignOut();
+    signedOut(null);
+  };
 
   // Each mutation returns true on success so forms know whether to reset.
   const run = async (action: () => Promise<unknown>): Promise<boolean> => {
@@ -59,17 +131,18 @@ export default function App() {
   };
 
   const addLink = async (input: LinkInput) => {
-    // For YouTube videos the server fetches the transcript and asks Gemini before answering (~10 s).
-    // If the same video is already saved, the server answers at once with the existing link.
+    // For YouTube videos the server fetches the transcript and asks Gemini before answering (~10 s),
+    // unless the video was already analysed (for you or anyone else): then it answers at once.
     setAnalyzingNew(isYouTubeUrl(input.url));
     setNotice(null);
     const ok = await run(async () => {
       const saved = await linksApi.create(input);
-      if (links.some((l) => l.id === saved.id)) setNotice("This video is already saved: here is its analysis.");
+      if (links.some((l) => l.id === saved.id)) setNotice(t("alreadySaved"));
       setOpenId(saved.id);
       setScrollToId(saved.id);
     });
     setAnalyzingNew(false);
+    void loadMe(); // update "new analyses today"
     return ok;
   };
 
@@ -88,6 +161,7 @@ export default function App() {
       const updated = await linksApi.analyze(id);
       setLinks((all) => all.map((l) => (l.id === id ? updated : l)));
       setOpenId(id);
+      void loadMe();
       return true;
     } catch (err) {
       handleError(err);
@@ -95,73 +169,66 @@ export default function App() {
     }
   };
 
-  if (!apiKey) {
-    return (
-      <main className="container">
-        <h1>My Links</h1>
-        <ApiKeyForm
-          error={keyError}
-          onSubmit={(key) => {
-            apiKeyStore.set(key);
-            setKeyError(null);
-            setApiKey(key);
-          }}
-        />
-      </main>
-    );
+  if (!token) {
+    if (checking) {
+      return (
+        <main className="container">
+          <p className="muted analysis-loading">
+            <span className="spinner" aria-hidden /> {t("signingIn")}
+          </p>
+        </main>
+      );
+    }
+    return <SignIn message={authMessage} />;
   }
+
+  const tab = (name: typeof page, label: string) => (
+    <button className={page === name ? "tab active" : "tab"} onClick={() => setPage(name)}>
+      {label}
+    </button>
+  );
 
   return (
     <main className="container">
       <header className="header">
-        <h1>My Links</h1>
+        <h1>{t("appTitle")}</h1>
         <nav className="tabs">
-          <button className={page === "links" ? "tab active" : "tab"} onClick={() => setPage("links")}>
-            Links
-          </button>
-          <button className={page === "prompts" ? "tab active" : "tab"} onClick={() => setPage("prompts")}>
-            Prompts
-          </button>
+          {tab("links", t("tabLinks"))}
+          {me?.is_admin && tab("prompts", t("tabPrompts"))}
+          {tab("profile", t("tabProfile"))}
         </nav>
         <div className="header-actions">
           {page === "links" && (
             <button onClick={() => void load()} disabled={loading}>
-              {loading ? "Loading…" : "Refresh"}
+              {loading ? t("loading") : t("refresh")}
             </button>
           )}
-          <button
-            className="secondary"
-            onClick={() => {
-              apiKeyStore.clear();
-              setApiKey(null);
-              setLinks([]);
-            }}
-          >
-            Change API key
-          </button>
+          <LanguageSwitch onChange={changeLanguage} />
         </div>
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      {page === "prompts" ? (
+      {page === "prompts" && me?.is_admin ? (
         <PromptsPage onError={handleError} />
+      ) : page === "profile" && me ? (
+        <ProfilePage me={me} onLanguage={changeLanguage} onSignOut={() => void signOut()} />
       ) : (
         <>
-          <LinkForm submitLabel="Add link" onSubmit={addLink} />
+          <LinkForm submitLabel={t("addLink")} onSubmit={addLink} />
           {notice && <p className="notice">{notice}</p>}
           {analyzingNew && (
             <p className="muted analysis-loading">
-              <span className="spinner" aria-hidden /> Saving and analysing the video (transcript + Gemini)… this takes
-              about 10 seconds.
+              <span className="spinner" aria-hidden /> {t("analysingNew")}
             </p>
           )}
           {loading && links.length === 0 ? (
-            <p className="muted">Loading… (the free server can take up to a minute to wake up)</p>
+            <p className="muted">{t("loadingSlow")}</p>
           ) : (
             <LinkList
               links={links}
               openId={openId}
+              isAdmin={!!me?.is_admin}
               onUpdate={(id, input) => run(() => linksApi.update(id, input))}
               onDelete={(id) => run(() => linksApi.remove(id))}
               onReanalyze={reanalyze}

@@ -14,8 +14,18 @@ services:
       # On an existing service, add them in Render -> your service -> Environment (see README).
       - key: DATABASE_URL # Neon connection string, e.g. postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require
         sync: false
-      - key: API_KEY # Any long random string; the UI and the iOS Share Extension send it in the X-API-Key header
+      - key: NEON_AUTH_URL # Neon console -> Auth -> Configuration: "Auth URL" (https://ep-xxx.neonauth.../neondb/auth)
         sync: false
+      - key: API_KEY # Old shared key, still accepted for jack.roubaud@gmail.com's library until the iOS app uses sign-in. Remove later.
+        sync: false
+      - key: ADMIN_EMAILS # Comma-separated Google emails that can edit prompts and force a re-analysis
+        value: jack.roubaud@gmail.com
+      - key: LEGACY_OWNER_EMAIL # Links saved before sign-in existed go to this account when it first signs in
+        value: jack.roubaud@gmail.com
+      - key: DAILY_ANALYSIS_LIMIT # New Gemini analyses per user per day (0 = no limit). Admins have no limit.
+        value: "20"
+      - key: MOBILE_REDIRECT_URIS # Where /mobile-login may send the iPhone app back to (comma-separated)
+        value: linksapp://auth
       - key: TRANSCRIPT_API_KEY # From https://transcriptapi.com/dashboard/api-keys (YouTube transcripts)
         sync: false
       - key: GEMINI_API_KEY # From https://aistudio.google.com/apikey (summaries with Google Gemini)

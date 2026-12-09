@@ -1,0 +1,92 @@
+"""Small, safe database upgrades run at every start (they do nothing when already done).
+
+`create_all` creates missing tables but never adds columns to existing ones, so new columns are added here.
+Nothing is ever deleted: the old `link_analyses` table is kept as a backup.
+"""
+import logging
+import re
+
+from sqlalchemy import JSON, DateTime, inspect, select, text, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .database import engine
+from .models import STANDARD, AppMeta, Link, VideoAnalysis, VideoTranscript
+from .youtube import youtube_video_id
+
+logger = logging.getLogger("uvicorn.error")
+
+LINK_COLUMNS = {"video_id": "VARCHAR(20)", "user_id": "VARCHAR(64)", "language": "VARCHAR(5)"}
+
+
+def add_link_columns() -> None:
+    columns = {c["name"] for c in inspect(engine).get_columns("links")}
+    with engine.begin() as conn:
+        for name, sql_type in LINK_COLUMNS.items():
+            if name not in columns:
+                conn.execute(text(f"ALTER TABLE links ADD COLUMN {name} {sql_type}"))
+            conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_links_{name} ON links ({name})"))
+        # Backfill: compute the id of every YouTube link that doesn't have one yet.
+        for link_id, url in conn.execute(select(Link.id, Link.url).where(Link.video_id.is_(None))).all():
+            video_id = youtube_video_id(url)
+            if video_id:
+                conn.execute(update(Link).where(Link.id == link_id).values(video_id=video_id))
+
+
+FRENCH_WORDS = {"le", "la", "les", "des", "est", "et", "une", "un", "du", "pour", "dans", "que", "qui", "pas", "sur"}
+ENGLISH_WORDS = {"the", "and", "is", "of", "to", "a", "in", "that", "for", "it", "with", "on", "this", "are", "be"}
+
+
+def guess_language(transcript_language, sections) -> str:
+    """'fr' or 'en' for an old analysis (written in the language of the video)."""
+    lang = (transcript_language or "").strip().lower()
+    if lang.startswith("fr") or lang.startswith("french"):
+        return "fr"
+    if lang.startswith("en"):
+        return "en"
+    words = re.findall(r"[a-zà-ÿ]+", " ".join(s.get("content", "") for s in sections or []).lower())
+    french = sum(w in FRENCH_WORDS for w in words)
+    english = sum(w in ENGLISH_WORDS for w in words)
+    return "fr" if french > english else "en"
+
+
+MIGRATION_KEY = "legacy_link_analyses_copied"
+
+
+def copy_legacy_analyses() -> None:
+    """Old analyses were stored per link (table link_analyses). Copy them once into the shared table."""
+    if not inspect(engine).has_table("link_analyses"):
+        return
+    with Session(engine) as db:
+        if db.get(AppMeta, MIGRATION_KEY) is not None:
+            return
+        rows = db.execute(
+            text("SELECT l.id, l.video_id, a.status, a.error, a.model, a.generated_at, a.sections "
+                 "FROM link_analyses a JOIN links l ON l.id = a.link_id "
+                 "WHERE a.model IS NOT NULL AND l.video_id IS NOT NULL ORDER BY a.generated_at DESC")
+            .columns(generated_at=DateTime(timezone=True), sections=JSON)
+        ).all()
+        copied = 0
+        for link_id, video_id, status, error, model, generated_at, sections in rows:
+            transcript = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == video_id))
+            language = guess_language(transcript.language if transcript else None, sections)
+            link = db.get(Link, link_id)
+            if link.language is None:
+                link.language = language
+            exists = db.scalar(select(VideoAnalysis).where(
+                VideoAnalysis.video_id == video_id, VideoAnalysis.language == language,
+                VideoAnalysis.prompt_set == STANDARD,
+            ))
+            if exists is None:  # newest first: the most recent result of a video wins
+                db.add(VideoAnalysis(
+                    video_id=video_id, language=language, prompt_set=STANDARD, status="done",
+                    error=None, model=model, generated_at=generated_at, sections=sections or [],
+                ))
+                copied += 1
+            db.flush()
+        db.add(AppMeta(key=MIGRATION_KEY, value=str(copied)))
+        try:
+            db.commit()
+            logger.info("Copied %d old analyses into video_analyses", copied)
+        except IntegrityError:  # another server instance did it at the same moment
+            db.rollback()

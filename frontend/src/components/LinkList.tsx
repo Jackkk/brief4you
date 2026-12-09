@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Link, LinkInput } from "../types";
 import LinkAnalysis from "./LinkAnalysis";
 import LinkForm from "./LinkForm";
+import { useI18n } from "../i18n";
 
 interface Props {
   links: Link[];
@@ -9,11 +10,12 @@ interface Props {
   onUpdate: (id: number, input: LinkInput) => Promise<boolean>;
   onDelete: (id: number) => Promise<boolean>;
   onReanalyze: (id: number) => Promise<boolean>;
+  isAdmin: boolean;
 }
 
-const formatDate = (iso: string) => new Date(iso).toLocaleString();
-
-export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyze }: Props) {
+export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyze, isAdmin }: Props) {
+  const { t, lang } = useI18n();
+  const formatDate = (iso: string) => new Date(iso).toLocaleString(lang);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [analyzingIds, setAnalyzingIds] = useState<Set<number>>(new Set());
 
@@ -28,7 +30,7 @@ export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyz
   };
 
   if (links.length === 0) {
-    return <p className="muted">No links yet. Share a video from your phone or add one above.</p>;
+    return <p className="muted">{t("noLinks")}</p>;
   }
 
   return (
@@ -38,7 +40,7 @@ export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyz
           {editingId === link.id ? (
             <LinkForm
               initial={{ url: link.url, title: link.title }}
-              submitLabel="Save"
+              submitLabel={t("save")}
               onCancel={() => setEditingId(null)}
               onSubmit={async (input) => {
                 const ok = await onUpdate(link.id, input);
@@ -54,25 +56,26 @@ export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyz
                     {link.title || link.url}
                   </a>
                   {link.title && <div className="link-url">{link.url}</div>}
-                  <div className="link-date">Added {formatDate(link.created_at)}</div>
+                  <div className="link-date">{t("added", { date: formatDate(link.created_at) })}</div>
                 </div>
                 <div className="link-actions">
                   <button className="secondary" onClick={() => setEditingId(link.id)}>
-                    Edit
+                    {t("edit")}
                   </button>
                   <button
                     className="danger"
                     onClick={() => {
-                      if (confirm(`Delete this link?\n\n${link.url}`)) void onDelete(link.id);
+                      if (confirm(t("confirmDelete", { url: link.url }))) void onDelete(link.id);
                     }}
                   >
-                    Delete
+                    {t("delete")}
                   </button>
                 </div>
               </div>
               <LinkAnalysis
                 link={link}
                 analyzing={analyzingIds.has(link.id)}
+                isAdmin={isAdmin}
                 defaultOpen={openId === link.id}
                 onReanalyze={() => void reanalyze(link.id)}
               />

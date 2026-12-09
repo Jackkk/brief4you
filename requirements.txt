@@ -5,3 +5,4 @@ psycopg[binary]==3.3.9
 pydantic==2.14.4
 httpx==0.29.0
 google-genai==3.8.0
+PyJWT[crypto]==2.15.1

@@ -5,7 +5,9 @@ For **YouTube videos**, it also gets the video's transcript and asks Google Gemi
 and the conclusion (or whatever questions you choose on the **Prompts** page).
 
 - **Backend**: Python + [FastAPI](https://fastapi.tiangolo.com/). It stores links in a **PostgreSQL** database ([Neon](https://neon.tech), free).
-- **UI**: a simple [React](https://react.dev/) page (Vite + TypeScript) to view, add, edit and delete links.
+- **UI**: a simple [React](https://react.dev/) page (Vite + TypeScript) to view, add, edit and delete links, in **English or French**.
+- **Sign-in**: everyone signs in with their **Google account** ([Neon Auth](https://neon.com/docs/auth/overview)). Each person has their own
+  library of links; the AI analysis of a video is **shared**, so a video already analysed by someone else appears instantly.
 - **Hosting**: one free [Render](https://render.com) web service. The backend also serves the UI, so everything is at **one URL**.
 - **AI analysis**: transcripts from [TranscriptAPI.com](https://transcriptapi.com), summaries by Google Gemini (`gemini-3.5-flash-lite`).
 
@@ -17,10 +19,12 @@ and the conclusion (or whatever questions you choose on the **Prompts** page).
 
 What happens when you share a YouTube video:
 
-1. The iPhone (or the web page) sends the URL to `POST /api/links`.
-2. The server saves the link, downloads the video's transcript from TranscriptAPI.com (~1 s),
-   then sends it to Gemini with your prompts (~5 s).
-3. Gemini's answers are saved and sent back in the same response (about **7–15 seconds** in total).
+1. The iPhone (or the web page) sends the URL to `POST /api/links`, with the signed-in user's token.
+2. The server adds the link to **your library**. If this video was already analysed in **your language**
+   (by you or anyone else), the saved analysis is returned at once (< 1 s).
+3. Otherwise it downloads the video's transcript from TranscriptAPI.com (~1 s; saved, so only once per video),
+   then sends it to Gemini with the prompts, asking for an answer in your language (~5 s).
+4. Gemini's answers are saved (shared by everybody) and sent back in the same response (about **7–15 seconds** in total).
    Other links (not YouTube) are just saved, as before.
 
 ## Folder structure
@@ -30,18 +34,22 @@ links-app/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py       # FastAPI app: CORS, /health, serves the built UI
-│   │   ├── routes.py     # /api/links and /api/prompts endpoints
-│   │   ├── analysis.py   # YouTube link -> transcript -> Gemini -> saved in the database
+│   │   ├── routes.py     # /api/me, /api/links and /api/prompts endpoints
+│   │   ├── auth_routes.py # sign-in: /api/config, /api/auth/... (web and iPhone)
+│   │   ├── auth.py       # checks the sign-in tokens (Neon JWT, app tokens, old X-API-Key)
+│   │   ├── users.py      # creates/updates users, admins, moves old links to their owner
+│   │   ├── migrations.py # upgrades an existing database at start-up (no data lost)
+│   │   ├── analysis.py   # YouTube link -> transcript -> Gemini -> saved (shared) + daily limit
 │   │   ├── transcript.py # calls TranscriptAPI.com
 │   │   ├── gemini.py     # calls Google Gemini (and the default instructions sent to it)
 │   │   ├── youtube.py    # recognises YouTube video URLs
-│   │   ├── auth.py       # X-API-Key check
-│   │   ├── models.py     # database tables "links", "link_analyses", "prompts" + the 3 default prompts
+│   │   ├── models.py     # database tables (users, links, video_analyses, video_transcripts, prompts, …) + the 3 default prompts
 │   │   ├── schemas.py    # request/response formats + URL validation
 │   │   ├── database.py   # database connection
-│   │   └── config.py     # reads the environment variables (DATABASE_URL, API_KEY, TRANSCRIPT_API_KEY, …)
+│   │   └── config.py     # reads the environment variables (DATABASE_URL, NEON_AUTH_URL, TRANSCRIPT_API_KEY, …)
 │   └── tests/            # automated tests (pytest)
-├── frontend/             # React UI (src/components/* = UI pieces, src/api.ts = backend calls)
+├── frontend/             # React UI (src/components/* = UI pieces, src/api.ts = backend calls,
+│                         #  src/auth.ts = Google sign-in, src/i18n.tsx = English/French texts)
 ├── requirements.txt      # Python packages for the server
 ├── requirements-dev.txt  # + test packages
 ├── render.yaml           # Render "Blueprint": how to build and start the app
@@ -51,22 +59,46 @@ links-app/
 
 ## The API
 
-Every `/api/...` call needs the header `X-API-Key: <your API key>`; without it (or with a wrong key) you get **401**.
+### Signing in
+
+Every `/api/...` call (except the sign-in ones below) needs the header `Authorization: Bearer <token>`; without it you get **401**.
+The token is an **app token** (starts with `lk_`, valid 1 year) that the server gives after a Google sign-in:
+
+- **Web**: the page signs in with Google through Neon Auth, gets a short-lived Neon JWT, and sends it to `POST /api/auth/session`
+  (`Authorization: Bearer <Neon JWT>`) → `{token, token_type: "Bearer", expires_at, user}`. The page keeps `token`.
+- **iPhone app**: opens `https://<app>/mobile-login?redirect_uri=linksapp://auth&state=…&code_challenge=…&code_challenge_method=S256`
+  in an `ASWebAuthenticationSession`. After the Google sign-in, the page sends the app back to `linksapp://auth?code=…&state=…`
+  (or `?error=…&error_description=…&state=…`). The app then calls `POST /api/auth/mobile/token` with
+  `{"code": "…", "code_verifier": "…"}` → the same `{token, expires_at, user}`. The code is single-use and valid 5 minutes (PKCE S256).
+- The old shared `X-API-Key` header still works for now, as the account in `LEGACY_OWNER_EMAIL` (that person must have signed in once on the website).
+  It will be removed once the new iPhone app is released.
 
 | Method | Path | Body | Result |
 |---|---|---|---|
-| GET | `/health` (no key needed) | | `{"status":"ok"}` — also used to wake up the server |
-| GET | `/api/links` | | list of links, newest first |
-| POST | `/api/links` | `{"url": "https://…", "title": "optional"}` | **201** + the new link, with its analysis for YouTube videos. **200** + the existing link if this YouTube video is already saved (see below). **422** if the URL is not http/https |
-| GET | `/api/links/{id}` | | the link (**404** if not found) |
-| PUT | `/api/links/{id}` | `{"url"?: "…", "title"?: "…"}` (only the fields you send change) | the updated link (changing the URL clears the old analysis) |
-| DELETE | `/api/links/{id}` | | **204** (no content) |
-| POST | `/api/links/{id}/analyze` | | runs the analysis again with the current prompts → the link (**400** if not a YouTube video) |
+| GET | `/health` (no token) | | `{"status":"ok"}` — also used to wake up the server |
+| GET | `/api/config` (no token) | | `{"neon_auth_url": "…", "mobile_redirect_uris": ["linksapp://auth"]}` |
+| POST | `/api/auth/session` | header `Authorization: Bearer <Neon JWT>` | `{token, token_type, expires_at, user}` (**401** if the JWT is invalid) |
+| POST | `/api/auth/mobile/authorize` | header Neon JWT + `{redirect_uri, state, code_challenge, code_challenge_method: "S256"}` | `{redirect_url}` (used by `/mobile-login`; **400** if `redirect_uri` is not allowed) |
+| POST | `/api/auth/mobile/token` (no token) | `{"code": "…", "code_verifier": "…"}` | `{token, token_type, expires_at, user}` (**400** *Invalid or expired code*) |
+| POST | `/api/auth/logout` | | **204**, the app token stops working |
+| GET | `/api/me` | | `{id, email, name, image, language, is_admin, daily_limit, analyses_today}` |
+| PATCH | `/api/me` | `{"language": "en"}` or `"fr"` | the updated profile |
+
+### Links and prompts
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/api/links` | | **your** links, newest first |
+| POST | `/api/links` | `{"url": "https://…", "title": "optional"}` | **201** + the new link, with its analysis for YouTube videos. **200** + the existing link if this YouTube video is already in your library (see below). **422** if the URL is not http/https |
+| GET | `/api/links/{id}` | | the link (**404** if not found or not yours) |
+| PUT | `/api/links/{id}` | `{"url"?: "…", "title"?: "…"}` (only the fields you send change) | the updated link |
+| DELETE | `/api/links/{id}` | | **204** (removes it from your library; the shared analysis stays) |
+| POST | `/api/links/{id}/analyze` | | runs the analysis → the link. Everyone can retry a missing or failed analysis; only **admins** can redo a good one (**403** otherwise). **400** if not a YouTube video |
 | GET | `/api/links/{id}/transcript` | | the saved transcript `{video_id, language, video_title, text, fetched_at}` (**404** if none). Not shown in the UI; kept out of the link JSON because it can be long |
-| GET | `/api/prompts` | | the prompts, in order |
-| POST | `/api/prompts` | `{"title": "…", "instruction": "…", "position"?: 4, "enabled"?: true}` | **201** + the new prompt (added at the end if no position) |
-| PUT | `/api/prompts/{id}` | any of `title`, `instruction`, `position`, `enabled` | the updated prompt |
-| DELETE | `/api/prompts/{id}` | | **204** |
+| GET | `/api/prompts` | | the prompts, in order (**admins only**, **403** otherwise) |
+| POST | `/api/prompts` | `{"title": "…", "instruction": "…", "position"?: 4, "enabled"?: true}` | **201** + the new prompt (added at the end if no position) — admins only |
+| PUT | `/api/prompts/{id}` | any of `title`, `instruction`, `position`, `enabled` | the updated prompt — admins only |
+| DELETE | `/api/prompts/{id}` | | **204** — admins only |
 
 A link looks like this:
 
@@ -77,11 +109,14 @@ A link looks like this:
   "title": "Building with Gemini 2.0: Multimodal live streaming",
   "created_at": "2026-12-04T21:30:00Z",
   "updated_at": "2026-12-04T21:30:00Z",
+  "video_id": "9hE5-98ZeCg",
+  "language": "en",
   "analysis_status": "done",
   "analysis_error": null,
   "analysis": {
     "model": "gemini-3.5-flash-lite",
     "generated_at": "2026-12-04T21:30:07Z",
+    "language": "en",
     "sections": [
       {"prompt_id": 1, "title": "Summary", "content": "This video is a demonstration of…"},
       {"prompt_id": 2, "title": "Main insights", "content": "* Gemini 2.0 supports…\n* …"},
@@ -94,17 +129,23 @@ A link looks like this:
 - `analysis_status` is `"none"` (not a YouTube video: `analysis` is `null`), `"done"`, or `"error"`
   (the link is still saved; `analysis_error` explains what went wrong, e.g. *This video has no captions*.
   If a **Re-analyze** fails, the previous good `analysis` is kept and still returned).
-- `content` is **Markdown** (short paragraphs or bullet lists), written in the language of the video.
+- `content` is **Markdown** (short paragraphs or bullet lists), written in **your profile language** (`language`: English or French).
+  A video can have one analysis per language; each user gets the one in their language.
 - If you don't give a title, the YouTube video title is used.
 - **Same video shared twice**: `youtu.be/ID`, `watch?v=ID&t=42`, `/shorts/ID`, `m.youtube.com/…` are recognised as the same video.
-  The server answers at once (no new transcript or Gemini call) with the link already saved and its analysis, instead of creating a duplicate.
-  If that saved link has no analysis yet or an error, it is analysed again. To redo a good analysis (e.g. after editing prompts), use **Re-analyze**.
+  The server answers at once (no new transcript or Gemini call) with the link already in your library and its analysis, instead of creating a duplicate.
+  If it has no analysis yet or an error, it is analysed again.
+- **Shared analyses**: analyses are stored per video and language (table `video_analyses`), so when another user adds a video
+  that is already analysed in their language, they get it instantly. An admin can redo it (e.g. after editing prompts) with **Re-analyze**.
+- **Daily limit**: each user can start `DAILY_ANALYSIS_LIMIT` **new** Gemini analyses per day (default 20; admins have no limit).
+  Videos already analysed don't count. Over the limit, the link is still saved and returned with `analysis_status: "error"` and
+  `analysis_error: "Daily limit of 20 new analyses reached. Try again tomorrow."`
 - **Transcripts are saved** in the database (table `video_transcripts`, one per video) the first time they are downloaded.
   **Re-analyze** reuses the saved transcript: only Gemini is asked again, so no TranscriptAPI credit is used.
 
 A prompt looks like this: `{"id": 1, "title": "Summary", "instruction": "Summarize the video in…", "position": 1, "enabled": true}`
 
-Interactive API docs are available at `/docs` (click **Authorize** and paste your API key to try the endpoints).
+Interactive API docs are available at `/docs` (click **Authorize** and paste an app token to try the endpoints).
 
 ---
 
@@ -124,15 +165,16 @@ You need 3 free accounts: **GitHub**, **Neon** and **Render**. No credit card is
 
 You do not need to create any table: the app creates the `links` table automatically the first time it starts.
 
-### Step 2 — Choose an API key
+### Step 2 — Choose an API key (old iPhone extension only)
 
-The API key is like a password that the UI and the iPhone app send with every request. Make a long random one, for example in the macOS Terminal:
+Users now sign in with Google (Step 4b). The shared API key is only still used by the **old** iPhone Share Extension,
+as the account `LEGACY_OWNER_EMAIL`. You can skip it for a new install. To make one, in the macOS Terminal:
 
 ```bash
 openssl rand -hex 32
 ```
 
-Copy the result. This is your **`API_KEY`**. You will need it in Render, in the web UI and in the iOS Share Extension.
+Copy the result. This is your **`API_KEY`**.
 
 ### Step 2b — Get the two AI keys
 
@@ -170,7 +212,8 @@ Keep both keys secret: never put them in the code or on GitHub, only in Render (
 2. Click **New +** → **Blueprint**. Connect GitHub if asked and select your `links-app` repository.
 3. Render reads `render.yaml` and shows one service, `links-app` (plan *Free*). It asks for these values:
    - `DATABASE_URL` → paste the Neon connection string (Step 1)
-   - `API_KEY` → paste your API key (Step 2)
+   - `NEON_AUTH_URL` → leave empty for now; you'll get it in Step 4b
+   - `API_KEY` → paste your API key (Step 2), or leave empty
    - `TRANSCRIPT_API_KEY` and `GEMINI_API_KEY` → paste the keys from Step 2b
 4. Click **Apply** / **Deploy Blueprint**. The first build takes a few minutes (it installs Python packages and builds the UI). Wait until the service shows **Live**.
 5. Your app URL is shown at the top of the service page, e.g. `https://links-app-xxxx.onrender.com`.
@@ -184,8 +227,8 @@ Keep both keys secret: never put them in the code or on GitHub, only in Render (
 - Build Command: `pip install -r requirements.txt && npm ci --prefix frontend && npm run build --prefix frontend`
 - Start Command: `uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT`
 - Instance type: **Free**
-- Environment variables: `DATABASE_URL`, `API_KEY`, `TRANSCRIPT_API_KEY`, `GEMINI_API_KEY` (as above),
-  and optionally `GEMINI_MODEL` = `gemini-3.5-flash-lite`
+- Environment variables: `DATABASE_URL`, `NEON_AUTH_URL`, `TRANSCRIPT_API_KEY`, `GEMINI_API_KEY` (as above),
+  and optionally `API_KEY`, `GEMINI_MODEL`, `ADMIN_EMAILS`, `DAILY_ANALYSIS_LIMIT` (see `render.yaml`)
 - Advanced → Health Check Path: `/health`
 </details>
 
@@ -201,16 +244,63 @@ To change a value later: Render → your service → **Environment** → edit �
 The new database tables (`prompts`, `link_analyses`) and the 3 default prompts are created automatically at start-up;
 your existing links are kept.
 
+### Step 4b — Turn on Google sign-in
+
+Do this once. You'll copy 3 values along the way: the **Auth URL** (Neon), and the **Client ID** and **Client secret** (Google).
+Replace `https://links-app-xxxx.onrender.com` with your Render URL.
+
+**A. Neon: turn on Auth**
+
+1. Go to <https://console.neon.tech>, open the project your app uses (the one in `DATABASE_URL`) and select the branch in `DATABASE_URL` (usually **production**).
+2. Click **Auth** in the left menu, then **Enable Auth**.
+3. In the Auth **Configuration / Settings** page:
+   - Copy the **Auth URL**, e.g. `https://ep-xxxx.neonauth.eu-central-1.aws.neon.tech/neondb/auth`. This is **`NEON_AUTH_URL`**.
+   - Set the **Application name** to `Links`.
+4. Under **Domains**, add `https://links-app-xxxx.onrender.com` (no `/` at the end).
+5. Under **OAuth providers**, click Google's **⋮ → Configure**. Note the **callback URL** shown (`<Auth URL>/callback/google`) and keep the dialog open.
+
+**B. Google Cloud: create your own Google login** (so the sign-in screen says *Links*, not a shared Neon app)
+
+1. Go to <https://console.cloud.google.com> → **Select a project → New project**, name it `Links app`, create it.
+2. Open **Google Auth Platform** (APIs & Services → OAuth consent screen) → **Get started**:
+   app name `Links`, your Gmail as support and contact email, audience **External** → **Create**.
+3. **Audience** → **Publish app** (status *In production*). Otherwise only listed test users can sign in.
+   Only the email and profile are used, so Google does not need to review the app.
+4. **Clients → Create client** → type **Web application**, name `Links web (Neon)`:
+   - Authorized JavaScript origins: `https://links-app-xxxx.onrender.com`
+   - Authorized redirect URIs: the callback URL from A5 (`…/neondb/auth/callback/google`)
+   - **Create**, then copy the **Client ID** and **Client secret**.
+   - No iOS client is needed: the iPhone app signs in through the website (`/mobile-login`).
+
+**C. Neon: use your Google login**
+
+1. Back in the dialog from A5, paste the Client ID and Client secret and save. The "shared credentials" badge disappears.
+2. Once everything works, turn **Allow Localhost** off on the same page.
+
+**D. Render: tell the server**
+
+Render → your service → **Environment** → add `NEON_AUTH_URL` = the Auth URL → **Save, rebuild, and deploy**.
+Optional (they already have defaults, see `render.yaml`): `ADMIN_EMAILS` (who can edit prompts; comma-separated),
+`DAILY_ANALYSIS_LIMIT` (new analyses per user per day, `0` = no limit), `LEGACY_OWNER_EMAIL`, `MOBILE_REDIRECT_URIS`.
+
+**E. First sign-in**
+
+Open the app and click **Continue with Google** with the account in `LEGACY_OWNER_EMAIL` (default `jack.roubaud@gmail.com`).
+All links saved before sign-in existed move into that library automatically, with their analyses. Anyone else with a Google
+account can now sign up and gets an empty library.
+
 ### Step 5 — Open the UI
 
-Open `https://links-app-xxxx.onrender.com` in your browser. Enter your API key once (it is remembered in this browser). You can now add, edit, delete and click on links.
+Open `https://links-app-xxxx.onrender.com` in your browser and click **Continue with Google** (you stay signed in on this browser).
+You can now add, edit, delete and click on links. Use **EN / FR** at the top or the **Profile** page to change the language
+of the page and of new analyses (a new user starts with the browser's language).
 
 When you add a YouTube link, wait ~10 seconds: the link then appears with its **AI analysis** (click it to open or close it).
-If something went wrong, the reason is shown next to the link; press **Re-analyze** to try again.
+If something went wrong, the reason is shown next to the link; press **Retry** to try again.
 
 ### Step 5b — Customise the prompts
 
-Click **Prompts** at the top of the page. Each prompt becomes one section of every analysis
+Click **Prompts** at the top of the page (only shown to admins, see `ADMIN_EMAILS`). The prompts are the same for everybody. Each prompt becomes one section of every analysis
 (by default: *Summary*, *Main insights*, *Conclusion*). You can:
 
 - **Add** a prompt: give it a section title (e.g. *Key quotes*) and an instruction for Gemini
@@ -219,30 +309,31 @@ Click **Prompts** at the top of the page. Each prompt becomes one section of eve
 - **Reorder** prompts with ↑ / ↓ (sections appear in this order).
 - **Disable** a prompt (untick *Enabled*) to skip it without deleting it, or **Delete** it.
 
-Changes apply to the next links you add. For an older link, press **Re-analyze** to redo it with the current prompts.
-Gemini always answers in the language of the video, in Markdown (short paragraphs or bullet lists).
+Changes apply to videos analysed from now on. For an older video, press **Re-analyze** (admins) to redo it with the current prompts.
+Gemini answers in the user's language (English or French), in Markdown (short paragraphs or bullet lists).
 
 ### Step 6 — Test with curl (optional)
 
-In the Terminal (replace the URL and key):
+Get an app token: sign in on the web page, open the browser's developer tools → **Console** and type
+`localStorage.linksToken`. Then in the Terminal (replace the URL and token):
 
 ```bash
 APP=https://links-app-xxxx.onrender.com
-KEY=your-api-key
+TOKEN=lk_your-token
 
-curl $APP/health                                            # {"status":"ok"}
-curl -H "X-API-Key: $KEY" $APP/api/links                    # list
-curl -X POST -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+curl $APP/health                                                  # {"status":"ok"}
+curl -H "Authorization: Bearer $TOKEN" $APP/api/me                # your profile
+curl -H "Authorization: Bearer $TOKEN" $APP/api/links             # your links
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
      -d '{"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","title":"Test"}' $APP/api/links   # create
-curl -X PUT -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
-     -d '{"title":"New title"}' $APP/api/links/1            # update
-curl -X DELETE -H "X-API-Key: $KEY" -i $APP/api/links/1     # delete -> 204
-curl -i $APP/api/links                                      # no key -> 401
+curl -X DELETE -H "Authorization: Bearer $TOKEN" -i $APP/api/links/1   # delete -> 204
+curl -i $APP/api/links                                            # no token -> 401
 ```
 
 ### Step 7 — Connect the iPhone Share Extension
 
-Give the extension your app URL (`https://links-app-xxxx.onrender.com`) and the API key. When you share a video, it calls `POST /api/links` and the link appears in the UI.
+Sign in once in the **Links** iPhone app (it opens `/mobile-login`, see *Signing in* above); the app keeps its token in a keychain shared with the
+Share Extension. (The old extension sends the `API_KEY` instead.) When you share a video, it calls `POST /api/links` and the link appears in your library.
 For a YouTube video the answer already contains the analysis; it takes about 7–15 s (plus up to a minute if the server was asleep), so the extension should wait up to 90 s for the answer.
 
 ---
@@ -266,7 +357,7 @@ pip install -r requirements-dev.txt
 
 npm ci --prefix frontend && npm run build --prefix frontend   # build the UI
 
-export API_KEY=dev-key
+export NEON_AUTH_URL=https://ep-xxxx.neonauth.….aws.neon.tech/neondb/auth   # Step 4b (keep "Allow Localhost" on in Neon)
 export TRANSCRIPT_API_KEY=your-transcriptapi-key   # optional: without it, YouTube links get an "error" analysis
 export GEMINI_API_KEY=your-gemini-key              # optional, same
 uvicorn app.main:app --app-dir backend --reload
@@ -275,9 +366,9 @@ uvicorn app.main:app --app-dir backend --reload
 (Tip: instead of typing the keys, you can put the two `export …` lines in a file outside the project, e.g.
 `~/.config/video-insights/.env`, and run `set -a; source ~/.config/video-insights/.env; set +a` before `uvicorn`.)
 
-Open <http://localhost:8000> (UI, key `dev-key`) or <http://localhost:8000/docs> (API docs).
+Open <http://localhost:8000> (UI, sign in with Google) or <http://localhost:8000/docs> (API docs).
 
-Run the automated tests (they never call TranscriptAPI or Gemini: those calls are replaced by fakes, so no key or credit is needed):
+Run the automated tests (they never call Neon, TranscriptAPI or Gemini: those calls are replaced by fakes, so no key or credit is needed):
 
 ```bash
 cd backend && python -m pytest
@@ -289,18 +380,23 @@ To work on the UI with live reload, keep the backend running and in a second ter
 
 | Problem | What to check |
 |---|---|
-| UI says the key was rejected / curl returns 401 | The key you typed must exactly match `API_KEY` in Render → Environment. If `API_KEY` is not set, every request is refused. |
+| *Sign-in is not configured on the server yet* | `NEON_AUTH_URL` is missing in Render → Environment (Step 4b D). |
+| Google says *redirect_uri_mismatch* | In Google Cloud → Clients, the redirect URI must be exactly `<NEON_AUTH_URL>/callback/google`. |
+| After Google you come back signed out, or Neon says the domain is not trusted | Add your Render URL (no `/` at the end) under **Domains** in Neon Auth (Step 4b A4). In Safari, allow cross-site cookies or try another browser. |
+| *Your session has expired* / curl returns 401 | Sign in again. For curl, use a fresh `lk_…` token. |
+| Old iPhone extension gets *Sign in once on the website with Google* | The `LEGACY_OWNER_EMAIL` account must sign in once on the website; `API_KEY` must match Render. |
+| *Daily limit of 20 new analyses reached* | Wait until tomorrow (UTC), or raise `DAILY_ANALYSIS_LIMIT` in Render (admins have no limit). |
 | 422 when adding a link | The URL must start with `http://` or `https://`. |
 | First request is very slow | Normal on the free plan: the server was asleep (see above). |
 | Deploy fails with a database error | Check `DATABASE_URL` is the full Neon string (starting with `postgresql://` and ending with `?sslmode=require`). |
 | Page shows `{"message": "Links API is running. UI not built yet…"}` | The UI build step did not run; check the Build Command in Render. |
-| Analysis error *TRANSCRIPT_API_KEY / GEMINI_API_KEY is not set* | Add the key in Render → Environment (see Step 4), then **Re-analyze**. |
+| Analysis error *TRANSCRIPT_API_KEY / GEMINI_API_KEY is not set* | Add the key in Render → Environment (see Step 4), then **Retry**. |
 | *TranscriptAPI rejected the API key* / *Gemini rejected the API key* | The key was mistyped or revoked: copy it again from the dashboard (Step 2b). |
 | *TranscriptAPI: no credits left* | Buy credits or a plan on <https://transcriptapi.com/billing>. |
 | *This video has no captions* / *age-restricted* / *private* | YouTube gives no transcript for this video, so it cannot be analysed. |
-| *rate limit* / *quota* / *temporarily unavailable* | Too many requests for now: wait a minute and press **Re-analyze**. |
+| *rate limit* / *quota* / *temporarily unavailable* | Too many requests for now: wait a minute and press **Retry**. |
 | *Gemini model '…' was not found* | Check `GEMINI_MODEL` in `render.yaml` (default `gemini-3.5-flash-lite`). |
-| Analysis says *No enabled prompts* | Enable or add at least one prompt on the **Prompts** page. |
+| Analysis says *No enabled prompts* | An admin must enable or add at least one prompt on the **Prompts** page. |
 | On a company network, local runs fail with *Could not reach TranscriptAPI (ConnectError)* | The network inspects HTTPS. Export your Mac's certificates: `security find-certificate -a -p /Library/Keychains/System.keychain /System/Library/Keychains/SystemRootCertificates.keychain > /tmp/ca.pem` and run with `export SSL_CERT_FILE=/tmp/ca.pem`. Not needed on Render. |
 
 ## Building a modern UI later

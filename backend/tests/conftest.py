@@ -9,25 +9,63 @@ os.environ["API_KEY"] = "test-key"
 os.environ["TRANSCRIPT_API_KEY"] = "fake-transcript-key"
 os.environ["GEMINI_API_KEY"] = "fake-gemini-key"
 os.environ.pop("GEMINI_MODEL", None)
+# Fake Neon Auth: tests sign their own JWTs with a throwaway key (see `neon_jwt`).
+os.environ["NEON_AUTH_URL"] = "https://auth.test/neondb/auth"
+for name in ("ADMIN_EMAILS", "LEGACY_OWNER_EMAIL", "DAILY_ANALYSIS_LIMIT", "MOBILE_REDIRECT_URIS"):
+    os.environ.pop(name, None)
 
+import hashlib  # noqa: E402
 import json  # noqa: E402
 import re  # noqa: E402
+import time  # noqa: E402
 
+import jwt  # noqa: E402
 import pytest  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import analysis, gemini  # noqa: E402
+from app import analysis, auth, gemini  # noqa: E402
 from app.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.transcript import Transcript  # noqa: E402
 
-AUTH = {"X-API-Key": "test-key"}
+# The `client` fixture is already signed in as the admin; AUTH adds nothing (kept for readability).
+AUTH = {}
+ANON = {"Authorization": ""}  # a request without sign-in
+ADMIN_EMAIL = "jack.roubaud@gmail.com"
+NEON_KEY = Ed25519PrivateKey.generate()
+
+
+def neon_jwt(email, verified=True, expires_in=900, key=NEON_KEY, **claims):
+    now = int(time.time())
+    payload = {
+        "sub": "u-" + hashlib.sha1(email.encode()).hexdigest()[:12], "email": email, "emailVerified": verified,
+        "name": email.split("@")[0], "iss": "https://auth.test", "aud": "https://auth.test",
+        "iat": now, "exp": now + expires_in, **claims,
+    }
+    return jwt.encode(payload, key, algorithm="EdDSA")
+
+
+def login(client, email=ADMIN_EMAIL, accept_language=None, **claims):
+    """Signs in like the web app does. Returns the headers to use for that user."""
+    headers = {"Authorization": f"Bearer {neon_jwt(email, **claims)}"}
+    if accept_language:
+        headers["Accept-Language"] = accept_language
+    r = client.post("/api/auth/session", headers=headers)
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+@pytest.fixture(autouse=True)
+def fake_neon_keys(monkeypatch):
+    monkeypatch.setattr(auth, "get_signing_key", lambda token: NEON_KEY.public_key())
 
 
 @pytest.fixture()
-def client():
+def client(fake_neon_keys):
     Base.metadata.drop_all(bind=engine)
     with TestClient(app) as c:  # runs startup -> create tables
+        c.headers.update(login(c))
         yield c
 
 

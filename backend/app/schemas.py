@@ -72,6 +72,7 @@ class SectionOut(BaseModel):
 class AnalysisOut(BaseModel):
     model: str
     generated_at: datetime
+    language: str  # "en" or "fr"
     sections: List[SectionOut]
 
     @field_serializer("generated_at")
@@ -87,6 +88,8 @@ class LinkOut(BaseModel):
     title: Optional[str]
     created_at: datetime
     updated_at: datetime
+    video_id: Optional[str]  # YouTube video id, null for other links
+    language: Optional[str]  # language of the analysis of this entry ("en" / "fr")
     analysis_status: Literal["none", "done", "error"]
     analysis_error: Optional[str]
     analysis: Optional[AnalysisOut]
@@ -155,3 +158,56 @@ class PromptOut(BaseModel):
     instruction: str
     position: int
     enabled: bool
+
+
+# ---------- Users and sign-in ----------
+
+Language = Literal["en", "fr"]
+
+
+class MeOut(BaseModel):
+    id: str
+    email: str
+    name: Optional[str]
+    image: Optional[str]
+    language: Language
+    is_admin: bool
+    daily_limit: Optional[int]  # null = unlimited
+    analyses_today: int
+
+
+class MeUpdate(BaseModel):
+    language: Language
+
+
+class TokenOut(BaseModel):
+    token: str
+    token_type: Literal["Bearer"] = "Bearer"
+    expires_at: datetime
+    user: MeOut
+
+    @field_serializer("expires_at")
+    def _iso8601(self, value: datetime) -> str:
+        return iso8601(value)
+
+
+class MobileAuthorizeIn(BaseModel):
+    redirect_uri: str = Field(max_length=500)
+    state: str = Field(default="", max_length=500)
+    # base64url(SHA256(code_verifier)) without padding: always 43 characters
+    code_challenge: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+    code_challenge_method: Literal["S256"]
+
+
+class MobileAuthorizeOut(BaseModel):
+    redirect_url: str
+
+
+class MobileTokenIn(BaseModel):
+    code: str = Field(max_length=200)
+    code_verifier: str = Field(max_length=200)
+
+
+class ConfigOut(BaseModel):
+    neon_auth_url: Optional[str]
+    mobile_redirect_uris: List[str]

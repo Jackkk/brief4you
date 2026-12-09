@@ -1,7 +1,7 @@
 import re
 import time
 
-from .conftest import AUTH
+from .conftest import ANON, AUTH
 
 ISO_Z = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
@@ -19,26 +19,23 @@ def test_health_needs_no_key(client):
     assert r.json() == {"status": "ok"}
 
 
-def test_missing_or_wrong_key_is_401(client):
-    assert client.get("/api/links").status_code == 401
-    assert client.get("/api/links", headers={"X-API-Key": "nope"}).status_code == 401
-    assert client.post("/api/links", json={"url": "https://a.com"}).status_code == 401
+def test_missing_or_wrong_sign_in_is_401(client):
+    assert client.get("/api/links", headers=ANON).status_code == 401
+    assert client.get("/api/links", headers={"Authorization": "Bearer lk_nope"}).status_code == 401
+    assert client.get("/api/links", headers={"Authorization": "Bearer not.a.jwt"}).status_code == 401
+    assert client.get("/api/links", headers={**ANON, "X-API-Key": "nope"}).status_code == 401
+    assert client.post("/api/links", json={"url": "https://a.com"}, headers=ANON).status_code == 401
     # Auth is checked before body validation.
-    assert client.post("/api/links", json={"url": "bad"}).status_code == 401
-    assert client.delete("/api/links/1").status_code == 401
-
-
-def test_api_key_unset_on_server_rejects_everything(client, monkeypatch):
-    monkeypatch.delenv("API_KEY")
-    assert client.get("/api/links", headers=AUTH).status_code == 401
-    assert client.get("/api/links", headers={"X-API-Key": ""}).status_code == 401
+    assert client.post("/api/links", json={"url": "bad"}, headers=ANON).status_code == 401
+    assert client.delete("/api/links/1", headers=ANON).status_code == 401
 
 
 def test_create_and_get(client):
     r = create(client, title="Never gonna")
     assert r.status_code == 201
     link = r.json()
-    assert set(link) == {"id", "url", "title", "created_at", "updated_at", "analysis_status", "analysis_error", "analysis"}
+    assert set(link) == {"id", "url", "title", "created_at", "updated_at", "video_id", "language",
+                         "analysis_status", "analysis_error", "analysis"}
     assert link["url"] == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
     assert link["title"] == "Never gonna"
     assert ISO_Z.match(link["created_at"]) and ISO_Z.match(link["updated_at"])

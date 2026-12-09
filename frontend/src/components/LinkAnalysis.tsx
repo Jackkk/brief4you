@@ -1,21 +1,29 @@
 import Markdown from "react-markdown";
 import type { Link } from "../types";
 import { isYouTubeUrl } from "../types";
+import { useI18n } from "../i18n";
 
 interface Props {
   link: Link;
   analyzing: boolean;
   defaultOpen: boolean;
   onReanalyze: () => void;
+  isAdmin: boolean;
 }
 
-/** Shows the AI analysis of a YouTube link (summary, insights, …) and a Re-analyze button. */
-export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze }: Props) {
-  if (!isYouTubeUrl(link.url) && link.analysis_status === "none") return null;
+/**
+ * Shows the AI analysis of a YouTube link (summary, insights, …).
+ * Admins can always re-run it (it is shared by all users); others can only retry after an error.
+ */
+export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze, isAdmin }: Props) {
+  const { t, lang } = useI18n();
+  if (!link.video_id && !isYouTubeUrl(link.url) && link.analysis_status === "none") return null;
 
-  const button = (
+  const label =
+    link.analysis_status === "none" ? t("analyze") : link.analysis_status === "error" ? t("retry") : t("reanalyze");
+  const button = (isAdmin || link.analysis_status !== "done") && (
     <button className="secondary small" onClick={onReanalyze} disabled={analyzing}>
-      {analyzing ? "Analysing…" : link.analysis_status === "none" ? "Analyze" : "Re-analyze"}
+      {analyzing ? t("analysing") : label}
     </button>
   );
 
@@ -23,7 +31,7 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
     return (
       <div className="analysis">
         <p className="muted analysis-loading">
-          <span className="spinner" aria-hidden /> Getting the transcript and asking Gemini… (about 10 s)
+          <span className="spinner" aria-hidden /> {t("analysingWait")}
         </p>
       </div>
     );
@@ -31,7 +39,7 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
 
   const errorRow = link.analysis_status === "error" && (
     <div className="analysis analysis-row">
-      <span className="badge badge-error">Analysis failed</span>
+      <span className="badge badge-error">{t("analysisFailed")}</span>
       <span className="error analysis-error">{link.analysis_error}</span>
       {button}
     </div>
@@ -41,7 +49,7 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
     if (errorRow) return errorRow;
     return (
       <div className="analysis analysis-row">
-        <span className="badge">Not analysed</span>
+        <span className="badge">{t("notAnalysed")}</span>
         {button}
       </div>
     );
@@ -53,9 +61,9 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
       {errorRow}
       <details className="analysis" open={defaultOpen}>
         <summary>
-          <span className="badge badge-done">AI analysis</span>
+          <span className="badge badge-done">{t("analysisTitle")}</span>
           <span className="muted small-text">
-            {analysis.model} · {new Date(analysis.generated_at).toLocaleString()}
+            {analysis.model} · {new Date(analysis.generated_at).toLocaleString(lang)}
           </span>
         </summary>
         {analysis.sections.map((section) => (

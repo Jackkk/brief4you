@@ -4,71 +4,94 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .analysis import analyze_link
-from .auth import require_api_key
+from .analysis import ensure_analysis
+from .auth import current_user, require_admin
+from .auth_routes import me_out
 from .database import get_db
-from .models import Link, Prompt, VideoTranscript, utcnow
-from .schemas import LinkCreate, LinkOut, LinkUpdate, PromptCreate, PromptOut, PromptUpdate, TranscriptOut
-from .youtube import is_youtube_url, youtube_video_id
+from .models import Link, Prompt, User, VideoTranscript, utcnow
+from .schemas import (LinkCreate, LinkOut, LinkUpdate, MeOut, MeUpdate, PromptCreate, PromptOut, PromptUpdate,
+                      TranscriptOut)
+from .users import is_admin
+from .youtube import youtube_video_id
 
-router = APIRouter(prefix="/api", dependencies=[Depends(require_api_key)])
+# Every endpoint here needs a signed-in user (Authorization: Bearer <token>).
+router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
 
 
-def _get_or_404(db: Session, link_id: int) -> Link:
+# ---------- Profile ----------
+
+
+@router.get("/me", response_model=MeOut, tags=["me"])
+def get_me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return me_out(db, user)
+
+
+@router.patch("/me", response_model=MeOut, tags=["me"])
+def update_me(payload: MeUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    user.language = payload.language
+    db.commit()
+    return me_out(db, user)
+
+
+# ---------- Links (the user's library) ----------
+
+
+def _get_or_404(db: Session, user: User, link_id: int) -> Link:
     link = db.get(Link, link_id)
-    if link is None:
+    if link is None or link.user_id != user.id:  # other users' links look like they don't exist
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Link not found")
     return link
 
 
-# ---------- Links ----------
-
-
 @router.get("/links", response_model=List[LinkOut], tags=["links"])
-def list_links(db: Session = Depends(get_db)):
-    return db.scalars(select(Link).order_by(Link.created_at.desc(), Link.id.desc())).all()
+def list_links(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return db.scalars(
+        select(Link).where(Link.user_id == user.id).order_by(Link.created_at.desc(), Link.id.desc())
+    ).all()
 
 
-def _find_video(db: Session, video_id: str) -> Optional[Link]:
-    """The saved link for this YouTube video: preferably one with a successful analysis, else the newest."""
-    links = db.scalars(select(Link).where(Link.video_id == video_id).order_by(Link.id.desc())).all()
-    return next((link for link in links if link.analysis_status == "done"), links[0] if links else None)
+def _find_video(db: Session, user: User, video_id: str) -> Optional[Link]:
+    """This user's saved link for this YouTube video (the newest one)."""
+    return db.scalars(
+        select(Link).where(Link.user_id == user.id, Link.video_id == video_id).order_by(Link.id.desc()).limit(1)
+    ).first()
 
 
 @router.post("/links", response_model=LinkOut, status_code=status.HTTP_201_CREATED, tags=["links"])
-def create_link(payload: LinkCreate, response: Response, db: Session = Depends(get_db)):
-    # Same YouTube video already saved (even under another URL form)? Return it instead of a duplicate:
-    # instant if it was already analysed (no TranscriptAPI / Gemini call), else analyse it now.
+def create_link(payload: LinkCreate, response: Response, user: User = Depends(current_user),
+                db: Session = Depends(get_db)):
     video_id = youtube_video_id(payload.url)
-    existing = _find_video(db, video_id) if video_id else None
+    # Same YouTube video already in this library (even under another URL form)? Return it, no duplicate.
+    existing = _find_video(db, user, video_id) if video_id else None
     if existing is not None:
         response.status_code = status.HTTP_200_OK
-        if existing.analysis_status != "done":
-            analyze_link(db, existing)
+        if existing.language != user.language:  # the profile language changed since: show that language
+            existing.language = user.language
+            db.commit()
+        ensure_analysis(db, existing, user)  # instant when the analysis already exists
         return existing
 
-    link = Link(url=payload.url, title=payload.title)
+    link = Link(user_id=user.id, url=payload.url, title=payload.title, language=user.language if video_id else None)
     db.add(link)
     db.commit()
     db.refresh(link)
-    # YouTube video: get the transcript + Gemini analysis now (takes ~5-15 s), so the answer contains it.
-    if is_youtube_url(link.url):
-        analyze_link(db, link)
+    # YouTube video: shared analysis if someone already has it, else transcript + Gemini now (~5-15 s).
+    ensure_analysis(db, link, user)
     return link
 
 
 @router.get("/links/{link_id}", response_model=LinkOut, tags=["links"])
-def get_link(link_id: int, db: Session = Depends(get_db)):
-    return _get_or_404(db, link_id)
+def get_link(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _get_or_404(db, user, link_id)
 
 
 @router.put("/links/{link_id}", response_model=LinkOut, tags=["links"])
-def update_link(link_id: int, payload: LinkUpdate, db: Session = Depends(get_db)):
-    link = _get_or_404(db, link_id)
-    if "url" in payload.model_fields_set and payload.url != link.url:
-        link.analysis_row = None  # the old analysis was for another video
+def update_link(link_id: int, payload: LinkUpdate, user: User = Depends(current_user),
+                db: Session = Depends(get_db)):
+    link = _get_or_404(db, user, link_id)
     for field in payload.model_fields_set:
         setattr(link, field, getattr(payload, field))
+    link.language = user.language if link.video_id else None
     link.updated_at = utcnow()
     db.commit()
     db.refresh(link)
@@ -76,27 +99,31 @@ def update_link(link_id: int, payload: LinkUpdate, db: Session = Depends(get_db)
 
 
 @router.delete("/links/{link_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["links"])
-def delete_link(link_id: int, db: Session = Depends(get_db)):
-    link = _get_or_404(db, link_id)
-    db.delete(link)
+def delete_link(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Removes the link from this user's library (the shared analysis and transcript stay)."""
+    db.delete(_get_or_404(db, user, link_id))
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/links/{link_id}/analyze", response_model=LinkOut, tags=["links"])
-def reanalyze_link(link_id: int, db: Session = Depends(get_db)):
-    """Run the analysis again with the current prompts."""
-    link = _get_or_404(db, link_id)
-    if not is_youtube_url(link.url):
+def reanalyze_link(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Admins: run the analysis again with the current prompts. Others: retry only after an error."""
+    link = _get_or_404(db, user, link_id)
+    if not link.video_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This link is not a YouTube video")
-    analyze_link(db, link)
+    admin = is_admin(user)
+    if not admin and link.analysis_status == "done":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="This video is already analysed. Only an admin can re-run the analysis.")
+    ensure_analysis(db, link, user, force=admin)
     return link
 
 
 @router.get("/links/{link_id}/transcript", response_model=TranscriptOut, tags=["links"])
-def get_link_transcript(link_id: int, db: Session = Depends(get_db)):
+def get_link_transcript(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """The saved transcript of the video (kept out of the link JSON because it can be long)."""
-    link = _get_or_404(db, link_id)
+    link = _get_or_404(db, user, link_id)
     transcript = None
     if link.video_id:
         transcript = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == link.video_id))
@@ -105,7 +132,9 @@ def get_link_transcript(link_id: int, db: Session = Depends(get_db)):
     return transcript
 
 
-# ---------- Prompts (the questions asked to Gemini) ----------
+# ---------- Prompts (the questions asked to Gemini; admins only) ----------
+
+prompts_router = APIRouter(prefix="/api/prompts", tags=["prompts"], dependencies=[Depends(require_admin)])
 
 
 def _get_prompt_or_404(db: Session, prompt_id: int) -> Prompt:
@@ -115,12 +144,12 @@ def _get_prompt_or_404(db: Session, prompt_id: int) -> Prompt:
     return prompt
 
 
-@router.get("/prompts", response_model=List[PromptOut], tags=["prompts"])
+@prompts_router.get("", response_model=List[PromptOut])
 def list_prompts(db: Session = Depends(get_db)):
     return db.scalars(select(Prompt).order_by(Prompt.position, Prompt.id)).all()
 
 
-@router.post("/prompts", response_model=PromptOut, status_code=status.HTTP_201_CREATED, tags=["prompts"])
+@prompts_router.post("", response_model=PromptOut, status_code=status.HTTP_201_CREATED)
 def create_prompt(payload: PromptCreate, db: Session = Depends(get_db)):
     position = payload.position
     if position is None:  # add at the end
@@ -132,7 +161,7 @@ def create_prompt(payload: PromptCreate, db: Session = Depends(get_db)):
     return prompt
 
 
-@router.put("/prompts/{prompt_id}", response_model=PromptOut, tags=["prompts"])
+@prompts_router.put("/{prompt_id}", response_model=PromptOut)
 def update_prompt(prompt_id: int, payload: PromptUpdate, db: Session = Depends(get_db)):
     prompt = _get_prompt_or_404(db, prompt_id)
     for field in payload.model_fields_set:
@@ -142,7 +171,7 @@ def update_prompt(prompt_id: int, payload: PromptUpdate, db: Session = Depends(g
     return prompt
 
 
-@router.delete("/prompts/{prompt_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["prompts"])
+@prompts_router.delete("/{prompt_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_prompt(prompt_id: int, db: Session = Depends(get_db)):
     db.delete(_get_prompt_or_404(db, prompt_id))
     db.commit()

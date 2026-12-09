@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { LinkInput } from "../types";
+import { useI18n } from "../i18n";
 
 interface Props {
   initial?: LinkInput;
@@ -10,6 +11,7 @@ interface Props {
 
 /** Used both to add a new link and to edit an existing one. */
 export default function LinkForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+  const { t } = useI18n();
   const [url, setUrl] = useState(initial?.url ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [saving, setSaving] = useState(false);
@@ -30,7 +32,7 @@ export default function LinkForm({ initial, submitLabel, onSubmit, onCancel }: P
       <div className="row">
         <input
           type="url"
-          placeholder="https://…"
+          placeholder={t("urlPlaceholder")}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           required
@@ -38,17 +40,17 @@ export default function LinkForm({ initial, submitLabel, onSubmit, onCancel }: P
         />
         <input
           type="text"
-          placeholder="Title (optional)"
+          placeholder={t("titlePlaceholder")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           aria-label="Title"
         />
         <button type="submit" disabled={saving}>
-          {saving ? "Saving…" : submitLabel}
+          {saving ? t("saving") : submitLabel}
         </button>
         {onCancel && (
           <button type="button" className="secondary" onClick={onCancel}>
-            Cancel
+            {t("cancel")}
           </button>
         )}
       </div>

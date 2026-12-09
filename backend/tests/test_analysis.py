@@ -10,7 +10,7 @@ from app.errors import AnalysisError
 from app.main import app
 from app.youtube import youtube_video_id
 
-from .conftest import AUTH
+from .conftest import ANON, AUTH, login
 from .test_api import ISO_Z, create
 
 YT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
@@ -162,7 +162,7 @@ def test_reanalyze_errors(client):
     other = create(client, url="https://example.com").json()
     assert client.post(f"/api/links/{other['id']}/analyze", headers=AUTH).status_code == 400
     assert client.post("/api/links/9999/analyze", headers=AUTH).status_code == 404
-    assert client.post(f"/api/links/{other['id']}/analyze").status_code == 401
+    assert client.post(f"/api/links/{other['id']}/analyze", headers=ANON).status_code == 401
 
 
 def test_changing_url_clears_analysis_and_delete_removes_it(client):
@@ -206,7 +206,7 @@ def test_prompt_validation_and_auth(client):
     pid = prompts(client)[0]["id"]
     assert client.put(f"/api/prompts/{pid}", json={"title": None}, headers=AUTH).status_code == 422
     assert client.put(f"/api/prompts/{pid}", json={"instruction": "  "}, headers=AUTH).status_code == 422
-    assert client.get("/api/prompts").status_code == 401
+    assert client.get("/api/prompts", headers=ANON).status_code == 401
 
 
 # ---------- TranscriptAPI client (HTTP mocked with httpx.MockTransport) ----------
@@ -273,7 +273,7 @@ def test_deleted_prompts_are_not_recreated_on_restart(client):
     for p in prompts(client):
         client.delete(f"/api/prompts/{p['id']}", headers=AUTH)
     with TestClient(app) as restarted:  # runs the startup code again
-        assert restarted.get("/api/prompts", headers=AUTH).json() == []
+        assert restarted.get("/api/prompts", headers=client.headers).json() == []
 
 
 # ---------- Same video shared twice ----------
@@ -326,24 +326,43 @@ def test_editing_the_url_updates_the_video_lookup(client, fake_ai):
     assert r.status_code == 200 and r.json()["id"] == link["id"]
 
 
-def test_startup_adds_video_id_column_to_old_database(fake_ai):
-    # A database created before the video_id column existed (like the one on Neon).
+def test_startup_upgrades_old_database(fake_ai):
+    # A database from before sign-in existed (like the one on Neon): no users, analyses stored per link.
     Base.metadata.drop_all(bind=engine)
     with engine.begin() as conn:
         conn.execute(text("CREATE TABLE links (id INTEGER PRIMARY KEY, url TEXT NOT NULL, title VARCHAR(500), "
                           "created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)"))
+        conn.execute(text("CREATE TABLE link_analyses (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL UNIQUE, "
+                          "status VARCHAR(20) NOT NULL, error TEXT, model VARCHAR(100), "
+                          "generated_at DATETIME NOT NULL, sections JSON NOT NULL)"))
         conn.execute(text("INSERT INTO links VALUES (1, 'https://youtu.be/dQw4w9WgXcQ', 'Old', "
                           "'2026-01-01 00:00:00', '2026-01-01 00:00:00'), "
-                          "(2, 'https://example.com', NULL, '2026-01-01 00:00:00', '2026-01-01 00:00:00')"))
+                          "(2, 'https://example.com', NULL, '2026-01-02 00:00:00', '2026-01-02 00:00:00'), "
+                          "(3, 'https://youtu.be/9hE5-98ZeCg', NULL, '2026-01-03 00:00:00', '2026-01-03 00:00:00')"))
+        conn.execute(text(
+            "INSERT INTO link_analyses VALUES (1, 1, 'error', 'Gemini timeout', 'gemini-old', '2026-01-01 00:00:00', "
+            "'[{\"prompt_id\": 1, \"title\": \"Résumé\", \"content\": \"La vidéo est sur le sujet et les idées.\"}]'), "
+            "(2, 3, 'error', 'No transcript', NULL, '2026-01-03 00:00:00', '[]')"))
     with TestClient(app) as c:
         with engine.connect() as conn:
-            assert conn.execute(text("SELECT id, video_id FROM links ORDER BY id")).all() == [
-                (1, "dQw4w9WgXcQ"), (2, None)]
-        # The old, never-analysed link is reused and analysed now.
-        r = create(c, url=YT)
-        assert r.status_code == 200 and r.json()["id"] == 1 and r.json()["analysis_status"] == "done"
-    with TestClient(app):  # second start: migration is a no-op
+            assert conn.execute(text("SELECT id, video_id, user_id FROM links ORDER BY id")).all() == [
+                (1, "dQw4w9WgXcQ", None), (2, None, None), (3, "9hE5-98ZeCg", None)]
+        # Nobody else sees the old links; the owner gets them at first sign-in.
+        assert c.get("/api/links", headers=login(c, "someone@example.com")).json() == []
+        owner = login(c)
+        old = {l["id"]: l for l in c.get("/api/links", headers=owner).json()}
+        assert sorted(old) == [1, 2, 3]
+        # The previous good result was copied into the shared table (its language guessed: French).
+        assert old[1]["analysis_status"] == "done" and old[1]["language"] == "fr"
+        assert old[1]["analysis"]["model"] == "gemini-old" and old[1]["analysis"]["language"] == "fr"
+        assert old[3]["analysis_status"] == "none" and old[2]["analysis_status"] == "none"
+        assert fake_ai.requests == []
+        # The never-analysed old link is reused and analysed now.
+        c.headers.update(owner)
+        r = create(c, url="https://www.youtube.com/watch?v=9hE5-98ZeCg")
+    with TestClient(app):  # second start: migrations are a no-op
         pass
+    assert r.status_code == 200 and r.json()["id"] == 3 and r.json()["analysis_status"] == "done"
 
 
 # ---------- Saved transcripts ----------
@@ -360,7 +379,7 @@ def test_transcript_is_saved_but_not_in_link_json(client, fake_ai):
     assert body["video_id"] == "dQw4w9WgXcQ" and body["text"] == "Transcript of dQw4w9WgXcQ"
     assert body["language"] == "en" and body["video_title"] == "Fake video title"
     assert ISO_Z.match(body["fetched_at"])
-    assert client.get(f"/api/links/{link['id']}/transcript").status_code == 401
+    assert client.get(f"/api/links/{link['id']}/transcript", headers=ANON).status_code == 401
 
 
 def test_transcript_kept_when_gemini_fails_and_reused(client, fake_ai):

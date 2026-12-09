@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { promptsApi } from "../api";
 import type { Prompt, PromptInput } from "../types";
+import { useI18n } from "../i18n";
 
 interface Props {
   onError: (err: unknown) => void;
@@ -14,6 +15,7 @@ interface FormProps {
 }
 
 function PromptForm({ initial, submitLabel, onSubmit, onCancel }: FormProps) {
+  const { t } = useI18n();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [instruction, setInstruction] = useState(initial?.instruction ?? "");
   const [saving, setSaving] = useState(false);
@@ -33,7 +35,7 @@ function PromptForm({ initial, submitLabel, onSubmit, onCancel }: FormProps) {
     <form className={initial ? "prompt-form" : "card prompt-form"} onSubmit={submit}>
       <input
         type="text"
-        placeholder="Section title, e.g. Key quotes"
+        placeholder={t("promptTitlePlaceholder")}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         required
@@ -41,7 +43,7 @@ function PromptForm({ initial, submitLabel, onSubmit, onCancel }: FormProps) {
         aria-label="Prompt title"
       />
       <textarea
-        placeholder="Instruction for Gemini, e.g. List the 3 most memorable quotes of the video."
+        placeholder={t("promptInstructionPlaceholder")}
         value={instruction}
         onChange={(e) => setInstruction(e.target.value)}
         required
@@ -51,11 +53,11 @@ function PromptForm({ initial, submitLabel, onSubmit, onCancel }: FormProps) {
       />
       <div className="row">
         <button type="submit" disabled={saving}>
-          {saving ? "Saving…" : submitLabel}
+          {saving ? t("saving") : submitLabel}
         </button>
         {onCancel && (
           <button type="button" className="secondary" onClick={onCancel}>
-            Cancel
+            {t("cancel")}
           </button>
         )}
       </div>
@@ -65,6 +67,7 @@ function PromptForm({ initial, submitLabel, onSubmit, onCancel }: FormProps) {
 
 /** Add, edit, reorder, enable/disable and delete the prompts sent to Gemini for each video. */
 export default function PromptsPage({ onError }: Props) {
+  const { t } = useI18n();
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -107,17 +110,14 @@ export default function PromptsPage({ onError }: Props) {
 
   return (
     <>
-      <p className="muted">
-        For every YouTube video, Gemini answers each <strong>enabled</strong> prompt below, in this order. Each answer
-        becomes a section of the analysis. Changes apply to new links and when you press <em>Re-analyze</em>.
-      </p>
+      <p className="muted">{t("promptsIntro")}</p>
 
-      <PromptForm submitLabel="Add prompt" onSubmit={(input) => run(() => promptsApi.create(input))} />
+      <PromptForm submitLabel={t("addPrompt")} onSubmit={(input) => run(() => promptsApi.create(input))} />
 
       {loading ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t("loading")}</p>
       ) : prompts.length === 0 ? (
-        <p className="muted">No prompts yet. Add one above.</p>
+        <p className="muted">{t("noPrompts")}</p>
       ) : (
         <ul className="link-list">
           {prompts.map((prompt, index) => (
@@ -125,7 +125,7 @@ export default function PromptsPage({ onError }: Props) {
               {editingId === prompt.id ? (
                 <PromptForm
                   initial={prompt}
-                  submitLabel="Save"
+                  submitLabel={t("save")}
                   onCancel={() => setEditingId(null)}
                   onSubmit={async (input) => {
                     const ok = await run(() => promptsApi.update(prompt.id, input));
@@ -136,14 +136,14 @@ export default function PromptsPage({ onError }: Props) {
               ) : (
                 <div className="link-main">
                   <div className="order-buttons">
-                    <button className="secondary small" disabled={index === 0} onClick={() => void move(index, -1)} aria-label="Move up">
+                    <button className="secondary small" disabled={index === 0} onClick={() => void move(index, -1)} aria-label={t("moveUp")}>
                       ↑
                     </button>
                     <button
                       className="secondary small"
                       disabled={index === prompts.length - 1}
                       onClick={() => void move(index, 1)}
-                      aria-label="Move down"
+                      aria-label={t("moveDown")}
                     >
                       ↓
                     </button>
@@ -159,18 +159,18 @@ export default function PromptsPage({ onError }: Props) {
                         checked={prompt.enabled}
                         onChange={(e) => void run(() => promptsApi.update(prompt.id, { enabled: e.target.checked }))}
                       />
-                      Enabled
+                      {t("enabled")}
                     </label>
                     <button className="secondary" onClick={() => setEditingId(prompt.id)}>
-                      Edit
+                      {t("edit")}
                     </button>
                     <button
                       className="danger"
                       onClick={() => {
-                        if (confirm(`Delete the prompt "${prompt.title}"?`)) void run(() => promptsApi.remove(prompt.id));
+                        if (confirm(t("confirmDeletePrompt", { title: prompt.title }))) void run(() => promptsApi.remove(prompt.id));
                       }}
                     >
-                      Delete
+                      {t("delete")}
                     </button>
                   </div>
                 </div>

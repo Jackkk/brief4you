@@ -15,7 +15,7 @@ TIMEOUT_SECONDS = 60
 SYSTEM_INSTRUCTION = (
     "You analyse the transcript of a YouTube video. "
     "Complete each numbered task using only the transcript. "
-    "Write every answer in the language spoken in the video (the language of the transcript). "
+    "Write every answer in the output language given in the request, even if the video uses another language. "
     "Format answers in Markdown: short paragraphs or bullet lists, no headings, no preamble. Be concise."
 )
 
@@ -46,9 +46,13 @@ class PromptSpec:
     instruction: str
 
 
-def build_request(transcript: str, video_title: Optional[str], prompts: List[PromptSpec]) -> str:
+LANGUAGE_NAMES = {"en": "English", "fr": "French"}
+
+
+def build_request(transcript: str, video_title: Optional[str], prompts: List[PromptSpec], language: str = "en") -> str:
     tasks = "\n".join(f"- prompt_id {p.id} ({p.title}): {p.instruction}" for p in prompts)
     return (
+        f"Output language: {LANGUAGE_NAMES.get(language, language)}\n"
         f"Video title: {video_title or 'unknown'}\n\n"
         f"Tasks (return exactly one section per prompt_id):\n{tasks}\n\n"
         f"Transcript:\n\"\"\"\n{transcript}\n\"\"\""
@@ -91,12 +95,14 @@ def call_gemini(request: str) -> str:
     return response.text or ""
 
 
-def generate_sections(transcript: str, video_title: Optional[str], prompts: List[PromptSpec]) -> List[dict]:
+def generate_sections(
+    transcript: str, video_title: Optional[str], prompts: List[PromptSpec], language: str = "en"
+) -> List[dict]:
     """Return [{"prompt_id", "title", "content"}] in the order of `prompts`. Raises AnalysisError."""
     if not get_gemini_api_key():
         raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).")
     try:
-        raw = call_gemini(build_request(transcript, video_title, prompts))
+        raw = call_gemini(build_request(transcript, video_title, prompts, language))
     except errors.APIError as exc:
         raise AnalysisError(_api_error_message(exc)) from None
     except httpx.TimeoutException:
