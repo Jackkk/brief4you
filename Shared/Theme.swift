@@ -1,0 +1,133 @@
+import SwiftUI
+
+/// The colours and shapes of the web app (links-app/frontend/src/styles.css).
+nonisolated enum Theme {
+    static let text = Color(hex: 0x1F2328)
+    static let background = Color(hex: 0xF6F8FA)
+    static let accent = Color(hex: 0x0969DA)
+    static let danger = Color(hex: 0xCF222E)
+    static let border = Color(hex: 0xD0D7DE)
+    static let muted = Color(hex: 0x59636E)
+    static let success = Color(hex: 0x1A7F37)
+    static let successBackground = Color(hex: 0xDAFBE1)
+    static let dangerBackground = Color(hex: 0xFFEBE9)
+    static let badgeBackground = Color(hex: 0xEAEEF2)
+    static let noticeBackground = Color(hex: 0xDDF4FF)
+    static let noticeBorder = Color(hex: 0x54AEFF)
+    static let highlight = Color(hex: 0xFFF8C5)
+}
+
+extension Color {
+    nonisolated init(hex: UInt32) {
+        self.init(
+            red: Double((hex >> 16) & 0xFF) / 255,
+            green: Double((hex >> 8) & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
+    }
+}
+
+/// White box with a thin border and rounded corners (`.card` on the web).
+struct CardModifier: ViewModifier {
+    var padding: CGFloat = 16
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+    }
+}
+
+extension View {
+    func card(padding: CGFloat = 16) -> some View {
+        modifier(CardModifier(padding: padding))
+    }
+}
+
+/// The web app's buttons: primary (blue), secondary (white) and danger (red text).
+struct WebButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary, danger }
+
+    var kind: Kind = .primary
+    var small = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(small ? .subheadline : .body)
+            .padding(.horizontal, small ? 10 : 14)
+            .padding(.vertical, small ? 4 : 8)
+            .foregroundStyle(foreground)
+            .background(background, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(kind == .primary ? Theme.accent : Theme.border))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.6)
+    }
+
+    private var foreground: Color {
+        switch kind {
+        case .primary: .white
+        case .secondary: Theme.text
+        case .danger: Theme.danger
+        }
+    }
+
+    private var background: Color {
+        kind == .primary ? Theme.accent : .white
+    }
+}
+
+extension ButtonStyle where Self == WebButtonStyle {
+    static var primary: WebButtonStyle { WebButtonStyle(kind: .primary) }
+    static var secondary: WebButtonStyle { WebButtonStyle(kind: .secondary) }
+    static var danger: WebButtonStyle { WebButtonStyle(kind: .danger) }
+    static func web(_ kind: WebButtonStyle.Kind, small: Bool) -> WebButtonStyle { WebButtonStyle(kind: kind, small: small) }
+}
+
+/// Small rounded label, e.g. "AI analysis" (green) or "Analysis failed" (red).
+struct Badge: View {
+    enum Kind { case neutral, success, danger }
+
+    let text: String
+    var kind: Kind = .neutral
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .foregroundStyle(kind == .success ? Theme.success : kind == .danger ? Theme.danger : Theme.muted)
+            .background(
+                kind == .success ? Theme.successBackground : kind == .danger ? Theme.dangerBackground : Theme.badgeBackground,
+                in: Capsule()
+            )
+    }
+}
+
+/// Light blue information box (`.notice` on the web).
+struct NoticeView: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.noticeBackground, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.noticeBorder))
+    }
+}
+
+extension View {
+    /// Text field with the web app's thin border.
+    func webField() -> some View {
+        self
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(.white, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border))
+    }
+}

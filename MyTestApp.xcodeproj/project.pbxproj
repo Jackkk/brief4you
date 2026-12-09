@@ -7,16 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		35D2C2234FD927D2F38F1FF9 /* ShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27DB054164A643157F01D7D8 /* ShareView.swift */; };
-		498C08D6CE4FC6FA981EEE7D /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DA8EE2591CC48B9AEF04890 /* ShareViewController.swift */; };
-		52935FB5C0D9EE7DF6063AFC /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EEE1DD71334CE4D8946FF0D /* ContentView.swift */; };
 		6DF46BC412291CB28B30090A /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2FA770A93DAD106743092FFA /* ShareExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		7DC4962D3FD9F0FD39E93A4D /* MyTestAppApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 891D8A4D34C14A0D60AA2BD0 /* MyTestAppApp.swift */; };
-		8D9B9575D0107A047B5824AD /* LinksAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = E54CE9FB80FA92CDEA5C8802 /* LinksAPI.swift */; };
-		A1B2C3D4E5F6071829304A5B /* MarkdownText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A5C /* MarkdownText.swift */; };
-		E61508515520BAF9BE9C82D1 /* MainInterface.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 28192DF169D19EAB8A2B820A /* MainInterface.storyboard */; };
-		E88E8FBDA2E0786317ECE19A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10C2BB31EA2CFEF187830D3 /* Assets.xcassets */; };
-		FF9475086AB55E39ECA900A6 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087E8C68F27ABE2D8D93F78D /* Config.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,26 +35,58 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		087E8C68F27ABE2D8D93F78D /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
-		187C1322C441D4E34B0FA354 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		27DB054164A643157F01D7D8 /* ShareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareView.swift; sourceTree = "<group>"; };
 		2FA770A93DAD106743092FFA /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		6EEE1DD71334CE4D8946FF0D /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		7DA8EE2591CC48B9AEF04890 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
-		891D8A4D34C14A0D60AA2BD0 /* MyTestAppApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyTestAppApp.swift; sourceTree = "<group>"; };
-		A10C2BB31EA2CFEF187830D3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		CBC764824CBEF109D13758E6 /* MyTestApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyTestApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		D53C3E926154DB48F7681E54 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/MainInterface.storyboard; sourceTree = "<group>"; };
-		E54CE9FB80FA92CDEA5C8802 /* LinksAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinksAPI.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F6071829304A5C /* MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownText.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5A1E0C0A0000000000000004 /* Exceptions for "MyTestApp" folder in "MyTestApp" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 434A42C2F6458D0AF67DE930 /* MyTestApp */;
+		};
+		5A1E0C0A0000000000000005 /* Exceptions for "ShareExtension" folder in "ShareExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 6923230DA547CBDE286C123D /* ShareExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		5A1E0C0A0000000000000001 /* MyTestApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5A1E0C0A0000000000000004 /* Exceptions for "MyTestApp" folder in "MyTestApp" target */,
+			);
+			path = MyTestApp;
+			sourceTree = "<group>";
+		};
+		5A1E0C0A0000000000000002 /* ShareExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5A1E0C0A0000000000000005 /* Exceptions for "ShareExtension" folder in "ShareExtension" target */,
+			);
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		5A1E0C0A0000000000000003 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXGroup section */
 		561796FFC58C88E3A081A4A0 = {
 			isa = PBXGroup;
 			children = (
-				A19ACDBD3EB2CC346DFDF0A5 /* MyTestApp */,
-				CBC5FACDD8FF595C1C635593 /* ShareExtension */,
+				5A1E0C0A0000000000000001 /* MyTestApp */,
+				5A1E0C0A0000000000000002 /* ShareExtension */,
+				5A1E0C0A0000000000000003 /* Shared */,
 				9D830FFA66EA5D22C569136E /* Products */,
 			);
 			sourceTree = "<group>";
@@ -75,30 +98,6 @@
 				2FA770A93DAD106743092FFA /* ShareExtension.appex */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		A19ACDBD3EB2CC346DFDF0A5 /* MyTestApp */ = {
-			isa = PBXGroup;
-			children = (
-				A10C2BB31EA2CFEF187830D3 /* Assets.xcassets */,
-				6EEE1DD71334CE4D8946FF0D /* ContentView.swift */,
-				891D8A4D34C14A0D60AA2BD0 /* MyTestAppApp.swift */,
-			);
-			path = MyTestApp;
-			sourceTree = "<group>";
-		};
-		CBC5FACDD8FF595C1C635593 /* ShareExtension */ = {
-			isa = PBXGroup;
-			children = (
-				087E8C68F27ABE2D8D93F78D /* Config.swift */,
-				187C1322C441D4E34B0FA354 /* Info.plist */,
-				E54CE9FB80FA92CDEA5C8802 /* LinksAPI.swift */,
-				A1B2C3D4E5F6071829304A5C /* MarkdownText.swift */,
-				27DB054164A643157F01D7D8 /* ShareView.swift */,
-				7DA8EE2591CC48B9AEF04890 /* ShareViewController.swift */,
-				28192DF169D19EAB8A2B820A /* MainInterface.storyboard */,
-			);
-			path = ShareExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -117,6 +116,10 @@
 			dependencies = (
 				30953E7C185024A3D0D81598 /* PBXTargetDependency */,
 			);
+			fileSystemSynchronizedGroups = (
+				5A1E0C0A0000000000000001 /* MyTestApp */,
+				5A1E0C0A0000000000000003 /* Shared */,
+			);
 			name = MyTestApp;
 			packageProductDependencies = (
 			);
@@ -134,6 +137,10 @@
 			buildRules = (
 			);
 			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A1E0C0A0000000000000002 /* ShareExtension */,
+				5A1E0C0A0000000000000003 /* Shared */,
 			);
 			name = ShareExtension;
 			packageProductDependencies = (
@@ -165,6 +172,7 @@
 			knownRegions = (
 				Base,
 				en,
+				fr,
 			);
 			mainGroup = 561796FFC58C88E3A081A4A0;
 			minimizedProjectReferenceProxies = 1;
@@ -184,7 +192,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E61508515520BAF9BE9C82D1 /* MainInterface.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -192,7 +199,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E88E8FBDA2E0786317ECE19A /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -203,11 +209,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				FF9475086AB55E39ECA900A6 /* Config.swift in Sources */,
-				8D9B9575D0107A047B5824AD /* LinksAPI.swift in Sources */,
-				A1B2C3D4E5F6071829304A5B /* MarkdownText.swift in Sources */,
-				35D2C2234FD927D2F38F1FF9 /* ShareView.swift in Sources */,
-				498C08D6CE4FC6FA981EEE7D /* ShareViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -215,8 +216,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				52935FB5C0D9EE7DF6063AFC /* ContentView.swift in Sources */,
-				7DC4962D3FD9F0FD39E93A4D /* MyTestAppApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -230,21 +229,11 @@
 		};
 /* End PBXTargetDependency section */
 
-/* Begin PBXVariantGroup section */
-		28192DF169D19EAB8A2B820A /* MainInterface.storyboard */ = {
-			isa = PBXVariantGroup;
-			children = (
-				D53C3E926154DB48F7681E54 /* Base */,
-			);
-			name = MainInterface.storyboard;
-			sourceTree = "<group>";
-		};
-/* End PBXVariantGroup section */
-
 /* Begin XCBuildConfiguration section */
 		8CA115570758F7047321A1D2 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
 				DEVELOPMENT_TEAM = 4D8NA827SW;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ShareExtension/Info.plist;
@@ -264,6 +253,7 @@
 		9C6E86CF2713DAEF865E4E7D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
 				DEVELOPMENT_TEAM = 4D8NA827SW;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ShareExtension/Info.plist;
@@ -353,10 +343,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MyTestApp/MyTestApp.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = 4D8NA827SW;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MyTestApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "My Test App";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -437,10 +429,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MyTestApp/MyTestApp.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = 4D8NA827SW;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MyTestApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "My Test App";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

@@ -12,9 +12,11 @@ struct ShareView: View {
     enum SaveState {
         case idle
         case saving
-        case saved(SavedLink?)
+        case saved(SavedLink?, isNew: Bool)
         case reanalyzing(SavedLink)
         case failed(String)
+        /// Nobody is signed in in the app (and there is no API key to fall back to).
+        case signedOut
     }
 
     /// Error from the last "Retry analysis" tap, shown under the saved link.
@@ -28,11 +30,11 @@ struct ShareView: View {
                         .font(.system(size: 56))
                         .foregroundStyle(.red)
 
-                    Text("Shared video")
+                    Text(L("Shared video"))
                         .font(.headline)
 
                     if let content {
-                        Text(content.url?.absoluteString ?? "No URL found")
+                        Text(content.url?.absoluteString ?? L("No URL found"))
                             .font(.system(.body, design: .monospaced))
                             .textSelection(.enabled)
                             .padding()
@@ -52,9 +54,10 @@ struct ShareView: View {
             }
             .navigationTitle("My Test App")
             .navigationBarTitleDisplayMode(.inline)
+            .environment(\.locale, AppLanguage.current.locale)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: onDone)
+                    Button(L("Done"), action: onDone)
                 }
             }
         }
@@ -68,10 +71,17 @@ struct ShareView: View {
     }
 
     private func save(_ url: URL) async {
+        guard LinksAPI.hasCredentials else {
+            saveState = .signedOut
+            return
+        }
         saveState = .saving
         retryAnalysisError = nil
         do {
-            saveState = .saved(try await LinksAPI.save(url))
+            let result = try await LinksAPI.save(url.absoluteString)
+            saveState = .saved(result.link, isNew: result.isNew)
+        } catch LinksAPI.APIError.signedOut {
+            saveState = .signedOut
         } catch {
             saveState = .failed(LinksAPI.message(for: error))
         }
@@ -81,10 +91,10 @@ struct ShareView: View {
         saveState = .reanalyzing(link)
         retryAnalysisError = nil
         do {
-            saveState = .saved(try await LinksAPI.analyze(id: id) ?? link)
+            saveState = .saved(try await LinksAPI.analyze(id: id) ?? link, isNew: true)
         } catch {
             retryAnalysisError = LinksAPI.message(for: error)
-            saveState = .saved(link)
+            saveState = .saved(link, isNew: true)
         }
     }
 
@@ -96,23 +106,33 @@ struct ShareView: View {
         case .saving:
             if url.isYouTube {
                 WaitingView(
-                    title: "Analyzing video…",
-                    detail: "Getting the transcript and a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up."
+                    title: L("Analyzing video…"),
+                    detail: L("Getting the transcript and a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up.")
                 )
             } else {
-                WaitingView(title: "Saving…", detail: "The server may take up to a minute to wake up.")
+                WaitingView(title: L("Saving…"), detail: L("The server may take up to a minute to wake up."))
             }
         case .reanalyzing:
-            WaitingView(title: "Analyzing video…", detail: "This usually takes 5–15 seconds.")
-        case .saved(let link):
-            savedView(link)
+            WaitingView(title: L("Analyzing video…"), detail: L("This usually takes 5–15 seconds."))
+        case .saved(let link, let isNew):
+            savedView(link, isNew: isNew)
+        case .signedOut:
+            VStack(spacing: 10) {
+                Label(L("Open My Test App to sign in."), systemImage: "person.crop.circle.badge.exclamationmark")
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                Text(L("Sign in once with your Google account in the app, then share the video again."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
         case .failed(let message):
             VStack(spacing: 10) {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
                     .foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
-                Button("Retry") {
+                Button(L("Retry")) {
                     Task { await save(url) }
                 }
                 .buttonStyle(.borderedProminent)
@@ -121,12 +141,12 @@ struct ShareView: View {
     }
 
     @ViewBuilder
-    private func savedView(_ link: SavedLink?) -> some View {
+    private func savedView(_ link: SavedLink?, isNew: Bool) -> some View {
         VStack(spacing: 16) {
             VStack(spacing: 6) {
                 // On analysis errors the warning below already says the link was saved.
                 if link?.analysisStatus != .error {
-                    Label("Saved ✓", systemImage: "checkmark.circle.fill")
+                    Label(isNew ? L("Saved ✓") : L("Already in your library ✓"), systemImage: "checkmark.circle.fill")
                         .font(.headline)
                         .foregroundStyle(.green)
                 }
@@ -157,7 +177,7 @@ struct ShareView: View {
     @ViewBuilder
     private func analysisSections(_ sections: [SavedLink.Section]) -> some View {
         if sections.isEmpty {
-            Text("The analysis came back empty.")
+            Text(L("The analysis came back empty."))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         } else {
@@ -179,9 +199,8 @@ struct ShareView: View {
     }
 
     private func analysisFailed(_ link: SavedLink) -> some View {
-        let reason = link.analysisError.flatMap { $0.isEmpty ? nil : $0 } ?? "unknown error"
-        return VStack(spacing: 10) {
-            Label("Saved, but analysis failed: \(reason)", systemImage: "exclamationmark.triangle.fill")
+        VStack(spacing: 10) {
+            Label(L("Saved, but analysis failed: \(link.errorReason)"), systemImage: "exclamationmark.triangle.fill")
                 .font(.subheadline)
                 .foregroundStyle(.orange)
                 .multilineTextAlignment(.center)
@@ -191,24 +210,22 @@ struct ShareView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
-            if let id = link.id {
-                Button("Retry analysis") {
-                    Task { await retryAnalysis(link, id: id) }
-                }
-                .buttonStyle(.borderedProminent)
+            Button(L("Retry analysis")) {
+                Task { await retryAnalysis(link, id: link.id) }
             }
+            .buttonStyle(.borderedProminent)
         }
     }
 
     // Shown only when no URL was found, so you can see what the other app actually sent.
     private func debugSection(_ lines: [String]) -> some View {
-        let report = lines.isEmpty ? "Nothing was received." : lines.joined(separator: "\n")
+        let report = lines.isEmpty ? L("Nothing was received.") : lines.joined(separator: "\n")
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Debug info")
+                Text(L("Debug info"))
                     .font(.subheadline.bold())
                 Spacer()
-                Button("Copy") { UIPasteboard.general.string = report }
+                Button(L("Copy")) { UIPasteboard.general.string = report }
                     .font(.subheadline)
             }
             Text(report)
@@ -375,7 +392,7 @@ private struct WaitingView: View {
                 Text(title)
                     .font(.headline)
                 TimelineView(.periodic(from: start, by: 1)) { context in
-                    Text("\(Int(context.date.timeIntervalSince(start))) s")
+                    Text(verbatim: "\(Int(context.date.timeIntervalSince(start))) s")
                         .font(.subheadline)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)

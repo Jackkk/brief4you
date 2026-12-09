@@ -1,53 +1,72 @@
-# MyTestApp — YouTube Share Extension
+# MyTestApp: My Links for iPhone
 
-A minimal iOS app with a **Share Extension**. In YouTube, tap **Share**, pick **My Test App**, and a screen opens showing the video's URL. It saves the link to your own server, which also returns an AI analysis of the video (summary, main insights, conclusion, …).
+A native SwiftUI version of the **My Links** web app, plus a **Share Extension**.
+- **The app**: sign in with Google and see your saved videos with their AI analysis (summary, main insights, conclusion, …). You can also add and delete links, choose your language (English or French) on the **Profile** page and, if you're an admin, edit the analysis prompts on the **Prompts** page.
+- **The share extension**: in YouTube, tap **Share**, then **My Test App**. The video is saved to your library and its analysis appears right away.
+
+The whole interface, including the share sheet, follows the language chosen in **Profile**, not the iPhone's language. The server also uses it as the language of new analyses.
 
 ## Contents
-- `MyTestApp/`: the main SwiftUI app (a simple placeholder screen).
-- `ShareExtension/`: the share extension.
-  - `ShareViewController.swift`: hosts the SwiftUI screen.
-  - `Config.swift`: **your server address and API key (edit this once)**.
-  - `ShareView.swift`: finds the shared URL, displays it, saves it, and shows the video analysis.
-  - `MarkdownText.swift`: displays the analysis text (paragraphs, bullet and numbered lists, bold, italic, links).
-  - `LinksAPI.swift`: sends the URL to your server (`POST /api/links`) and can ask it to analyze the video again (`POST /api/links/{id}/analyze`).
-  - `Info.plist`: share-extension settings (accepts 1 web URL or text).
-  - `Base.lproj/MainInterface.storyboard`: the extension's entry point.
+- `MyTestApp/`: the main app.
+  - `MyTestAppApp.swift`: app entry point.
+  - `AppModel.swift`: sign-in (Google, through the server's `/mobile-login` page), profile and language. Also includes `LibraryModel.swift` and `PromptsModel.swift`.
+  - `Views/`: the screens: `SignInView`, `MainView` (header and tabs), `LibraryView`, `AnalysisBlock`, `PromptsView`, `ProfileView`.
+  - `Info.plist`: registers the `linksapp://` address that the sign-in page returns to.
+- `ShareExtension/`: the share extension (`ShareView.swift` is the screen, `ShareViewController.swift` hosts it).
+- `Shared/`: code and texts used by **both** the app and the extension.
+  - `Config.swift`: **your server address (edit this once)**.
+  - `LinksAPI.swift`: every call to the server.
+  - `AppGroup.swift`: what the app and the extension share. This covers the login token (kept in the keychain), the chosen language and `L()`, which translates a text.
+  - `Models.swift`: links, analyses, prompts and the user profile.
+  - `Theme.swift`: the web app's colours, cards, buttons and badges.
+  - `MarkdownText.swift`: displays the analysis text (paragraphs, lists, bold, italic, links).
+  - `Localizable.xcstrings`: every text in English and French.
+- The folders are *synchronized* in Xcode, so a new `.swift` file put in one of them is compiled automatically.
 
 ## How to run it
 1. Double-click **`MyTestApp.xcodeproj`** to open it in Xcode.
 2. **Set your Team on both targets.** In the project navigator, select the blue *MyTestApp* project:
-   - Under **Targets → MyTestApp → Signing & Capabilities**, choose your **Team** (your Personal Team works).
+   - Under **Targets → MyTestApp → Signing & Capabilities**, choose your **Team**.
    - Do the same for **Targets → ShareExtension**.
-   - If Xcode reports that the bundle identifier is taken, change `com.example` to something unique, such as `com.yourname`. Use the same prefix on both targets, so the extension's ID stays `<app id>.ShareExtension`.
-3. **Set your server in `ShareExtension/Config.swift`** (see the next section).
-4. Connect your iPhone, select it as the run destination, choose the **MyTestApp** scheme, and press **Run** (⌘R).
+   - If Xcode reports that the bundle identifier is taken, change `com.example999` to something unique, such as `com.yourname`. Use the same prefix on both targets, so the extension's ID stays `<app id>.ShareExtension`.
+3. **App Group (shared login).** Both targets have the **App Groups** capability with `group.com.example999.MyTestApp`. It lets the share extension use the login of the app. If you changed the bundle prefix, rename the group the same way:
+   - in both `.entitlements` files;
+   - in `Shared/AppGroup.swift` (`AppGroup.id`).
+
+   Xcode registers the group automatically when you build for your iPhone. If it can't, add it in **Signing & Capabilities → App Groups**. Some free Personal Teams don't allow App Groups; in that case the extension asks you to sign in.
+4. **Set your server in `Shared/Config.swift`** (see the next section).
+5. Connect your iPhone, select it as the run destination, choose the **MyTestApp** scheme, and press **Run** (⌘R).
    - The first time, you may need to trust the developer on your iPhone: **Settings → General → VPN & Device Management**. You may also need to turn on **Developer Mode**.
-5. Open **YouTube**, play a video, and tap **Share**.
-6. Scroll the row of app icons to the end and tap **More**. Turn on **My Test App**, and optionally drag it to the top of the list.
-7. Tap **My Test App**. A sheet opens showing the video URL and saves it automatically. Tap **Done** to close it at any time.
+6. Open **My Test App** and tap **Sign in with Google**. iOS asks whether the app may use the server to sign in: tap **Continue**. New users get an account automatically.
+7. Open **YouTube**, play a video, and tap **Share**. Scroll the row of app icons to the end, tap **More**, turn on **My Test App**, and optionally drag it to the top. Then tap **My Test App**.
 
 ## Connect it to your server (Config.swift)
-Open `ShareExtension/Config.swift` and replace the two placeholders:
+Open `Shared/Config.swift`:
 
 ```swift
 static let baseURL = "https://YOUR-APP.onrender.com"   // your Render URL, no slash at the end
-static let apiKey  = "PASTE-YOUR-API-KEY-HERE"          // the same key your server checks
+static let apiKey  = "PASTE-YOUR-API-KEY-HERE"          // temporary, see below
 ```
 
 - **baseURL**: the address Render shows for your service, such as `https://my-links.onrender.com`. To check it, open `<baseURL>/health` in Safari. It should show `{"status":"ok"}`.
-- **apiKey**: the secret key configured on your server. The app sends it in the `X-API-Key` header.
+- **Sign-in**: after you sign in with Google, the app stores a personal token in the iPhone's keychain and sends it with every request (`Authorization: Bearer …`). The share extension reads the same token. If you sign out, it shows **Open My Test App to sign in**.
+- **apiKey (temporary)**: the old shared key, sent in the `X-API-Key` header only when nobody has signed in. It will be removed once the server only accepts sign-in tokens.
 
 Run the app again from Xcode after editing, so the iPhone gets the new values.
+
+### Testing with a local server (simulator)
+In Debug builds you can point the app at another server without editing `Config.swift`. Go to **Product → Scheme → Edit Scheme → Run → Arguments** and add the launch argument `-apiBaseURL http://127.0.0.1:8765`. The share extension uses the same address. Remove the argument to go back to `Config.swift`.
 
 ### What you'll see when sharing
 - **Analyzing video…** (for YouTube links) or **Saving…** (other links), with a seconds counter: the server gets the video's transcript and asks Gemini to analyze it, which usually takes 5–15 seconds. A free Render server sleeps when unused, so the first save can take another 30–60 seconds. The app waits up to 120 seconds.
 - **Saved ✓ followed by the analysis**: one card per section (for example *Summary*, *Main insights*, *Conclusion*). The sections come from the prompts configured on the server, so their number and titles can change. Scroll to read them all.
+- **Already in your library ✓**: you had saved this video before; its analysis is shown again.
 - **Saved ✓** only: the link is saved but wasn't analyzed (not a YouTube video, or an older server without analysis). The video title appears if the server found one.
 - **Saved, but analysis failed: …** with a **Retry analysis** button: the link is saved, but the transcript or the analysis failed (for example, the video has no captions). Tap **Retry analysis** to try again.
 - **An error with a Retry button**: the link could not be saved. For example:
-  - *The server rejected the API key (401)*: check `apiKey`.
+  - *Your session has expired*: open My Test App and sign in again.
   - *Can't reach the server*: the server may be down or still starting. Tap **Retry**.
-  - *The server isn't set up yet*: you haven't edited `Config.swift` yet.
+  - *The server address … isn't valid*: check `baseURL` in `Shared/Config.swift`.
 
 ## Debugging the extension
 In Xcode, pick the **ShareExtension** scheme (Xcode creates it automatically) and press Run. When Xcode asks which app to launch, choose **YouTube**. You can then set breakpoints in `ShareView.swift`.
