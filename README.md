@@ -249,6 +249,9 @@ your existing links are kept.
 Do this once. You'll copy 3 values along the way: the **Auth URL** (Neon), and the **Client ID** and **Client secret** (Google).
 Replace `https://links-app-xxxx.onrender.com` with your Render URL.
 
+The `neon` CLI can also do steps A and C (`neon neon-auth enable`, `domain add`, `oauth-provider update --provider-id google`,
+and `config email-password update --enabled=false` to keep sign-in Google-only).
+
 **A. Neon: turn on Auth**
 
 1. Go to <https://console.neon.tech>, open the project your app uses (the one in `DATABASE_URL`) and select the branch in `DATABASE_URL` (usually **production**).
@@ -264,9 +267,14 @@ Replace `https://links-app-xxxx.onrender.com` with your Render URL.
 1. Go to <https://console.cloud.google.com> → **Select a project → New project**, name it `Links app`, create it.
 2. Open **Google Auth Platform** (APIs & Services → OAuth consent screen) → **Get started**:
    app name `Links`, your Gmail as support and contact email, audience **External** → **Create**.
-3. **Audience** → **Publish app** (status *In production*). Otherwise only listed test users can sign in.
+3. **Branding** → **Authorized domains** → add `links-app-xxxx.onrender.com` (the full host: `onrender.com` alone is refused).
+   Then, under **App domain**, set the home page `https://links-app-xxxx.onrender.com/`, the privacy policy
+   `https://links-app-xxxx.onrender.com/privacy` and the terms `https://links-app-xxxx.onrender.com/terms`
+   (public pages built into the app, in English and French; they only exist once this version is deployed).
+4. **Audience** → **Publish app** (status *In production*). Google refuses until Branding is complete; until then, stay in
+   **Testing** and add your Gmail under **Test users** (only listed test users can sign in).
    Only the email and profile are used, so Google does not need to review the app.
-4. **Clients → Create client** → type **Web application**, name `Links web (Neon)`:
+5. **Clients → Create client** → type **Web application**, name `Links web (Neon)`:
    - Authorized JavaScript origins: `https://links-app-xxxx.onrender.com`
    - Authorized redirect URIs: the callback URL from A5 (`…/neondb/auth/callback/google`)
    - **Create**, then copy the **Client ID** and **Client secret**.

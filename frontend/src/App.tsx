@@ -5,6 +5,7 @@ import { useI18n, type Language } from "./i18n";
 import type { Link, LinkInput, Me } from "./types";
 import { isYouTubeUrl } from "./types";
 import LanguageSwitch from "./components/LanguageSwitch";
+import LegalPage, { LegalFooter } from "./components/LegalPage";
 import LinkForm from "./components/LinkForm";
 import LinkList from "./components/LinkList";
 import MobileLogin from "./components/MobileLogin";
@@ -14,7 +15,11 @@ import SignIn from "./components/SignIn";
 
 export default function App() {
   // Page opened by the iPhone app to sign in (see components/MobileLogin.tsx).
-  if (window.location.pathname === "/mobile-login") return <MobileLogin />;
+  const path = window.location.pathname.replace(/\/+$/, "");
+  if (path === "/mobile-login") return <MobileLogin />;
+  // Public pages, no sign-in needed (linked from Google's consent screen).
+  if (path === "/privacy") return <LegalPage kind="privacy" />;
+  if (path === "/terms") return <LegalPage kind="terms" />;
   return <LinksApp />;
 }
 
@@ -236,6 +241,7 @@ function LinksApp() {
           )}
         </>
       )}
+      <LegalFooter />
     </main>
   );
 }

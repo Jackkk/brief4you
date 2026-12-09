@@ -2,6 +2,7 @@ import { useState } from "react";
 import { signInWithGoogle } from "../auth";
 import { useI18n } from "../i18n";
 import LanguageSwitch from "./LanguageSwitch";
+import { LegalFooter } from "./LegalPage";
 
 interface Props {
   message: string | null;
@@ -36,6 +37,7 @@ export default function SignIn({ message }: Props) {
         </button>
         {(error || message) && <p className="error" role="alert">{error || message}</p>}
       </div>
+      <LegalFooter />
     </main>
   );
 }

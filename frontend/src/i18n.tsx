@@ -4,6 +4,8 @@ export type Language = "en" | "fr";
 
 const en = {
   appTitle: "My Links",
+  privacyPolicy: "Privacy policy",
+  termsOfUse: "Terms of use",
   tabLinks: "Links",
   tabPrompts: "Prompts",
   tabProfile: "Profile",
@@ -70,6 +72,8 @@ type Key = keyof typeof en;
 
 const fr: Record<Key, string> = {
   appTitle: "Mes liens",
+  privacyPolicy: "Politique de confidentialité",
+  termsOfUse: "Conditions d'utilisation",
   tabLinks: "Liens",
   tabPrompts: "Prompts",
   tabProfile: "Profil",
