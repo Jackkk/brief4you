@@ -8,9 +8,10 @@ from .analysis import ensure_analysis
 from .auth import current_user, require_admin
 from .auth_routes import me_out
 from .database import get_db
-from .models import Link, Prompt, User, VideoTranscript, utcnow
-from .schemas import (LinkCreate, LinkOut, LinkUpdate, MeOut, MeUpdate, PromptCreate, PromptOut, PromptUpdate,
-                      TranscriptOut)
+from . import projects as proj
+from .models import Link, Project, Prompt, User, VideoTranscript, utcnow
+from .schemas import (LinkCreate, LinkOut, LinkProjectsIn, LinkUpdate, MeOut, MeUpdate, ProjectIn, ProjectLinksIn,
+                      ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut)
 from .users import is_admin
 from .youtube import youtube_video_id
 
@@ -60,6 +61,7 @@ def _find_video(db: Session, user: User, video_id: str) -> Optional[Link]:
 @router.post("/links", response_model=LinkOut, status_code=status.HTTP_201_CREATED, tags=["links"])
 def create_link(payload: LinkCreate, response: Response, user: User = Depends(current_user),
                 db: Session = Depends(get_db)):
+    projects = proj.owned_projects(db, user, payload.project_ids)  # checked first: 404 = nothing is saved
     video_id = youtube_video_id(payload.url)
     # Same YouTube video already in this library (even under another URL form)? Return it, no duplicate.
     existing = _find_video(db, user, video_id) if video_id else None
@@ -68,6 +70,7 @@ def create_link(payload: LinkCreate, response: Response, user: User = Depends(cu
         if existing.language != user.language:  # the profile language changed since: show that language
             existing.language = user.language
             db.commit()
+        proj.add_link_to_projects(db, existing, projects)  # added to its other projects, none removed
         ensure_analysis(db, existing, user)  # instant when the analysis already exists
         return existing
 
@@ -75,6 +78,7 @@ def create_link(payload: LinkCreate, response: Response, user: User = Depends(cu
     db.add(link)
     db.commit()
     db.refresh(link)
+    proj.add_link_to_projects(db, link, projects)
     # YouTube video: shared analysis if someone already has it, else transcript + Gemini now (~5-15 s).
     ensure_analysis(db, link, user)
     return link
@@ -130,6 +134,92 @@ def get_link_transcript(link_id: int, user: User = Depends(current_user), db: Se
     if transcript is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No transcript saved for this link")
     return transcript
+
+
+@router.put("/links/{link_id}/projects", response_model=LinkOut, tags=["links"])
+def set_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depends(current_user),
+                      db: Session = Depends(get_db)):
+    """Puts the link in exactly these projects (replaces its list; [] = in no project)."""
+    link = _get_or_404(db, user, link_id)
+    proj.set_link_projects(db, link, proj.owned_projects(db, user, payload.project_ids))
+    return link
+
+
+# ---------- Projects (the user's folders of saved items, with a combined AI summary) ----------
+
+
+def _project(project: Project, user: User) -> dict:
+    return proj.project_out(project, user.language)
+
+
+@router.get("/projects", response_model=List[ProjectOut], tags=["projects"])
+def list_projects(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    projects = db.scalars(select(Project).where(Project.user_id == user.id)).all()
+    return [_project(p, user) for p in sorted(projects, key=lambda p: (p.name.casefold(), p.id))]
+
+
+@router.post("/projects", response_model=ProjectOut, status_code=status.HTTP_201_CREATED, tags=["projects"])
+def create_project(payload: ProjectIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    proj.check_name_free(db, user, payload.name)
+    project = Project(user_id=user.id, name=payload.name)
+    db.add(project)
+    db.commit()
+    return _project(project, user)
+
+
+@router.get("/projects/{project_id}", response_model=ProjectOut, tags=["projects"])
+def get_project(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return _project(proj.get_project_or_404(db, user, project_id), user)
+
+
+@router.put("/projects/{project_id}", response_model=ProjectOut, tags=["projects"])
+def rename_project(project_id: int, payload: ProjectIn, user: User = Depends(current_user),
+                   db: Session = Depends(get_db)):
+    project = proj.get_project_or_404(db, user, project_id)
+    proj.check_name_free(db, user, payload.name, except_id=project.id)
+    project.name = payload.name
+    project.updated_at = utcnow()
+    db.commit()
+    return _project(project, user)
+
+
+@router.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["projects"])
+def delete_project(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Deletes the project and its summaries. The saved items stay in the library."""
+    db.delete(proj.get_project_or_404(db, user, project_id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/projects/{project_id}/links", response_model=List[LinkOut], tags=["projects"])
+def list_project_links(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    project = proj.get_project_or_404(db, user, project_id)
+    return sorted((pl.link for pl in project.project_links), key=lambda link: (link.created_at, link.id),
+                  reverse=True)
+
+
+@router.post("/projects/{project_id}/links", response_model=ProjectOut, tags=["projects"])
+def add_project_links(project_id: int, payload: ProjectLinksIn, user: User = Depends(current_user),
+                      db: Session = Depends(get_db)):
+    project = proj.get_project_or_404(db, user, project_id)
+    proj.add_links_to_project(db, project, proj.owned_links(db, user, payload.link_ids))
+    return _project(project, user)
+
+
+@router.delete("/projects/{project_id}/links/{link_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["projects"])
+def remove_project_link(project_id: int, link_id: int, user: User = Depends(current_user),
+                        db: Session = Depends(get_db)):
+    """Takes the item out of the project only (it stays in the library)."""
+    proj.remove_link_from_project(db, proj.get_project_or_404(db, user, project_id), link_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/projects/{project_id}/summary", response_model=ProjectOut, tags=["projects"])
+def generate_project_summary(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Writes (or updates) the combined summary from the items' saved analyses, in the profile language."""
+    project = proj.get_project_or_404(db, user, project_id)
+    proj.generate_summary(db, project, user.language)
+    return _project(proj.get_project_or_404(db, user, project_id), user)
 
 
 # ---------- Prompts (the questions asked to Gemini; admins only) ----------

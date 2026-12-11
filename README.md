@@ -6,6 +6,7 @@ and the conclusion (or whatever questions you choose on the **Prompts** page).
 
 - **Backend**: Python + [FastAPI](https://fastapi.tiangolo.com/). It stores links in a **PostgreSQL** database ([Neon](https://neon.tech), free).
 - **UI**: a simple [React](https://react.dev/) page (Vite + TypeScript) to view, add, edit and delete links, in **English or French**.
+- **Projects**: group your saved videos into projects (a video can be in several) and ask Gemini for one **combined summary** per project.
 - **Sign-in**: everyone signs in with their **Google account** ([Neon Auth](https://neon.com/docs/auth/overview)). Each person has their own
   library of links; the AI analysis of a video is **shared**, so a video already analysed by someone else appears instantly.
 - **Hosting**: one free [Render](https://render.com) web service. The backend also serves the UI, so everything is at **one URL**.
@@ -40,10 +41,11 @@ links-app/
 │   │   ├── users.py      # creates/updates users, admins, moves old links to their owner
 │   │   ├── migrations.py # upgrades an existing database at start-up (no data lost)
 │   │   ├── analysis.py   # YouTube link -> transcript -> Gemini -> saved (shared) + daily limit
+│   │   ├── projects.py   # projects: who owns what, adding/removing videos, the combined summary
 │   │   ├── transcript.py # calls TranscriptAPI.com
 │   │   ├── gemini.py     # calls Google Gemini (and the default instructions sent to it)
 │   │   ├── youtube.py    # recognises YouTube video URLs
-│   │   ├── models.py     # database tables (users, links, video_analyses, video_transcripts, prompts, …) + the 3 default prompts
+│   │   ├── models.py     # database tables (users, links, video_analyses, video_transcripts, projects, prompts, …) + the 3 default prompts
 │   │   ├── schemas.py    # request/response formats + URL validation
 │   │   ├── database.py   # database connection
 │   │   └── config.py     # reads the environment variables (DATABASE_URL, NEON_AUTH_URL, TRANSCRIPT_API_KEY, …)
@@ -89,11 +91,12 @@ The token is an **app token** (starts with `lk_`, valid 1 year) that the server 
 | Method | Path | Body | Result |
 |---|---|---|---|
 | GET | `/api/links` | | **your** links, newest first |
-| POST | `/api/links` | `{"url": "https://…", "title": "optional"}` | **201** + the new link, with its analysis for YouTube videos. **200** + the existing link if this YouTube video is already in your library (see below). **422** if the URL is not http/https |
+| POST | `/api/links` | `{"url": "https://…", "title": "optional", "project_ids"?: [1, 2]}` | **201** + the new link, with its analysis for YouTube videos. **200** + the existing link if this YouTube video is already in your library (see below). **422** if the URL is not http/https |
 | GET | `/api/links/{id}` | | the link (**404** if not found or not yours) |
 | PUT | `/api/links/{id}` | `{"url"?: "…", "title"?: "…"}` (only the fields you send change) | the updated link |
 | DELETE | `/api/links/{id}` | | **204** (removes it from your library; the shared analysis stays) |
 | POST | `/api/links/{id}/analyze` | | runs the analysis → the link. Everyone can retry a missing or failed analysis; only **admins** can redo a good one (**403** otherwise). **400** if not a YouTube video |
+| PUT | `/api/links/{id}/projects` | `{"project_ids": [1, 2]}` | the link, now in exactly these projects (`[]` = in no project) |
 | GET | `/api/links/{id}/transcript` | | the saved transcript `{video_id, language, video_title, text, fetched_at}` (**404** if none). Not shown in the UI; kept out of the link JSON because it can be long |
 | GET | `/api/prompts` | | the prompts, in order (**admins only**, **403** otherwise) |
 | POST | `/api/prompts` | `{"title": "…", "instruction": "…", "position"?: 4, "enabled"?: true}` | **201** + the new prompt (added at the end if no position) — admins only |
@@ -111,6 +114,7 @@ A link looks like this:
   "updated_at": "2026-12-04T21:30:00Z",
   "video_id": "9hE5-98ZeCg",
   "language": "en",
+  "project_ids": [1],
   "analysis_status": "done",
   "analysis_error": null,
   "analysis": {
@@ -144,6 +148,46 @@ A link looks like this:
   **Re-analyze** reuses the saved transcript: only Gemini is asked again, so no TranscriptAPI credit is used.
 
 A prompt looks like this: `{"id": 1, "title": "Summary", "instruction": "Summarize the video in…", "position": 1, "enabled": true}`
+
+### Projects
+
+A project groups some of **your** links (a link can be in several projects, or in none). Each project can have a
+**combined summary**: Gemini reads the saved analyses of its videos (not the transcripts) and writes one overview.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/api/projects` | | your projects, sorted by name |
+| POST | `/api/projects` | `{"name": "AI"}` (1–100 characters) | **201** + the project (**409** if you already have a project with this name, ignoring case) |
+| GET | `/api/projects/{id}` | | the project (**404** if not found or not yours) |
+| PUT | `/api/projects/{id}` | `{"name": "New name"}` | the renamed project (**409** if the name is taken) |
+| DELETE | `/api/projects/{id}` | | **204**. The videos stay in your library; only the project and its summary are deleted |
+| GET | `/api/projects/{id}/links` | | the project's links (same format as `/api/links`), newest first |
+| POST | `/api/projects/{id}/links` | `{"link_ids": [3, 5]}` | adds these links (already-added ones are ignored) → the project |
+| DELETE | `/api/projects/{id}/links/{link_id}` | | **204** removes the link from the project (not from your library) |
+| POST | `/api/projects/{id}/summary` | | writes (or rewrites) the combined summary now → the project. **400** if no video in it has an analysis yet |
+
+A project looks like this:
+
+```json
+{
+  "id": 1, "name": "AI", "created_at": "…", "updated_at": "…",
+  "link_count": 3, "analysed_link_count": 2,
+  "summary_status": "done", "summary_error": null, "summary_outdated": false,
+  "summary": {"content": "Markdown…", "model": "gemini-3.5-flash-lite", "generated_at": "2026-12-11T11:47:55Z",
+              "language": "en", "link_count": 2, "input_truncated": false}
+}
+```
+
+- **On demand**: the summary is only written when you press **Generate summary** / **Update summary** (`POST …/summary`);
+  `generated_at` is the *last refresh* date. It is written in your profile language; English and French summaries are kept separately.
+- **Outdated**: `summary_outdated` becomes `true` as soon as videos are added to or removed from the project, or one of their
+  analyses is redone. Press **Update summary** to refresh it.
+- `summary_status` is `"none"` (never generated in your language), `"done"` or `"error"` (`summary_error` says why; the previous
+  summary, if any, is kept and still returned).
+- Links without an analysis (not YouTube, or analysis failed) are **skipped**: the summary never starts new video analyses.
+  Very long projects are shortened to fit Gemini (`input_truncated: true`).
+- Project summaries don't count towards the daily analysis limit.
+- Any invalid project or link id (not found or not yours) gives **404** and changes nothing.
 
 Interactive API docs are available at `/docs` (click **Authorize** and paste an app token to try the endpoints).
 
@@ -305,6 +349,19 @@ of the page and of new analyses (a new user starts with the browser's language).
 
 When you add a YouTube link, wait ~10 seconds: the link then appears with its **AI analysis** (click it to open or close it).
 If something went wrong, the reason is shown next to the link; press **Retry** to try again.
+
+### Step 5a — Group videos into projects
+
+Click **Projects** at the top of the page:
+
+1. Type a name (e.g. *AI*) and press **Create project**.
+2. Add videos: open the project and use **Add videos from your library**, or on the **Links** page press **Projects** next to
+   a link and tick the projects it belongs to. When you add a new link, you can also tick projects under the URL field.
+3. In the project, press **Generate summary**: after a few seconds, Gemini's combined summary of the project's videos appears,
+   with its *Last refresh* date. If you then add or remove videos, the summary is marked **Outdated**: press **Update summary**.
+
+**Rename** or **Delete** a project from its page (deleting a project never deletes your links).
+The new tables (`projects`, `project_links`, `project_summaries`) are created automatically when the server starts; nothing to set up.
 
 ### Step 5b — Customise the prompts
 

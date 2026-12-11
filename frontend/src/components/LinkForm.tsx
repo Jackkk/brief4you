@@ -1,29 +1,35 @@
 import { useState, type FormEvent } from "react";
-import type { LinkInput } from "../types";
+import type { LinkInput, Project } from "../types";
 import { useI18n } from "../i18n";
+import ProjectPicker from "./ProjectPicker";
 
 interface Props {
   initial?: LinkInput;
   submitLabel: string;
   onSubmit: (input: LinkInput) => Promise<boolean>;
   onCancel?: () => void;
+  projects?: Project[]; // new link only: lets the user pick projects to add it to
 }
 
 /** Used both to add a new link and to edit an existing one. */
-export default function LinkForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+export default function LinkForm({ initial, submitLabel, onSubmit, onCancel, projects }: Props) {
   const { t } = useI18n();
   const [url, setUrl] = useState(initial?.url ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
+  const [projectIds, setProjectIds] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const ok = await onSubmit({ url: url.trim(), title: title.trim() || null });
+    const input: LinkInput = { url: url.trim(), title: title.trim() || null };
+    if (projects && projectIds.length > 0) input.project_ids = projectIds;
+    const ok = await onSubmit(input);
     setSaving(false);
     if (ok && !initial) {
       setUrl("");
       setTitle("");
+      setProjectIds([]);
     }
   };
 
@@ -54,6 +60,9 @@ export default function LinkForm({ initial, submitLabel, onSubmit, onCancel }: P
           </button>
         )}
       </div>
+      {projects && (
+        <ProjectPicker projects={projects} selected={projectIds} onChange={setProjectIds} label={t("addToProjects")} />
+      )}
     </form>
   );
 }

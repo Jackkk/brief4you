@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, authApi, linksApi, tokenStore } from "./api";
+import { ApiError, authApi, linksApi, projectsApi, tokenStore } from "./api";
 import { getNeonJwt, neonSignOut } from "./auth";
 import { useI18n, type Language } from "./i18n";
-import type { Link, LinkInput, Me } from "./types";
+import type { Link, LinkInput, Me, Project } from "./types";
 import { isYouTubeUrl } from "./types";
 import LanguageSwitch from "./components/LanguageSwitch";
 import LegalPage, { LegalFooter } from "./components/LegalPage";
@@ -10,6 +10,7 @@ import LinkForm from "./components/LinkForm";
 import LinkList from "./components/LinkList";
 import MobileLogin from "./components/MobileLogin";
 import ProfilePage from "./components/ProfilePage";
+import ProjectsPage from "./components/ProjectsPage";
 import PromptsPage from "./components/PromptsPage";
 import SignIn from "./components/SignIn";
 
@@ -30,9 +31,10 @@ function LinksApp() {
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [links, setLinks] = useState<Link[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState<"links" | "prompts" | "profile">("links");
+  const [page, setPage] = useState<"links" | "projects" | "prompts" | "profile">("links");
   const [analyzingNew, setAnalyzingNew] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,6 +45,7 @@ function LinksApp() {
     setToken(null);
     setMe(null);
     setLinks([]);
+    setProjects([]);
     setPage("links");
     setAuthMessage(message);
   }, []);
@@ -98,7 +101,9 @@ function LinksApp() {
     setLoading(true);
     setError(null);
     try {
-      setLinks(await linksApi.list());
+      const [allLinks, allProjects] = await Promise.all([linksApi.list(), projectsApi.list()]);
+      setLinks(allLinks);
+      setProjects(allProjects);
     } catch (err) {
       handleError(err);
     } finally {
@@ -113,7 +118,8 @@ function LinksApp() {
   }, [token, load, loadMe, setLang]);
 
   const changeLanguage = (lang: Language) => {
-    if (me) authApi.updateMe(lang).then(setMe).catch(handleError);
+    // Project summaries are per language: reload them after the change.
+    if (me) authApi.updateMe(lang).then(setMe).then(load).catch(handleError);
   };
 
   const signOut = async () => {
@@ -165,6 +171,7 @@ function LinksApp() {
     try {
       const updated = await linksApi.analyze(id);
       setLinks((all) => all.map((l) => (l.id === id ? updated : l)));
+      void projectsApi.list().then(setProjects).catch(() => undefined); // a summary may now be outdated
       setOpenId(id);
       void loadMe();
       return true;
@@ -199,11 +206,12 @@ function LinksApp() {
         <h1>{t("appTitle")}</h1>
         <nav className="tabs">
           {tab("links", t("tabLinks"))}
+          {tab("projects", t("tabProjects"))}
           {me?.is_admin && tab("prompts", t("tabPrompts"))}
           {tab("profile", t("tabProfile"))}
         </nav>
         <div className="header-actions">
-          {page === "links" && (
+          {(page === "links" || page === "projects") && (
             <button onClick={() => void load()} disabled={loading}>
               {loading ? t("loading") : t("refresh")}
             </button>
@@ -214,13 +222,22 @@ function LinksApp() {
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      {page === "prompts" && me?.is_admin ? (
+      {page === "projects" ? (
+        <ProjectsPage
+          projects={projects}
+          library={links}
+          isAdmin={!!me?.is_admin}
+          onChanged={load}
+          onReanalyze={reanalyze}
+          onError={handleError}
+        />
+      ) : page === "prompts" && me?.is_admin ? (
         <PromptsPage onError={handleError} />
       ) : page === "profile" && me ? (
         <ProfilePage me={me} onLanguage={changeLanguage} onSignOut={() => void signOut()} />
       ) : (
         <>
-          <LinkForm submitLabel={t("addLink")} onSubmit={addLink} />
+          <LinkForm submitLabel={t("addLink")} onSubmit={addLink} projects={projects} />
           {notice && <p className="notice">{notice}</p>}
           {analyzingNew && (
             <p className="muted analysis-loading">
@@ -234,6 +251,8 @@ function LinksApp() {
               links={links}
               openId={openId}
               isAdmin={!!me?.is_admin}
+              projects={projects}
+              onSetProjects={(id, ids) => run(() => linksApi.setProjects(id, ids))}
               onUpdate={(id, input) => run(() => linksApi.update(id, input))}
               onDelete={(id) => run(() => linksApi.remove(id))}
               onReanalyze={reanalyze}

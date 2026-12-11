@@ -1,0 +1,321 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Markdown from "react-markdown";
+import { projectsApi } from "../api";
+import { useI18n } from "../i18n";
+import type { Link, Project } from "../types";
+import LinkList from "./LinkList";
+
+interface Props {
+  projects: Project[];
+  library: Link[];
+  isAdmin: boolean;
+  /** Reload the projects and the library (counts, chips, summaries' "outdated" state). */
+  onChanged: () => Promise<unknown>;
+  onReanalyze: (id: number) => Promise<boolean>;
+  onError: (err: unknown) => void;
+}
+
+/** List of the user's projects, or one project (its summary and its videos). */
+export default function ProjectsPage({ projects, library, isAdmin, onChanged, onReanalyze, onError }: Props) {
+  const { t } = useI18n();
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [name, setName] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const open = projects.find((p) => p.id === openId);
+  if (open) {
+    return (
+      <ProjectDetail
+        project={open}
+        projects={projects}
+        library={library}
+        isAdmin={isAdmin}
+        onBack={() => setOpenId(null)}
+        onChanged={onChanged}
+        onReanalyze={onReanalyze}
+        onError={onError}
+      />
+    );
+  }
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const project = await projectsApi.create(name.trim());
+      setName("");
+      await onChanged();
+      setOpenId(project.id);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <>
+      <form className="card" onSubmit={create}>
+        <p className="muted intro">{t("projectsIntro")}</p>
+        <div className="row">
+          <input
+            type="text"
+            placeholder={t("newProjectPlaceholder")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={100}
+            required
+            aria-label={t("newProjectPlaceholder")}
+          />
+          <button type="submit" disabled={creating || !name.trim()}>
+            {creating ? t("saving") : t("createProject")}
+          </button>
+        </div>
+      </form>
+      {projects.length === 0 ? (
+        <p className="muted">{t("noProjects")}</p>
+      ) : (
+        <ul className="link-list">
+          {projects.map((project) => (
+            <li key={project.id} className="link-item">
+              <div className="link-main">
+                <div className="link-info">
+                  <button className="link-button link-title" onClick={() => setOpenId(project.id)}>
+                    {project.name}
+                  </button>
+                  <div className="link-date">
+                    {t("projectCounts", { count: project.link_count, analysed: project.analysed_link_count })}
+                  </div>
+                </div>
+                <SummaryBadge project={project} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function SummaryBadge({ project }: { project: Project }) {
+  const { t } = useI18n();
+  if (project.summary_status === "error") return <span className="badge badge-error">{t("summaryFailed")}</span>;
+  if (!project.summary) return null;
+  if (project.summary_outdated) return <span className="badge badge-warn">{t("summaryOutdated")}</span>;
+  return <span className="badge badge-done">{t("summaryTitle")}</span>;
+}
+
+interface DetailProps {
+  project: Project;
+  projects: Project[];
+  library: Link[];
+  isAdmin: boolean;
+  onBack: () => void;
+  onChanged: () => Promise<unknown>;
+  onReanalyze: (id: number) => Promise<boolean>;
+  onError: (err: unknown) => void;
+}
+
+function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged, onReanalyze, onError }: DetailProps) {
+  const { t, lang } = useI18n();
+  const [items, setItems] = useState<Link[] | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState(project.name);
+  const [summarizing, setSummarizing] = useState(false);
+  const [toAdd, setToAdd] = useState<number[]>([]);
+
+  const loadItems = useCallback(async () => {
+    try {
+      setItems(await projectsApi.links(project.id));
+    } catch (err) {
+      onError(err);
+    }
+  }, [project.id, onError]);
+
+  useEffect(() => {
+    void loadItems();
+  }, [loadItems]);
+
+  // Every change reloads this project's videos and the projects (counts and "outdated" are computed by the server).
+  const act = async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+      await Promise.all([loadItems(), onChanged()]);
+      return true;
+    } catch (err) {
+      onError(err);
+      return false;
+    }
+  };
+
+  const rename = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await act(() => projectsApi.rename(project.id, newName.trim()))) setRenaming(false);
+  };
+
+  const remove = async () => {
+    if (!confirm(t("confirmDeleteProject", { name: project.name }))) return;
+    try {
+      await projectsApi.remove(project.id);
+      onBack();
+      await onChanged();
+    } catch (err) {
+      onError(err);
+    }
+  };
+
+  const summarize = async () => {
+    setSummarizing(true);
+    await act(() => projectsApi.summarize(project.id));
+    setSummarizing(false);
+  };
+
+  const inProject = new Set(items?.map((l) => l.id));
+  const addable = library.filter((l) => !inProject.has(l.id));
+  const skipped = project.link_count - project.analysed_link_count;
+  const { summary } = project;
+  const canSummarize = project.analysed_link_count > 0;
+
+  return (
+    <>
+      <div className="project-head">
+        <button className="secondary small" onClick={onBack}>
+          {t("allProjects")}
+        </button>
+        {renaming ? (
+          <form className="row project-rename" onSubmit={rename}>
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              maxLength={100}
+              required
+              autoFocus
+              aria-label={t("rename")}
+            />
+            <button type="submit" disabled={!newName.trim()}>{t("save")}</button>
+            <button type="button" className="secondary" onClick={() => setRenaming(false)}>
+              {t("cancel")}
+            </button>
+          </form>
+        ) : (
+          <>
+            <h2 className="project-name">{project.name}</h2>
+            <div className="link-actions">
+              <button
+                className="secondary"
+                onClick={() => {
+                  setNewName(project.name);
+                  setRenaming(true);
+                }}
+              >
+                {t("rename")}
+              </button>
+              <button className="danger" onClick={() => void remove()}>
+                {t("delete")}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      <section className="card project-summary" aria-busy={summarizing}>
+        <div className="analysis-row">
+          <h3 className="summary-heading">{t("summaryTitle")}</h3>
+          {summary && project.summary_outdated && <span className="badge badge-warn">{t("summaryOutdated")}</span>}
+          {summary && (
+            <span className="muted small-text">
+              {t("lastRefresh", { date: new Date(summary.generated_at).toLocaleString(lang) })}
+            </span>
+          )}
+          <button
+            className={summary && !project.summary_outdated ? "secondary small push-right" : "small push-right"}
+            onClick={() => void summarize()}
+            disabled={summarizing || !canSummarize}
+          >
+            {summarizing ? t("analysing") : summary ? t("updateSummary") : t("generateSummary")}
+          </button>
+        </div>
+        {summarizing && (
+          <p className="muted analysis-loading">
+            <span className="spinner" aria-hidden /> {t("generatingSummary")}
+          </p>
+        )}
+        {project.summary_status === "error" && (
+          <p className="analysis-row">
+            <span className="badge badge-error">{t("summaryFailed")}</span>
+            <span className="error analysis-error">{project.summary_error}</span>
+          </p>
+        )}
+        {summary && project.summary_outdated && <p className="muted small-text">{t("summaryOutdatedHelp")}</p>}
+        {summary ? (
+          <>
+            <div className="markdown summary-content">
+              <Markdown>{summary.content}</Markdown>
+            </div>
+            <p className="muted small-text">
+              {t("summaryBasedOn", { count: summary.link_count })} · {summary.model}
+              {summary.input_truncated && <> · {t("summaryTruncated")}</>}
+            </p>
+          </>
+        ) : (
+          !summarizing && <p className="muted">{canSummarize ? t("summaryNone") : t("summaryNeedsAnalyses")}</p>
+        )}
+        {canSummarize && skipped > 0 && <p className="muted small-text">{t("summarySkipped", { count: skipped })}</p>}
+      </section>
+
+      {items === null ? (
+        <p className="muted">{t("loading")}</p>
+      ) : (
+        <LinkList
+          links={items}
+          openId={null}
+          isAdmin={isAdmin}
+          projects={projects}
+          emptyText={t("projectEmpty")}
+          onReanalyze={async (id) => {
+            const ok = await onReanalyze(id);
+            await Promise.all([loadItems(), onChanged()]);
+            return ok;
+          }}
+          onRemoveFromProject={(id) => act(() => projectsApi.removeLink(project.id, id))}
+        />
+      )}
+
+      <details className="card add-from-library">
+        <summary>{t("addFromLibrary")}</summary>
+        {addable.length === 0 ? (
+          <p className="muted">{t("libraryAllInProject")}</p>
+        ) : (
+          <>
+            <ul className="pick-list">
+              {addable.map((link) => (
+                <li key={link.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={toAdd.includes(link.id)}
+                      onChange={(e) =>
+                        setToAdd(e.target.checked ? [...toAdd, link.id] : toAdd.filter((id) => id !== link.id))
+                      }
+                    />
+                    <span>{link.title || link.url}</span>
+                    {link.analysis_status !== "done" && <span className="badge">{t("notAnalysed")}</span>}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <button
+              disabled={toAdd.length === 0}
+              onClick={async () => {
+                if (await act(() => projectsApi.addLinks(project.id, toAdd))) setToAdd([]);
+              }}
+            >
+              {t("addSelected")}
+            </button>
+          </>
+        )}
+      </details>
+    </>
+  );
+}

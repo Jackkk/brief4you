@@ -1,4 +1,4 @@
-import type { AppConfig, Link, LinkInput, Me, Prompt, PromptInput, TokenResponse } from "./types";
+import type { AppConfig, Link, LinkInput, Me, Project, Prompt, PromptInput, TokenResponse } from "./types";
 import type { Language } from "./i18n";
 
 // Same origin by default (FastAPI serves this UI). Set VITE_API_BASE_URL to call another server.
@@ -71,6 +71,23 @@ export const linksApi = {
   remove: (id: number) => request<void>(`/api/links/${id}`, { method: "DELETE" }),
   /** Admin: runs the analysis again with the current prompts. Others: retry after an error (~5-15 s). */
   analyze: (id: number) => request<Link>(`/api/links/${id}/analyze`, { method: "POST" }),
+  /** Puts the link in exactly these projects. */
+  setProjects: (id: number, projectIds: number[]) =>
+    request<Link>(`/api/links/${id}/projects`, { method: "PUT", body: JSON.stringify({ project_ids: projectIds }) }),
+};
+
+export const projectsApi = {
+  list: () => request<Project[]>("/api/projects"),
+  create: (name: string) => request<Project>("/api/projects", { method: "POST", body: JSON.stringify({ name }) }),
+  rename: (id: number, name: string) =>
+    request<Project>(`/api/projects/${id}`, { method: "PUT", body: JSON.stringify({ name }) }),
+  remove: (id: number) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
+  links: (id: number) => request<Link[]>(`/api/projects/${id}/links`),
+  addLinks: (id: number, linkIds: number[]) =>
+    request<Project>(`/api/projects/${id}/links`, { method: "POST", body: JSON.stringify({ link_ids: linkIds }) }),
+  removeLink: (id: number, linkId: number) => request<void>(`/api/projects/${id}/links/${linkId}`, { method: "DELETE" }),
+  /** Writes the combined summary from the videos' saved analyses (~5-10 s). */
+  summarize: (id: number) => request<Project>(`/api/projects/${id}/summary`, { method: "POST" }),
 };
 
 export const promptsApi = {

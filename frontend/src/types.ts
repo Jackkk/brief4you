@@ -24,11 +24,37 @@ export interface Link {
   analysis_status: "none" | "done" | "error";
   analysis_error: string | null;
   analysis: Analysis | null;
+  project_ids: number[]; // projects this link belongs to
 }
 
 export interface LinkInput {
   url: string;
   title?: string | null;
+  project_ids?: number[]; // on create: projects to add the link to (its other projects are kept)
+}
+
+/** Combined AI summary of a project, made on demand from its videos' saved analyses. */
+export interface ProjectSummary {
+  model: string;
+  generated_at: string; // last refresh, ISO 8601 UTC
+  language: "en" | "fr";
+  content: string; // Markdown
+  link_count: number; // number of video analyses used
+  input_truncated: boolean;
+}
+
+/** A user's folder of saved links. The summary fields are for the user's current language. */
+export interface Project {
+  id: number;
+  name: string;
+  created_at: string;
+  updated_at: string;
+  link_count: number;
+  analysed_link_count: number;
+  summary_status: "none" | "done" | "error";
+  summary_error: string | null;
+  summary_outdated: boolean;
+  summary: ProjectSummary | null;
 }
 
 /** A question asked to Gemini about every YouTube video. */

@@ -8,6 +8,7 @@ MAX_URL_LENGTH = 2048
 MAX_TITLE_LENGTH = 500
 MAX_PROMPT_TITLE_LENGTH = 200
 MAX_INSTRUCTION_LENGTH = 4000
+MAX_PROJECT_NAME_LENGTH = 100
 
 
 def iso8601(value: datetime) -> str:
@@ -35,9 +36,17 @@ def clean_title(value: Optional[str]) -> Optional[str]:
     return value or None
 
 
+def unique_ids(value: List[int]) -> List[int]:
+    return list(dict.fromkeys(value))  # duplicates removed, order kept
+
+
 class LinkCreate(BaseModel):
     url: str
     title: Optional[str] = Field(default=None, max_length=MAX_TITLE_LENGTH)
+    # Projects to ADD the saved item to (its other projects are kept).
+    project_ids: List[int] = Field(default_factory=list)
+
+    _check_project_ids = field_validator("project_ids")(unique_ids)
 
     _check_url = field_validator("url")(validate_http_url)
     _check_title = field_validator("title")(clean_title)
@@ -93,6 +102,7 @@ class LinkOut(BaseModel):
     analysis_status: Literal["none", "done", "error"]
     analysis_error: Optional[str]
     analysis: Optional[AnalysisOut]
+    project_ids: List[int]  # projects this entry belongs to
 
     @field_serializer("created_at", "updated_at")
     def _iso8601(self, value: datetime) -> str:
@@ -211,3 +221,55 @@ class MobileTokenIn(BaseModel):
 class ConfigOut(BaseModel):
     neon_auth_url: Optional[str]
     mobile_redirect_uris: List[str]
+
+
+# ---------- Projects ----------
+
+
+class ProjectIn(BaseModel):
+    name: str = Field(max_length=MAX_PROJECT_NAME_LENGTH)
+
+    _check_name = field_validator("name")(clean_required_text)
+
+
+class ProjectLinksIn(BaseModel):
+    link_ids: List[int]
+
+    _check_ids = field_validator("link_ids")(unique_ids)
+
+
+class LinkProjectsIn(BaseModel):
+    project_ids: List[int]
+
+    _check_ids = field_validator("project_ids")(unique_ids)
+
+
+class ProjectSummaryOut(BaseModel):
+    model: str
+    generated_at: datetime  # last refresh
+    language: str
+    content: str  # Markdown
+    link_count: int  # number of video analyses used
+    input_truncated: bool
+
+    @field_serializer("generated_at")
+    def _iso8601(self, value: datetime) -> str:
+        return iso8601(value)
+
+
+class ProjectOut(BaseModel):
+    id: int
+    name: str
+    created_at: datetime
+    updated_at: datetime
+    link_count: int
+    analysed_link_count: int
+    # About the summary in the user's current language.
+    summary_status: Literal["none", "done", "error"]
+    summary_error: Optional[str]
+    summary_outdated: bool
+    summary: Optional[ProjectSummaryOut]
+
+    @field_serializer("created_at", "updated_at")
+    def _iso8601(self, value: datetime) -> str:
+        return iso8601(value)

@@ -1,22 +1,42 @@
 import { useState } from "react";
-import type { Link, LinkInput } from "../types";
+import type { Link, LinkInput, Project } from "../types";
 import LinkAnalysis from "./LinkAnalysis";
 import LinkForm from "./LinkForm";
+import ProjectPicker from "./ProjectPicker";
 import { useI18n } from "../i18n";
 
 interface Props {
   links: Link[];
   openId: number | null; // the analysis of this link is shown expanded (e.g. the one just added)
-  onUpdate: (id: number, input: LinkInput) => Promise<boolean>;
-  onDelete: (id: number) => Promise<boolean>;
   onReanalyze: (id: number) => Promise<boolean>;
   isAdmin: boolean;
+  projects: Project[];
+  // Library: edit, delete and choose projects. Project page: only "Remove from project".
+  onUpdate?: (id: number, input: LinkInput) => Promise<boolean>;
+  onDelete?: (id: number) => Promise<boolean>;
+  onSetProjects?: (id: number, projectIds: number[]) => Promise<boolean>;
+  onRemoveFromProject?: (id: number) => Promise<boolean>;
+  emptyText?: string;
 }
 
-export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyze, isAdmin }: Props) {
+export default function LinkList(props: Props) {
+  const { links, openId, onUpdate, onDelete, onReanalyze, isAdmin, projects, onSetProjects, onRemoveFromProject } = props;
   const { t, lang } = useI18n();
   const formatDate = (iso: string) => new Date(iso).toLocaleString(lang);
   const [editingId, setEditingId] = useState<number | null>(null);
+  // Link whose projects are being chosen, and the current choice.
+  const [pickingId, setPickingId] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [savingProjects, setSavingProjects] = useState(false);
+  const projectName = (id: number) => projects.find((p) => p.id === id)?.name;
+
+  const saveProjects = async (id: number) => {
+    if (!onSetProjects) return;
+    setSavingProjects(true);
+    const ok = await onSetProjects(id, picked);
+    setSavingProjects(false);
+    if (ok) setPickingId(null);
+  };
   const [analyzingIds, setAnalyzingIds] = useState<Set<number>>(new Set());
 
   const reanalyze = async (id: number) => {
@@ -30,14 +50,14 @@ export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyz
   };
 
   if (links.length === 0) {
-    return <p className="muted">{t("noLinks")}</p>;
+    return <p className="muted">{props.emptyText ?? t("noLinks")}</p>;
   }
 
   return (
     <ul className="link-list">
       {links.map((link) => (
         <li key={link.id} id={`link-${link.id}`} className={link.id === openId ? "link-item highlight" : "link-item"}>
-          {editingId === link.id ? (
+          {editingId === link.id && onUpdate ? (
             <LinkForm
               initial={{ url: link.url, title: link.title }}
               submitLabel={t("save")}
@@ -57,21 +77,62 @@ export default function LinkList({ links, openId, onUpdate, onDelete, onReanalyz
                   </a>
                   {link.title && <div className="link-url">{link.url}</div>}
                   <div className="link-date">{t("added", { date: formatDate(link.created_at) })}</div>
+                  {onSetProjects && link.project_ids.length > 0 && pickingId !== link.id && (
+                    <ul className="chips" aria-label={t("linkProjects")}>
+                      {link.project_ids.map((id) => (
+                        <li key={id} className="chip static">{projectName(id) ?? "…"}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
                 <div className="link-actions">
-                  <button className="secondary" onClick={() => setEditingId(link.id)}>
-                    {t("edit")}
-                  </button>
-                  <button
-                    className="danger"
-                    onClick={() => {
-                      if (confirm(t("confirmDelete", { url: link.url }))) void onDelete(link.id);
-                    }}
-                  >
-                    {t("delete")}
-                  </button>
+                  {onSetProjects && projects.length > 0 && (
+                    <button
+                      className="secondary"
+                      aria-expanded={pickingId === link.id}
+                      onClick={() => {
+                        setPickingId(pickingId === link.id ? null : link.id);
+                        setPicked(link.project_ids);
+                      }}
+                    >
+                      {t("linkProjects")}
+                    </button>
+                  )}
+                  {onUpdate && (
+                    <button className="secondary" onClick={() => setEditingId(link.id)}>
+                      {t("edit")}
+                    </button>
+                  )}
+                  {onDelete && (
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        if (confirm(t("confirmDelete", { url: link.url }))) void onDelete(link.id);
+                      }}
+                    >
+                      {t("delete")}
+                    </button>
+                  )}
+                  {onRemoveFromProject && (
+                    <button className="secondary" onClick={() => void onRemoveFromProject(link.id)}>
+                      {t("removeFromProject")}
+                    </button>
+                  )}
                 </div>
               </div>
+              {pickingId === link.id && (
+                <div className="project-edit">
+                  <ProjectPicker projects={projects} selected={picked} onChange={setPicked} label={t("chooseProjects")} />
+                  <div className="row">
+                    <button className="small" disabled={savingProjects} onClick={() => void saveProjects(link.id)}>
+                      {savingProjects ? t("saving") : t("save")}
+                    </button>
+                    <button className="secondary small" onClick={() => setPickingId(null)}>
+                      {t("cancel")}
+                    </button>
+                  </div>
+                </div>
+              )}
               <LinkAnalysis
                 link={link}
                 analyzing={analyzingIds.has(link.id)}

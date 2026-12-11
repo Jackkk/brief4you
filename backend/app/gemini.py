@@ -1,7 +1,7 @@
 """Ask Gemini to answer every enabled prompt about a transcript, in a single call."""
 import json
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import httpx
 from google import genai
@@ -67,13 +67,13 @@ def _api_error_message(exc: errors.APIError) -> str:
     if code == 404:
         return f"Gemini model '{get_gemini_model()}' was not found. Check GEMINI_MODEL in Render → Environment."
     if code == 429:
-        return "Google Gemini quota or rate limit reached. Wait a minute and try Re-analyze."
+        return "Google Gemini quota or rate limit reached. Wait a minute and try again."
     if code and code >= 500:
-        return f"Google Gemini is temporarily unavailable (HTTP {code}). Try Re-analyze."
+        return f"Google Gemini is temporarily unavailable (HTTP {code}). Try again in a minute."
     return f"Google Gemini error (HTTP {code}): {getattr(exc, 'message', None) or text}"
 
 
-def call_gemini(request: str) -> str:
+def call_gemini(request: str, system_instruction: str = SYSTEM_INSTRUCTION, schema: Optional[dict] = None) -> str:
     """Send the request and return the raw JSON text. Kept separate so tests can replace it."""
     client = genai.Client(
         api_key=get_gemini_api_key(),
@@ -86,29 +86,34 @@ def call_gemini(request: str) -> str:
         model=get_gemini_model(),
         contents=request,
         config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
+            system_instruction=system_instruction,
             response_mime_type="application/json",
-            response_json_schema=RESPONSE_SCHEMA,
+            response_json_schema=schema or RESPONSE_SCHEMA,
             temperature=0.3,
         ),
     )
     return response.text or ""
 
 
+def _ask(request: str, **options) -> str:
+    """call_gemini with clear error messages. Raises AnalysisError."""
+    if not get_gemini_api_key():
+        raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).")
+    try:
+        return call_gemini(request, **options)
+    except errors.APIError as exc:
+        raise AnalysisError(_api_error_message(exc)) from None
+    except httpx.TimeoutException:
+        raise AnalysisError(f"Google Gemini did not answer within {TIMEOUT_SECONDS} s. Try again.") from None
+    except httpx.HTTPError as exc:
+        raise AnalysisError(f"Could not reach Google Gemini ({type(exc).__name__}).") from None
+
+
 def generate_sections(
     transcript: str, video_title: Optional[str], prompts: List[PromptSpec], language: str = "en"
 ) -> List[dict]:
     """Return [{"prompt_id", "title", "content"}] in the order of `prompts`. Raises AnalysisError."""
-    if not get_gemini_api_key():
-        raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).")
-    try:
-        raw = call_gemini(build_request(transcript, video_title, prompts, language))
-    except errors.APIError as exc:
-        raise AnalysisError(_api_error_message(exc)) from None
-    except httpx.TimeoutException:
-        raise AnalysisError(f"Google Gemini did not answer within {TIMEOUT_SECONDS} s. Try Re-analyze.") from None
-    except httpx.HTTPError as exc:
-        raise AnalysisError(f"Could not reach Google Gemini ({type(exc).__name__}).") from None
+    raw = _ask(build_request(transcript, video_title, prompts, language))
 
     try:
         items = json.loads(raw)["sections"]
@@ -123,3 +128,55 @@ def generate_sections(
     if missing:
         raise AnalysisError(f"Google Gemini gave no answer for: {', '.join(missing)}. Try Re-analyze.")
     return [{"prompt_id": p.id, "title": p.title, "content": answers[p.id]} for p in prompts]
+
+
+# ---------- Project summary: one text combining the saved analyses of a project's videos ----------
+
+PROJECT_SYSTEM_INSTRUCTION = (
+    "You combine the AI summaries of several YouTube videos saved in the same project into one overview. "
+    "Use only the information given. Start with a short overview paragraph, then the main shared themes "
+    "and insights as bullet lists, then points where the videos differ or complement each other (if any), "
+    "then a short conclusion. Mention video titles when useful. "
+    "Write in the output language given in the request, even if the videos use another language. "
+    "Format in Markdown: short paragraphs, bullet lists and bold labels, no headings, no preamble."
+)
+PROJECT_SCHEMA = {"type": "object", "properties": {"summary": {"type": "string"}}, "required": ["summary"]}
+# The videos' analyses sent in one request are capped (about 75k tokens): beyond that each one is shortened.
+MAX_PROJECT_INPUT_CHARS = 300_000
+
+
+@dataclass
+class ProjectItem:
+    title: str
+    text: str  # the video's saved analysis, as Markdown
+
+
+def build_project_request(project_name: str, items: List[ProjectItem], language: str = "en") -> Tuple[str, bool]:
+    """Returns (request, truncated). Every item gets an equal share of the budget when it is too long."""
+    share = MAX_PROJECT_INPUT_CHARS // max(len(items), 1)
+    truncated = sum(len(item.text) for item in items) > MAX_PROJECT_INPUT_CHARS
+    parts = []
+    for number, item in enumerate(items, start=1):
+        text = item.text
+        if truncated and len(text) > share:
+            text = text[:share].rstrip() + "\n[…shortened]"
+        parts.append(f"## Video {number}: {item.title}\n{text}")
+    request = (
+        f"Output language: {LANGUAGE_NAMES.get(language, language)}\n"
+        f"Project: {project_name}\n"
+        f"Number of videos: {len(items)}\n\n" + "\n\n".join(parts)
+    )
+    return request, truncated
+
+
+def generate_project_summary(project_name: str, items: List[ProjectItem], language: str = "en") -> Tuple[str, bool]:
+    """Returns (Markdown summary, input_truncated). Raises AnalysisError."""
+    request, truncated = build_project_request(project_name, items, language)
+    raw = _ask(request, system_instruction=PROJECT_SYSTEM_INSTRUCTION, schema=PROJECT_SCHEMA)
+    try:
+        summary = str(json.loads(raw)["summary"]).strip()
+    except (ValueError, KeyError, TypeError):
+        summary = ""
+    if not summary:
+        raise AnalysisError("Google Gemini returned an unexpected answer. Try again.")
+    return summary, truncated

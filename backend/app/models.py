@@ -128,6 +128,15 @@ class Link(Base):
     # Set (not saved) when this user's request could not run, e.g. the daily limit was reached.
     request_error = None  # type: Optional[str]
 
+    # Projects this entry belongs to (zero, one or several). Removed with the link.
+    project_links: Mapped[List["ProjectLink"]] = relationship(
+        back_populates="link", cascade="all, delete-orphan", lazy="selectin",
+    )
+
+    @property
+    def project_ids(self) -> List[int]:
+        return sorted(pl.project_id for pl in self.project_links)
+
     # The 3 properties below are what the API returns (see schemas.LinkOut).
     @property
     def analysis_status(self) -> str:
@@ -174,6 +183,60 @@ class AppMeta(Base):
 
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class Project(Base):
+    """A user's folder of saved items (links). An item can be in several projects."""
+
+    __tablename__ = "projects"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    project_links: Mapped[List["ProjectLink"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", lazy="selectin",
+    )
+    summaries: Mapped[List["ProjectSummary"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class ProjectLink(Base):
+    """Membership: one saved item (link) in one project."""
+
+    __tablename__ = "project_links"
+    __table_args__ = (UniqueConstraint("project_id", "link_id", name="uq_project_link"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("links.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    project: Mapped[Project] = relationship(back_populates="project_links")
+    link: Mapped[Link] = relationship(back_populates="project_links", lazy="selectin")
+
+
+class ProjectSummary(Base):
+    """Combined AI summary of a project in one language, made on demand from its items' saved analyses."""
+
+    __tablename__ = "project_summaries"
+    __table_args__ = (UniqueConstraint("project_id", "language", name="uq_project_summary"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    language: Mapped[str] = mapped_column(String(5), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)  # "done" or "error" (last attempt)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # Last successful result (kept when a later attempt fails). Empty until the first success.
+    model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    content: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    generated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    link_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    input_truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Hash of the inputs used (which items, which version of their analyses, language): if the current
+    # inputs give another hash, the summary is outdated.
+    fingerprint: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
 
 class Prompt(Base):

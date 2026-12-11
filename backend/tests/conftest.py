@@ -78,6 +78,7 @@ class FakeAI:
         self.gemini_raw = None  # override the raw JSON returned by "Gemini"
         self.video_title = "Fake video title"
         self.requests = []
+        self.project_requests = []
         self.transcript_calls = 0
 
     def fetch_transcript(self, video_id):
@@ -86,12 +87,15 @@ class FakeAI:
             raise self.transcript_error
         return Transcript(text=f"Transcript of {video_id}", language="en", video_title=self.video_title)
 
-    def call_gemini(self, request):
+    def call_gemini(self, request, system_instruction=None, schema=None):
         self.requests.append(request)
         if self.gemini_error:
             raise self.gemini_error
         if self.gemini_raw is not None:
             return self.gemini_raw
+        if schema is gemini.PROJECT_SCHEMA:
+            self.project_requests.append(request)
+            return json.dumps({"summary": f"Combined summary #{len(self.project_requests)}"})
         ids = re.findall(r"- prompt_id (\d+) \((.*?)\):", request)
         return json.dumps({"sections": [{"prompt_id": int(i), "content": f"**{t}** answer"} for i, t in ids]})
 
