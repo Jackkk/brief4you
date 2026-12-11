@@ -21,6 +21,7 @@ final class AppModel {
     var page: MainView.Page = .links
     private(set) var library = LibraryModel()
     private(set) var prompts = PromptsModel()
+    private(set) var projects = ProjectsModel()
 
     var isAdmin: Bool { me?.isAdmin ?? false }
 
@@ -142,6 +143,7 @@ final class AppModel {
         me = nil
         library = LibraryModel()
         prompts = PromptsModel()
+        projects = ProjectsModel()
         page = .links
         signInMessage = message
         phase = .signedOut

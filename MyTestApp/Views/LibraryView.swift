@@ -50,6 +50,7 @@ struct LibraryView: View {
         Color.clear.frame(height: 0)
             .task {
                 if !library.hasLoaded { await library.load(model) }
+                if !model.projects.hasLoaded { await model.projects.load(model) }
             }
     }
 
@@ -105,14 +106,17 @@ struct LibraryView: View {
     }
 }
 
-/// One saved link: title (opens the video), address, date, Delete, and the analysis below.
-private struct LinkRow: View {
+/// One saved link: title (opens the video), address, date, its projects, Delete, and the
+/// analysis below. Inside a project page, "Remove" takes it out of that project instead.
+struct LinkRow: View {
     @Environment(AppModel.self) private var model
     let link: SavedLink
     let library: LibraryModel
+    var project: Project?
 
     @State private var confirmDelete = false
     @State private var highlight = false
+    @State private var isEditingProjects = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -133,8 +137,21 @@ private struct LinkRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Button(L("Delete")) { confirmDelete = true }
-                    .buttonStyle(.web(.danger, small: true))
+                if let project {
+                    Button(L("Remove")) {
+                        Task { await model.projects.remove(link, from: project, model) }
+                    }
+                    .buttonStyle(.web(.secondary, small: true))
+                    .disabled(model.projects.isBusy)
+                    .accessibilityIdentifier("removeFromProject")
+                } else {
+                    Button(L("Delete")) { confirmDelete = true }
+                        .buttonStyle(.web(.danger, small: true))
+                }
+            }
+
+            if project == nil {
+                projectTags
             }
 
             AnalysisBlock(
@@ -161,8 +178,32 @@ private struct LinkRow: View {
         } message: {
             Text(link.url ?? "")
         }
+        .sheet(isPresented: $isEditingProjects) {
+            LinkProjectsSheet(link: link)
+        }
         .onAppear(perform: flashIfNew)
         .onChange(of: library.highlightedID) { _, _ in flashIfNew() }
+    }
+
+    /// The link's projects as small tags, and a button to change them.
+    private var projectTags: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(link.projectIDs, id: \.self) { id in
+                if let name = model.projects.name(of: id) {
+                    ProjectTag(name: name)
+                }
+            }
+            Button {
+                isEditingProjects = true
+            } label: {
+                Label(link.projectIDs.isEmpty ? L("Add to a project") : L("Edit projects"), systemImage: "folder.badge.plus")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.vertical, 3)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("editProjects")
+        }
     }
 
     @ViewBuilder
@@ -185,5 +226,81 @@ private struct LinkRow: View {
             try? await Task.sleep(for: .milliseconds(300))
             withAnimation(.easeOut(duration: 2.5)) { highlight = false }
         }
+    }
+}
+
+/// A project's name on a link (light blue tag).
+struct ProjectTag: View {
+    let name: String
+
+    var body: some View {
+        Label(name, systemImage: "folder")
+            .font(.caption)
+            .labelStyle(.titleAndIcon)
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(Theme.accent)
+            .background(Theme.noticeBackground, in: Capsule())
+    }
+}
+
+/// Ticks the projects a link belongs to; can also create a new project.
+private struct LinkProjectsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let link: SavedLink
+
+    @State private var selection: Set<String>
+    @State private var newName = ""
+
+    init(link: SavedLink) {
+        self.link = link
+        _selection = State(initialValue: Set(link.projectIDs))
+    }
+
+    private var projects: ProjectsModel { model.projects }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(link.title.flatMap { $0.isEmpty ? nil : $0 } ?? link.url ?? "")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                    if let error = projects.error {
+                        ErrorBanner(message: error) { projects.error = nil }
+                    }
+                    if !projects.choices.isEmpty {
+                        ProjectChecklist(projects: projects.choices, selection: $selection, isDisabled: projects.isBusy)
+                    }
+                    NewProjectField(name: $newName, isBusy: projects.isBusy) { name in
+                        if let project = await projects.create(name: name, model) {
+                            selection.insert(project.id)
+                            newName = ""
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(Theme.background)
+            .navigationTitle(L("Projects"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Save")) {
+                        Task {
+                            if await projects.setProjects(selection, for: link, model) { dismiss() }
+                        }
+                    }
+                    .disabled(projects.isBusy || selection == Set(link.projectIDs))
+                    .accessibilityIdentifier("saveProjects")
+                }
+            }
+        }
+        .environment(\.locale, model.language.locale)
     }
 }

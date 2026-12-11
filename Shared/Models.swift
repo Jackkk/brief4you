@@ -11,6 +11,8 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
     let analysisStatus: AnalysisStatus
     let analysisError: String?
     let analysis: Analysis?
+    /// The projects this link belongs to (empty when in none, or with an older server).
+    let projectIDs: [String]
 
     enum AnalysisStatus: String, Sendable {
         case none, done, error
@@ -60,6 +62,7 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
         case analysisStatus = "analysis_status"
         case analysisError = "analysis_error"
         case analysis
+        case projectIDs = "project_ids"
     }
 
     init(from decoder: Decoder) throws {
@@ -77,11 +80,113 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
         analysisStatus = status.flatMap(AnalysisStatus.init(rawValue:)) ?? .none
         analysisError = try? container.decodeIfPresent(String.self, forKey: .analysisError)
         analysis = try? container.decodeIfPresent(Analysis.self, forKey: .analysis)
+        projectIDs = ServerID.list(container, .projectIDs)
     }
 
     /// Text of the error, or a generic one if the server didn't say.
     var errorReason: String {
         analysisError.flatMap { $0.isEmpty ? nil : $0 } ?? L("unknown error")
+    }
+}
+
+/// A user's project: a named group of saved links, with an on-demand combined summary.
+nonisolated struct Project: Decodable, Sendable, Identifiable {
+    let id: String
+    let name: String
+    let createdAt: Date?
+    let linkCount: Int
+    /// Links with a saved video analysis: the inputs of the combined summary.
+    let analysedLinkCount: Int
+    /// Status of the summary in the profile's current language.
+    let summaryStatus: SavedLink.AnalysisStatus
+    let summaryError: String?
+    /// True when videos were added, removed or re-analysed since the summary was written.
+    let summaryOutdated: Bool
+    let summary: Summary?
+
+    struct Summary: Decodable, Sendable {
+        let model: String?
+        /// The "last refreshed" date.
+        let generatedAt: Date?
+        let language: String?
+        let content: String
+        let linkCount: Int?
+        let inputTruncated: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case model, language, content
+            case generatedAt = "generated_at"
+            case linkCount = "link_count"
+            case inputTruncated = "input_truncated"
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            model = try? container.decodeIfPresent(String.self, forKey: .model)
+            generatedAt = ServerDate.parse(try? container.decodeIfPresent(String.self, forKey: .generatedAt))
+            language = try? container.decodeIfPresent(String.self, forKey: .language)
+            content = (try? container.decodeIfPresent(String.self, forKey: .content)) ?? ""
+            linkCount = try? container.decodeIfPresent(Int.self, forKey: .linkCount)
+            inputTruncated = (try? container.decodeIfPresent(Bool.self, forKey: .inputTruncated)) ?? false
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, summary
+        case createdAt = "created_at"
+        case linkCount = "link_count"
+        case analysedLinkCount = "analysed_link_count"
+        case summaryStatus = "summary_status"
+        case summaryError = "summary_error"
+        case summaryOutdated = "summary_outdated"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = ServerID.single(container, .id) ?? UUID().uuidString
+        name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? ""
+        createdAt = ServerDate.parse(try? container.decodeIfPresent(String.self, forKey: .createdAt))
+        linkCount = (try? container.decodeIfPresent(Int.self, forKey: .linkCount)) ?? 0
+        analysedLinkCount = (try? container.decodeIfPresent(Int.self, forKey: .analysedLinkCount)) ?? 0
+        let status = (try? container.decodeIfPresent(String.self, forKey: .summaryStatus)) ?? nil
+        summaryStatus = status.flatMap(SavedLink.AnalysisStatus.init(rawValue:)) ?? .none
+        summaryError = try? container.decodeIfPresent(String.self, forKey: .summaryError)
+        summaryOutdated = (try? container.decodeIfPresent(Bool.self, forKey: .summaryOutdated)) ?? false
+        summary = try? container.decodeIfPresent(Summary.self, forKey: .summary)
+    }
+
+    var choice: ProjectChoice { ProjectChoice(id: id, name: name) }
+}
+
+/// Ids are numbers on the server; the app keeps them as text.
+nonisolated enum ServerID {
+    static func single<K: CodingKey>(_ container: KeyedDecodingContainer<K>, _ key: K) -> String? {
+        if let number = try? container.decodeIfPresent(Int.self, forKey: key) { return String(number) }
+        return try? container.decodeIfPresent(String.self, forKey: key)
+    }
+
+    static func list<K: CodingKey>(_ container: KeyedDecodingContainer<K>, _ key: K) -> [String] {
+        if let numbers = try? container.decodeIfPresent([Int].self, forKey: key) { return numbers.map(String.init) }
+        return (try? container.decodeIfPresent([String].self, forKey: key)) ?? []
+    }
+}
+
+/// Sends an id back as a number when it is one (the server's ids are integers).
+nonisolated struct JSONID: Encodable, Sendable {
+    let value: String
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        if let number = Int(value) {
+            try container.encode(number)
+        } else {
+            try container.encode(value)
+        }
+    }
+
+    static func list(_ ids: some Sequence<String>) -> [JSONID] {
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted }.map(JSONID.init)
     }
 }
 

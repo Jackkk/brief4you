@@ -55,6 +55,13 @@ final class LibraryModel {
         }
     }
 
+    /// Puts the server's new version of a link in the list.
+    func replace(_ link: SavedLink) {
+        if let index = links.firstIndex(where: { $0.id == link.id }) {
+            links[index] = link
+        }
+    }
+
     func delete(_ link: SavedLink, _ app: AppModel) async {
         do {
             try await LinksAPI.deleteLink(id: link.id)

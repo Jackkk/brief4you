@@ -11,9 +11,11 @@ nonisolated enum LinksAPI {
         case unauthorized
         /// 403, with the server's explanation.
         case forbidden(String?)
-        case notFound
+        case notFound(String?)
         /// 400 / 422, with the server's explanation.
         case invalidInput(String?)
+        /// 409, e.g. a project with this name already exists.
+        case conflict(String?)
         case server(status: Int, detail: String?)
 
         var errorDescription: String? {
@@ -27,9 +29,11 @@ nonisolated enum LinksAPI {
             case .forbidden(let detail):
                 detail ?? L("You aren't allowed to do this.")
             case .notFound:
-                L("The server couldn't find this link anymore (404).")
+                L("This link or project no longer exists. Refresh and try again.")
             case .invalidInput(let detail):
                 detail ?? L("The server says this isn't a valid URL.")
+            case .conflict(let detail):
+                detail ?? L("A project with this name already exists.")
             case .server(let status, let detail):
                 detail ?? L("The server returned an error (\(status)). Try again in a moment.")
             }
@@ -76,9 +80,19 @@ nonisolated enum LinksAPI {
 
     /// Saves the link. For a YouTube video the server also fetches the transcript and
     /// analyzes it before answering, so this can take a while.
-    static func save(_ url: String, title: String? = nil) async throws -> SaveResult {
-        var body = ["url": url]
-        if let title, !title.isEmpty { body["title"] = title }
+    /// `projectIDs` are added to the link's projects (never removing any), also when the
+    /// video was already saved.
+    static func save(_ url: String, title: String? = nil, projectIDs: [String] = []) async throws -> SaveResult {
+        struct Body: Encodable, Sendable {
+            let url: String
+            let title: String?
+            let project_ids: [JSONID]?
+        }
+        let body = Body(
+            url: url,
+            title: title.flatMap { $0.isEmpty ? nil : $0 },
+            project_ids: projectIDs.isEmpty ? nil : JSONID.list(projectIDs)
+        )
         let (data, status) = try await send("POST", "/api/links", body: body)
         return SaveResult(link: try? JSONDecoder().decode(SavedLink.self, from: data), isNew: status != 200)
     }
@@ -92,6 +106,62 @@ nonisolated enum LinksAPI {
     /// Removes the link from your library only.
     static func deleteLink(id: String) async throws {
         _ = try await send("DELETE", "/api/links/\(escaped(id))")
+    }
+
+    /// Replaces the link's set of projects (an empty list removes it from all of them).
+    static func setProjects(linkID: String, projectIDs: [String]) async throws -> SavedLink {
+        try decode(await send("PUT", "/api/links/\(escaped(linkID))/projects", body: ["project_ids": JSONID.list(projectIDs)]))
+    }
+
+    /// Adds the link to these projects in one atomic call, keeping its other projects and never re-running
+    /// its analysis. An unknown project fails with notFound and changes nothing.
+    /// A 409 means a concurrent change on the server; the call is idempotent, so it is retried once.
+    static func addProjects(linkID: String, projectIDs: [String]) async throws -> SavedLink {
+        let path = "/api/links/\(escaped(linkID))/projects"
+        let body = ["project_ids": JSONID.list(projectIDs)]
+        do {
+            return try decode(await send("POST", path, body: body))
+        } catch APIError.conflict {
+            return try decode(await send("POST", path, body: body))
+        }
+    }
+
+    // MARK: - Projects
+
+    static func projects() async throws -> [Project] {
+        try decode(await send("GET", "/api/projects"))
+    }
+
+    static func project(id: String) async throws -> Project {
+        try decode(await send("GET", "/api/projects/\(escaped(id))"))
+    }
+
+    static func createProject(name: String) async throws -> Project {
+        try decode(await send("POST", "/api/projects", body: ["name": name]))
+    }
+
+    static func renameProject(id: String, name: String) async throws -> Project {
+        try decode(await send("PUT", "/api/projects/\(escaped(id))", body: ["name": name]))
+    }
+
+    /// Deletes the project only: its videos stay in the library.
+    static func deleteProject(id: String) async throws {
+        _ = try await send("DELETE", "/api/projects/\(escaped(id))")
+    }
+
+    /// Adds links to the project (links already in it are ignored).
+    static func addLinks(_ linkIDs: [String], toProject id: String) async throws -> Project {
+        try decode(await send("POST", "/api/projects/\(escaped(id))/links", body: ["link_ids": JSONID.list(linkIDs)]))
+    }
+
+    /// Takes the link out of the project; it stays in the library.
+    static func removeLink(_ linkID: String, fromProject id: String) async throws {
+        _ = try await send("DELETE", "/api/projects/\(escaped(id))/links/\(escaped(linkID))")
+    }
+
+    /// Writes (or rewrites) the combined summary from the videos' analyses. Takes a few seconds.
+    static func generateSummary(projectID id: String) async throws -> Project {
+        try decode(await send("POST", "/api/projects/\(escaped(id))/summary"))
     }
 
     // MARK: - Prompts (admins only)
@@ -191,7 +261,9 @@ nonisolated enum LinksAPI {
         case 403:
             throw APIError.forbidden(detail)
         case 404:
-            throw APIError.notFound
+            throw APIError.notFound(detail)
+        case 409:
+            throw APIError.conflict(detail)
         case 400, 422:
             throw APIError.invalidInput(detail)
         default:

@@ -18,6 +18,23 @@
         }
       }
     },
+    "%lld analysed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld analysed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld analysées"
+          }
+        }
+      }
+    },
     "%lld of %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -35,6 +52,91 @@
         }
       }
     },
+    "%lld videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld videos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld vidéos"
+          }
+        }
+      }
+    },
+    "1 analysed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 analysed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 analysée"
+          }
+        }
+      }
+    },
+    "1 video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 video"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 vidéo"
+          }
+        }
+      }
+    },
+    "A project was deleted meanwhile, so nothing was added. Check your choice and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A project was deleted meanwhile, so nothing was added. Check your choice and try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un projet a été supprimé entre-temps : rien n’a été ajouté. Vérifiez votre choix et réessayez."
+          }
+        }
+      }
+    },
+    "A project with this name already exists.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A project with this name already exists."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un projet porte déjà ce nom."
+          }
+        }
+      }
+    },
     "AI analysis": {
       "extractionState": "manual",
       "localizations": {
@@ -48,6 +150,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Analyse IA"
+          }
+        }
+      }
+    },
+    "Add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter"
+          }
+        }
+      }
+    },
+    "Add analysed videos to this project to generate a summary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add analysed videos to this project to generate a summary."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez des vidéos analysées à ce projet pour générer une synthèse."
           }
         }
       }
@@ -86,6 +222,91 @@
         }
       }
     },
+    "Add to %lld projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to %lld projects"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter à %lld projets"
+          }
+        }
+      }
+    },
+    "Add to a project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to a project"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter à un projet"
+          }
+        }
+      }
+    },
+    "Add to project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to project"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter au projet"
+          }
+        }
+      }
+    },
+    "Add to projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to projects"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter à des projets"
+          }
+        }
+      }
+    },
+    "Add videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add videos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter des vidéos"
+          }
+        }
+      }
+    },
     "Added %@": {
       "extractionState": "manual",
       "localizations": {
@@ -103,6 +324,23 @@
         }
       }
     },
+    "Added to %@ ✓": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to %@ ✓"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutée à %@ ✓"
+          }
+        }
+      }
+    },
     "Admin": {
       "extractionState": "manual",
       "localizations": {
@@ -116,6 +354,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Admin"
+          }
+        }
+      }
+    },
+    "All projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All projects"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les projets"
+          }
+        }
+      }
+    },
+    "Already in it": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already in it"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà inclus"
           }
         }
       }
@@ -273,6 +545,40 @@
         }
       }
     },
+    "Create": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créer"
+          }
+        }
+      }
+    },
+    "Create project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create project"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créer le projet"
+          }
+        }
+      }
+    },
     "Debug info": {
       "extractionState": "manual",
       "localizations": {
@@ -303,6 +609,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Supprimer"
+          }
+        }
+      }
+    },
+    "Delete project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete project"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le projet"
+          }
+        }
+      }
+    },
+    "Delete the project “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the project “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le projet « %@ » ?"
           }
         }
       }
@@ -392,6 +732,23 @@
         }
       }
     },
+    "Edit projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit projects"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier les projets"
+          }
+        }
+      }
+    },
     "Enabled": {
       "extractionState": "manual",
       "localizations": {
@@ -409,6 +766,23 @@
         }
       }
     },
+    "Every video of your library is already in this project.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every video of your library is already in this project."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les vidéos de votre bibliothèque sont déjà dans ce projet."
+          }
+        }
+      }
+    },
     "For every YouTube video, Gemini answers each enabled prompt below, in this order. Each answer becomes a section of the analysis. Changes apply to new links and when you press Re-analyze.": {
       "extractionState": "manual",
       "localizations": {
@@ -422,6 +796,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pour chaque vidéo YouTube, Gemini répond à chaque prompt activé ci-dessous, dans cet ordre. Chaque réponse devient une section de l’analyse. Les changements s’appliquent aux nouveaux liens et quand vous appuyez sur Réanalyser."
+          }
+        }
+      }
+    },
+    "Generate summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Générer la synthèse"
           }
         }
       }
@@ -490,6 +881,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Langue"
+          }
+        }
+      }
+    },
+    "Last refreshed %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last refreshed %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernière mise à jour le %@"
           }
         }
       }
@@ -596,6 +1004,23 @@
         }
       }
     },
+    "Needs update": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs update"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À mettre à jour"
+          }
+        }
+      }
+    },
     "New analyses today": {
       "extractionState": "manual",
       "localizations": {
@@ -609,6 +1034,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nouvelles analyses aujourd’hui"
+          }
+        }
+      }
+    },
+    "New project name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New project name"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom du nouveau projet"
           }
         }
       }
@@ -664,6 +1106,23 @@
         }
       }
     },
+    "No projects yet. Create one to group videos and get a combined summary of them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No projects yet. Create one to group videos and get a combined summary of them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun projet pour l’instant. Créez-en un pour regrouper des vidéos et obtenir leur synthèse commune."
+          }
+        }
+      }
+    },
     "No prompts yet. Add one above.": {
       "extractionState": "manual",
       "localizations": {
@@ -681,6 +1140,57 @@
         }
       }
     },
+    "No summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de synthèse"
+          }
+        }
+      }
+    },
+    "No summary yet. Generate one from the analyses of the videos in this project.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No summary yet. Generate one from the analyses of the videos in this project."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore de synthèse. Générez-en une à partir des analyses des vidéos de ce projet."
+          }
+        }
+      }
+    },
+    "No videos in this project yet. Add some from your library, or when you share a video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No videos in this project yet. Add some from your library, or when you share a video."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune vidéo dans ce projet pour l’instant. Ajoutez-en depuis votre bibliothèque, ou en partageant une vidéo."
+          }
+        }
+      }
+    },
     "Not analysed": {
       "extractionState": "manual",
       "localizations": {
@@ -694,6 +1204,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non analysée"
+          }
+        }
+      }
+    },
+    "Not generated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not generated"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non générée"
           }
         }
       }
@@ -749,6 +1276,57 @@
         }
       }
     },
+    "Project name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project name"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom du projet"
+          }
+        }
+      }
+    },
+    "Project summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synthèse du projet"
+          }
+        }
+      }
+    },
+    "Projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projets"
+          }
+        }
+      }
+    },
     "Prompts": {
       "extractionState": "manual",
       "localizations": {
@@ -796,6 +1374,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Actualiser"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renommer"
           }
         }
       }
@@ -1106,6 +1718,23 @@
         }
       }
     },
+    "Summary failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary failed"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échec de la synthèse"
+          }
+        }
+      }
+    },
     "The analysis came back empty.": {
       "extractionState": "manual",
       "localizations": {
@@ -1119,6 +1748,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’analyse est revenue vide."
+          }
+        }
+      }
+    },
+    "The last update failed: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The last update failed: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La dernière mise à jour a échoué : %@"
           }
         }
       }
@@ -1153,23 +1799,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’adresse du serveur doit commencer par https:// (voir Config.swift)."
-          }
-        }
-      }
-    },
-    "The server couldn't find this link anymore (404).": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The server couldn't find this link anymore (404)."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le serveur ne trouve plus ce lien (404)."
           }
         }
       }
@@ -1242,6 +1871,57 @@
         }
       }
     },
+    "The video analyses were long, so each one was shortened before writing this summary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video analyses were long, so each one was shortened before writing this summary."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les analyses des vidéos étaient longues : chacune a été raccourcie avant de rédiger cette synthèse."
+          }
+        }
+      }
+    },
+    "The videos stay in your library. Only the project and its summary are deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The videos stay in your library. Only the project and its summary are deleted."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les vidéos restent dans votre bibliothèque. Seuls le projet et sa synthèse sont supprimés."
+          }
+        }
+      }
+    },
+    "This link or project no longer exists. Refresh and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This link or project no longer exists. Refresh and try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce lien ou ce projet n’existe plus. Actualisez et réessayez."
+          }
+        }
+      }
+    },
     "This usually takes 5–15 seconds.": {
       "extractionState": "manual",
       "localizations": {
@@ -1293,6 +1973,40 @@
         }
       }
     },
+    "Up to date": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to date"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À jour"
+          }
+        }
+      }
+    },
+    "Update summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour la synthèse"
+          }
+        }
+      }
+    },
     "Used for the app, the share sheet and the AI analysis of new videos.": {
       "extractionState": "manual",
       "localizations": {
@@ -1306,6 +2020,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Utilisée pour l’app, le menu de partage et l’analyse IA des nouvelles vidéos."
+          }
+        }
+      }
+    },
+    "Videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidéos"
+          }
+        }
+      }
+    },
+    "Videos or their analyses changed since this summary was written. Update it to include them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos or their analyses changed since this summary was written. Update it to include them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des vidéos ou leurs analyses ont changé depuis cette synthèse. Mettez-la à jour pour les inclure."
           }
         }
       }
@@ -1327,6 +2075,23 @@
         }
       }
     },
+    "Writing the project summary… this can take up to 30 seconds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing the project summary… this can take up to 30 seconds."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rédaction de la synthèse du projet… cela peut prendre jusqu’à 30 secondes."
+          }
+        }
+      }
+    },
     "You aren't allowed to do this.": {
       "extractionState": "manual",
       "localizations": {
@@ -1340,6 +2105,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vous n’avez pas l’autorisation de faire cela."
+          }
+        }
+      }
+    },
+    "You can pick projects now: add them once the video is saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can pick projects now: add them once the video is saved."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous pouvez déjà choisir des projets : ajoutez-les une fois la vidéo enregistrée."
+          }
+        }
+      }
+    },
+    "You have no projects yet. Create one to group videos and get a combined summary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have no projects yet. Create one to group videos and get a combined summary."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous n’avez pas encore de projet. Créez-en un pour regrouper des vidéos et obtenir une synthèse commune."
           }
         }
       }
@@ -1374,6 +2173,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Votre session a expiré. Veuillez vous reconnecter."
+          }
+        }
+      }
+    },
+    "from %lld videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from %lld videos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à partir de %lld vidéos"
+          }
+        }
+      }
+    },
+    "from 1 video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "from 1 video"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "à partir d’1 vidéo"
           }
         }
       }

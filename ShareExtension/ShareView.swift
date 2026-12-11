@@ -22,6 +22,17 @@ struct ShareView: View {
     /// Error from the last "Retry analysis" tap, shown under the saved link.
     @State private var retryAnalysisError: String?
 
+    // Projects: nil while loading.
+    @State private var projects: [ProjectChoice]?
+    @State private var projectsLoadError: String?
+    @State private var selectedProjects: Set<String> = []
+    /// Projects this video was added to from this sheet (the server's list is in the link).
+    @State private var addedProjects: Set<String> = []
+    @State private var isUpdatingProjects = false
+    @State private var projectsError: String?
+    @State private var projectsMessage: String?
+    @State private var newProjectName = ""
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -65,7 +76,9 @@ struct ShareView: View {
             let found = await SharedContentReader.read(items)
             content = found
             if let url = found.url {
+                async let list: Void = loadProjects()
                 await save(url)
+                await list
             }
         }
     }
@@ -84,6 +97,62 @@ struct ShareView: View {
             saveState = .signedOut
         } catch {
             saveState = .failed(LinksAPI.message(for: error))
+        }
+    }
+
+    private func loadProjects() async {
+        guard LinksAPI.hasCredentials else { return }
+        projectsLoadError = nil
+        do {
+            projects = try await LinksAPI.projects().map(\.choice)
+        } catch {
+            projectsLoadError = LinksAPI.message(for: error)
+        }
+    }
+
+    private func createProject(_ name: String) async {
+        isUpdatingProjects = true
+        projectsError = nil
+        defer { isUpdatingProjects = false }
+        do {
+            let project = try await LinksAPI.createProject(name: name)
+            var list = projects ?? []
+            list.append(project.choice)
+            projects = list.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            selectedProjects.insert(project.id)
+            newProjectName = ""
+        } catch {
+            projectsError = LinksAPI.message(for: error)
+        }
+    }
+
+    /// Adds the video to the ticked projects, one by one. It only adds: the video stays in
+    /// the projects it was already in.
+    private func addToProjects(_ link: SavedLink) async {
+        isUpdatingProjects = true
+        projectsError = nil
+        projectsMessage = nil
+        defer { isUpdatingProjects = false }
+        let chosen = (projects ?? []).filter { selectedProjects.contains($0.id) }
+        guard !chosen.isEmpty else { return }
+        do {
+            // One atomic call: all chosen projects are added, or none if one was deleted meanwhile.
+            let updated = try await LinksAPI.addProjects(linkID: link.id, projectIDs: chosen.map(\.id))
+            addedProjects.formUnion(updated.projectIDs)
+            selectedProjects.subtract(chosen.map(\.id))
+            let names = chosen.map(\.name).formatted(.list(type: .and).locale(AppLanguage.current.locale))
+            projectsMessage = L("Added to \(names) ✓")
+        } catch {
+            projectsError = LinksAPI.message(for: error)
+            if case LinksAPI.APIError.notFound = error {
+                // A chosen project no longer exists: refresh the list and keep the choices that still do.
+                await loadProjects()
+                let remaining = Set((projects ?? []).map(\.id))
+                if projects != nil, !chosen.allSatisfy({ remaining.contains($0.id) }) {
+                    projectsError = L("A project was deleted meanwhile, so nothing was added. Check your choice and try again.")
+                }
+                selectedProjects.formIntersection(remaining)
+            }
         }
     }
 
@@ -112,6 +181,7 @@ struct ShareView: View {
             } else {
                 WaitingView(title: L("Saving…"), detail: L("The server may take up to a minute to wake up."))
             }
+            projectsSection(nil)
         case .reanalyzing:
             WaitingView(title: L("Analyzing video…"), detail: L("This usually takes 5–15 seconds."))
         case .saved(let link, let isNew):
@@ -158,6 +228,10 @@ struct ShareView: View {
             }
 
             if let link {
+                projectsSection(link)
+            }
+
+            if let link {
                 switch link.analysisStatus {
                 case .none:
                     EmptyView()
@@ -172,6 +246,78 @@ struct ShareView: View {
                 }
             }
         }
+    }
+
+    /// "Add to projects": tick one or more projects (or none). Projects the video is already in
+    /// stay ticked and can't be unticked here.
+    @ViewBuilder
+    private func projectsSection(_ link: SavedLink?) -> some View {
+        let locked = Set(link?.projectIDs ?? []).union(addedProjects)
+        let toAdd = selectedProjects.subtracting(locked)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Add to projects"))
+                .font(.headline)
+            if let projects {
+                if projects.isEmpty {
+                    Text(L("You have no projects yet. Create one to group videos and get a combined summary."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ProjectChecklist(
+                        projects: projects,
+                        selection: $selectedProjects,
+                        locked: locked,
+                        isDisabled: isUpdatingProjects
+                    )
+                }
+                NewProjectField(name: $newProjectName, isBusy: isUpdatingProjects) { name in
+                    await createProject(name)
+                }
+                if let projectsError {
+                    Text(projectsError)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("projectsErrorText")
+                }
+                if let projectsMessage {
+                    Label(projectsMessage, systemImage: "checkmark.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.green)
+                }
+                if link == nil {
+                    Text(L("You can pick projects now: add them once the video is saved."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                if !toAdd.isEmpty || link == nil {
+                    Button {
+                        if let link { Task { await addToProjects(link) } }
+                    } label: {
+                        if isUpdatingProjects {
+                            ProgressView()
+                        } else {
+                            Text(toAdd.count <= 1 ? L("Add to project") : L("Add to \(toAdd.count) projects"))
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(link == nil || toAdd.isEmpty || isUpdatingProjects)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("addToProjectsButton")
+                }
+            } else if let projectsLoadError {
+                Text(projectsLoadError)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button(L("Retry")) { Task { await loadProjects() } }
+                    .buttonStyle(.bordered)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder

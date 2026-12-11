@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// "My Links" header with the tabs (Links | Prompts | Profile), like the web app.
+/// "My Links" header with the tabs (Links | Projects | Prompts | Profile), like the web app.
 struct MainView: View {
-    enum Page: Hashable { case links, prompts, profile }
+    enum Page: Hashable { case links, projects, prompts, profile }
 
     @Environment(AppModel.self) private var model
 
@@ -20,6 +20,8 @@ struct MainView: View {
                     switch page {
                     case .links:
                         LibraryView(library: model.library)
+                    case .projects:
+                        ProjectsView(projects: model.projects, library: model.library)
                     case .prompts:
                         PromptsView(prompts: model.prompts)
                     case .profile:
@@ -53,6 +55,7 @@ struct MainView: View {
             }
             HStack(spacing: 4) {
                 tab(L("Links"), .links)
+                tab(L("Projects"), .projects)
                 if model.isAdmin {
                     tab(L("Prompts"), .prompts)
                 }
@@ -66,7 +69,11 @@ struct MainView: View {
     }
 
     private func tab(_ title: String, _ target: Page) -> some View {
-        Button(title) { page = target }
+        Button(title) {
+            // Tapping "Projects" again goes back to the list of projects.
+            if target == .projects && page == .projects { model.projects.openProjectID = nil }
+            page = target
+        }
             .buttonStyle(TabButtonStyle(isActive: page == target))
             .accessibilityIdentifier("tab-\(target)")
             .accessibilityAddTraits(page == target ? .isSelected : [])
@@ -74,7 +81,12 @@ struct MainView: View {
 
     private func refresh() async {
         switch page {
-        case .links: await model.library.load(model)
+        case .links:
+            await model.library.load(model)
+            await model.projects.load(model)
+        case .projects:
+            await model.projects.load(model)
+            await model.library.load(model)
         case .prompts: await model.prompts.load(model)
         case .profile: await model.refreshProfile()
         }

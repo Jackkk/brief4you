@@ -15,6 +15,8 @@ nonisolated enum Theme {
     static let noticeBackground = Color(hex: 0xDDF4FF)
     static let noticeBorder = Color(hex: 0x54AEFF)
     static let highlight = Color(hex: 0xFFF8C5)
+    static let attention = Color(hex: 0x9A6700)
+    static let attentionBackground = Color(hex: 0xFFF8C5)
 }
 
 extension Color {
@@ -87,7 +89,7 @@ extension ButtonStyle where Self == WebButtonStyle {
 
 /// Small rounded label, e.g. "AI analysis" (green) or "Analysis failed" (red).
 struct Badge: View {
-    enum Kind { case neutral, success, danger }
+    enum Kind { case neutral, success, danger, attention }
 
     let text: String
     var kind: Kind = .neutral
@@ -99,11 +101,17 @@ struct Badge: View {
             .fixedSize()
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
-            .foregroundStyle(kind == .success ? Theme.success : kind == .danger ? Theme.danger : Theme.muted)
-            .background(
-                kind == .success ? Theme.successBackground : kind == .danger ? Theme.dangerBackground : Theme.badgeBackground,
-                in: Capsule()
-            )
+            .foregroundStyle(colors.text)
+            .background(colors.fill, in: Capsule())
+    }
+
+    private var colors: (text: Color, fill: Color) {
+        switch kind {
+        case .neutral: (Theme.muted, Theme.badgeBackground)
+        case .success: (Theme.success, Theme.successBackground)
+        case .danger: (Theme.danger, Theme.dangerBackground)
+        case .attention: (Theme.attention, Theme.attentionBackground)
+        }
     }
 }
 
