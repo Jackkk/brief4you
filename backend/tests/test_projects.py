@@ -72,6 +72,46 @@ def test_memberships_and_project_listing(client):
     assert client.get(f"/api/links/{link2['id']}").status_code == 200  # still in the library
 
 
+def test_add_link_to_several_projects_at_once(client, fake_ai):
+    a, b, c = new_project(client, "A"), new_project(client, "B"), new_project(client, "C")
+    fake_ai.transcript_error = AnalysisError("No transcript for this video")
+    link = save(client, YT1, [a["id"]]).json()
+    assert link["analysis_status"] == "error"
+    calls = (fake_ai.transcript_calls, len(fake_ai.requests))
+
+    url = f"/api/links/{link['id']}/projects"
+    r = client.post(url, json={"project_ids": [c["id"], b["id"], c["id"]]})
+    assert r.status_code == 200
+    assert r.json()["project_ids"] == sorted([a["id"], b["id"], c["id"]])  # A kept, B and C added
+    assert client.post(url, json={"project_ids": [b["id"]]}).json()["project_ids"] == sorted(
+        [a["id"], b["id"], c["id"]])  # idempotent
+    assert client.post(url, json={"project_ids": []}).json()["project_ids"] == sorted([a["id"], b["id"], c["id"]])
+    # Never (re)runs the analysis, even for an item in error.
+    assert (fake_ai.transcript_calls, len(fake_ai.requests)) == calls
+    assert client.get(f"/api/links/{link['id']}").json()["analysis_status"] == "error"
+    with SessionLocal() as db:
+        assert db.query(ProjectLink).count() == 3
+
+
+def test_add_link_to_projects_is_all_or_nothing(client):
+    a, b = new_project(client, "A"), new_project(client, "B")
+    link = save(client, YT1, [a["id"]]).json()
+    bob = login(client, "bob@example.com")
+    bobs = new_project(client, "Bob's", headers=bob)
+    bobs_link = save(client, YT2, headers=bob).json()
+
+    url = f"/api/links/{link['id']}/projects"
+    assert client.post(url, json={"project_ids": [b["id"], 999]}).status_code == 404
+    assert client.post(url, json={"project_ids": [b["id"], bobs["id"]]}).status_code == 404  # someone else's
+    assert client.get(f"/api/links/{link['id']}").json()["project_ids"] == [a["id"]]  # B was not added
+    assert client.get(f"/api/projects/{b['id']}").json()["link_count"] == 0
+    assert client.post("/api/links/999/projects", json={"project_ids": [b["id"]]}).status_code == 404
+    assert client.post(f"/api/links/{bobs_link['id']}/projects", json={"project_ids": [b["id"]]}).status_code == 404
+    assert client.post(f"/api/links/{link['id']}/projects", json={"project_ids": [bobs["id"]]},
+                       headers=bob).status_code == 404  # bob can't touch my link
+    assert client.get(f"/api/projects/{bobs['id']}", headers=bob).json()["link_count"] == 0
+
+
 def test_share_adds_projects_without_removing_others(client):
     a, b = new_project(client, "A"), new_project(client, "B")
     first = save(client, YT1, [a["id"]])

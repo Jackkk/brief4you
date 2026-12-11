@@ -145,6 +145,15 @@ def set_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depend
     return link
 
 
+@router.post("/links/{link_id}/projects", response_model=LinkOut, tags=["links"])
+def add_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depends(current_user),
+                      db: Session = Depends(get_db)):
+    """Adds the link to these projects (its other projects are kept). All or nothing; never analyses."""
+    link = _get_or_404(db, user, link_id)
+    proj.add_link_to_projects(db, link, proj.owned_projects(db, user, payload.project_ids))
+    return link
+
+
 # ---------- Projects (the user's folders of saved items, with a combined AI summary) ----------
 
 

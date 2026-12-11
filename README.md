@@ -97,6 +97,7 @@ The token is an **app token** (starts with `lk_`, valid 1 year) that the server 
 | DELETE | `/api/links/{id}` | | **204** (removes it from your library; the shared analysis stays) |
 | POST | `/api/links/{id}/analyze` | | runs the analysis → the link. Everyone can retry a missing or failed analysis; only **admins** can redo a good one (**403** otherwise). **400** if not a YouTube video |
 | PUT | `/api/links/{id}/projects` | `{"project_ids": [1, 2]}` | the link, now in exactly these projects (`[]` = in no project) |
+| POST | `/api/links/{id}/projects` | `{"project_ids": [1, 2]}` | the link, **added** to these projects (its other projects are kept; all or nothing; no analysis is run) |
 | GET | `/api/links/{id}/transcript` | | the saved transcript `{video_id, language, video_title, text, fetched_at}` (**404** if none). Not shown in the UI; kept out of the link JSON because it can be long |
 | GET | `/api/prompts` | | the prompts, in order (**admins only**, **403** otherwise) |
 | POST | `/api/prompts` | `{"title": "…", "instruction": "…", "position"?: 4, "enabled"?: true}` | **201** + the new prompt (added at the end if no position) — admins only |
