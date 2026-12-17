@@ -17,13 +17,13 @@ p = pathlib.Path(sys.argv[1])
 p.write_text(re.sub(r'(static let apiKey\s*=\s*)"[^"]*"', r'\1""', p.read_text()))
 PY
 cp "$WORK/Tests/project.yml" "$WORK/project.yml"
-sed -i '' "s#http://127.0.0.1:8766#http://127.0.0.1:$PORT#" "$WORK/Tests/UITests/ProjectsUITests.swift"
+sed -i '' "s#http://127.0.0.1:8766#http://127.0.0.1:$PORT#" "$WORK"/Tests/UITests/*.swift
 (cd "$WORK" && xcodegen generate --quiet)
 
-python3 "$WORK/Tests/mock/mock_server.py" "$PORT" 2>"$WORK/mock.log" &
+python3 "$WORK/Tests/mock/mock_podcasts.py" "$PORT" 2>"$WORK/mock.log" &
 MOCK=$!
 trap 'kill $MOCK 2>/dev/null' EXIT
-sleep 1
+for _ in $(seq 30); do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.5; done
 
 # Fresh state: no app, no saved sign-in token.
 for id in com.example999.MyTestApp com.example999.MyTestApp.ShareHost; do xcrun simctl uninstall "$DEVICE" "$id" || true; done

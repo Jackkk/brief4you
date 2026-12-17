@@ -55,6 +55,10 @@ struct PromptsView: View {
                 Button(L("Cancel"), role: .cancel) {}
             }
         }
+
+        if let podcastPrompt = prompts.podcastPrompt {
+            PodcastPromptCard(prompt: podcastPrompt, prompts: prompts)
+        }
     }
 
     @ViewBuilder
@@ -112,6 +116,65 @@ struct PromptsView: View {
                 }
             }
         }
+    }
+}
+
+/// How Gemini writes podcast scripts: one instruction for every podcast (admins only).
+private struct PodcastPromptCard: View {
+    @Environment(AppModel.self) private var model
+    let prompt: PodcastPrompt
+    let prompts: PromptsModel
+
+    @State private var text = ""
+    @State private var confirmReset = false
+
+    private var clean: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Podcast script"))
+                    .font(.headline)
+                Text(L("Gemini follows this instruction to write the script of every new podcast, from the analyses of the ticked videos."))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                Text(prompt.isDefault ? L("Using the default instruction.") : L("Customised instruction."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("podcastPromptState")
+            }
+            TextField(L("Instruction for the podcast script"), text: $text, axis: .vertical)
+                .lineLimit(4...12)
+                .webField()
+                .accessibilityIdentifier("podcastPromptField")
+            if let error = prompts.podcastPromptError {
+                Text(error)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.danger)
+            }
+            HStack(spacing: 8) {
+                Button(prompts.isSavingPodcastPrompt ? L("Saving…") : L("Save")) {
+                    Task { await prompts.savePodcastPrompt(clean, model) }
+                }
+                .buttonStyle(.primary)
+                .disabled(prompts.isSavingPodcastPrompt || clean.isEmpty || clean.count > 8000 || clean == prompt.instruction)
+                .accessibilityIdentifier("savePodcastPrompt")
+                if !prompt.isDefault {
+                    Button(L("Reset to default")) { confirmReset = true }
+                        .buttonStyle(.secondary)
+                        .disabled(prompts.isSavingPodcastPrompt)
+                        .confirmationDialog(L("Put the default instruction back?"), isPresented: $confirmReset, titleVisibility: .visible) {
+                            Button(L("Reset to default"), role: .destructive) {
+                                Task { await prompts.savePodcastPrompt(nil, model) }
+                            }
+                            Button(L("Cancel"), role: .cancel) {}
+                        }
+                }
+            }
+        }
+        .card()
+        .onAppear { text = prompt.instruction }
+        .onChange(of: prompt) { _, saved in text = saved.instruction }
     }
 }
 

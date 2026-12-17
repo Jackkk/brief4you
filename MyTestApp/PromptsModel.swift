@@ -9,14 +9,39 @@ final class PromptsModel {
     private(set) var hasLoaded = false
     private(set) var isBusy = false
     var error: String?
+    /// How Gemini writes podcast scripts (nil until loaded, or if the server has no podcasts yet).
+    private(set) var podcastPrompt: PodcastPrompt?
+    private(set) var isSavingPodcastPrompt = false
+    var podcastPromptError: String?
 
     func load(_ app: AppModel) async {
+        async let podcast = try? LinksAPI.podcastPrompt()
         do {
             prompts = try await LinksAPI.prompts().sorted { $0.position < $1.position }
             hasLoaded = true
             error = nil
         } catch {
             self.error = app.handle(error)
+        }
+        if let loaded = await podcast { podcastPrompt = loaded }
+    }
+
+    /// Saves the podcast script instruction, or puts the default back when `reset` is true.
+    @discardableResult
+    func savePodcastPrompt(_ instruction: String?, _ app: AppModel) async -> Bool {
+        isSavingPodcastPrompt = true
+        podcastPromptError = nil
+        defer { isSavingPodcastPrompt = false }
+        do {
+            if let instruction {
+                podcastPrompt = try await LinksAPI.updatePodcastPrompt(instruction)
+            } else {
+                podcastPrompt = try await LinksAPI.resetPodcastPrompt()
+            }
+            return true
+        } catch {
+            podcastPromptError = app.handle(error)
+            return false
         }
     }
 

@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// "My Links" header with the tabs (Links | Projects | Prompts | Profile), like the web app.
+/// "My Links" header with the tabs (Links | Projects | Podcast | Prompts | Profile), like the web app.
 struct MainView: View {
-    enum Page: Hashable { case links, projects, prompts, profile }
+    enum Page: Hashable { case links, projects, podcast, prompts, profile }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
 
     private var page: Page {
         get { model.page }
@@ -22,6 +23,8 @@ struct MainView: View {
                         LibraryView(library: model.library)
                     case .projects:
                         ProjectsView(projects: model.projects, library: model.library)
+                    case .podcast:
+                        PodcastView(podcasts: model.podcasts, projects: model.projects, library: model.library)
                     case .prompts:
                         PromptsView(prompts: model.prompts)
                     case .profile:
@@ -35,8 +38,22 @@ struct MainView: View {
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await refresh() }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            PlayerBar(player: model.player)
+        }
         .onChange(of: model.isAdmin) { _, isAdmin in
             if !isAdmin && page == .prompts { page = .links }
+        }
+        // Podcasts are made on the server: check them again when the app comes back.
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                if model.podcasts.hasLoaded { Task { await model.podcasts.load(model) } }
+            case .background:
+                model.podcasts.stopPolling()
+            default:
+                break
+            }
         }
     }
 
@@ -53,13 +70,11 @@ struct MainView: View {
                     .buttonStyle(.web(.secondary, small: true))
                 }
             }
-            HStack(spacing: 4) {
-                tab(L("Links"), .links)
-                tab(L("Projects"), .projects)
-                if model.isAdmin {
-                    tab(L("Prompts"), .prompts)
-                }
-                tab(L("Profile"), .profile)
+            // Five tabs don't fit on a small iPhone: try smaller tabs, then two rows.
+            ViewThatFits(in: .horizontal) {
+                tabs(compact: false)
+                tabs(compact: true)
+                FlowLayout(spacing: 4) { tabButtons(compact: true) }
             }
         }
         .padding(.horizontal, 16)
@@ -68,13 +83,30 @@ struct MainView: View {
         .background(Theme.background)
     }
 
-    private func tab(_ title: String, _ target: Page) -> some View {
+    private func tabs(compact: Bool) -> some View {
+        HStack(spacing: 4) { tabButtons(compact: compact) }
+            .fixedSize()
+    }
+
+    @ViewBuilder
+    private func tabButtons(compact: Bool) -> some View {
+        tab(L("Links"), .links, compact: compact)
+        tab(L("Projects"), .projects, compact: compact)
+        tab(L("Podcast"), .podcast, compact: compact)
+        if model.isAdmin {
+            tab(L("Prompts"), .prompts, compact: compact)
+        }
+        tab(L("Profile"), .profile, compact: compact)
+    }
+
+    private func tab(_ title: String, _ target: Page, compact: Bool) -> some View {
         Button(title) {
-            // Tapping "Projects" again goes back to the list of projects.
+            // Tapping "Projects" or "Podcast" again goes back to its list of projects.
             if target == .projects && page == .projects { model.projects.openProjectID = nil }
+            if target == .podcast && page == .podcast { model.podcasts.openProjectID = nil }
             page = target
         }
-            .buttonStyle(TabButtonStyle(isActive: page == target))
+            .buttonStyle(TabButtonStyle(isActive: page == target, compact: compact))
             .accessibilityIdentifier("tab-\(target)")
             .accessibilityAddTraits(page == target ? .isSelected : [])
     }
@@ -87,6 +119,10 @@ struct MainView: View {
         case .projects:
             await model.projects.load(model)
             await model.library.load(model)
+        case .podcast:
+            await model.podcasts.load(model)
+            await model.projects.load(model)
+            await model.library.load(model)
         case .prompts: await model.prompts.load(model)
         case .profile: await model.refreshProfile()
         }
@@ -96,10 +132,13 @@ struct MainView: View {
 /// White tab, or blue when selected (`.tab` / `.tab.active` on the web).
 private struct TabButtonStyle: ButtonStyle {
     let isActive: Bool
+    var compact = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.horizontal, 14)
+            .font(compact ? .subheadline : .body)
+            .lineLimit(1)
+            .padding(.horizontal, compact ? 10 : 14)
             .padding(.vertical, 6)
             .foregroundStyle(isActive ? .white : Theme.text)
             .background(isActive ? Theme.accent : .white, in: RoundedRectangle(cornerRadius: 6))

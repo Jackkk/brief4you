@@ -1,0 +1,766 @@
+import SwiftUI
+
+/// The "Podcast" tab: pick a project, tick videos, choose voices and length, create the podcast
+/// with Google or Fish Audio; below, the user's podcasts with a play button.
+struct PodcastView: View {
+    @Environment(AppModel.self) private var model
+    let podcasts: PodcastModel
+    let projects: ProjectsModel
+    let library: LibraryModel
+
+    var body: some View {
+        if let error = podcasts.error {
+            ErrorBanner(message: error) { podcasts.error = nil }
+        }
+
+        if let id = podcasts.openProjectID, let project = projects.projects.first(where: { $0.id == id }) {
+            PodcastProjectView(project: project, podcasts: podcasts, library: library)
+        } else {
+            projectPicker
+            PodcastList(title: L("Your podcasts"), items: podcasts.podcasts, podcasts: podcasts, showsProject: true)
+        }
+
+        Color.clear.frame(height: 0)
+            .alert(
+                L("Retry and maybe pay twice?"),
+                isPresented: Binding(get: { podcasts.retryToConfirm != nil }, set: { if !$0 { podcasts.retryToConfirm = nil } }),
+                presenting: podcasts.retryToConfirm
+            ) { podcast in
+                Button(L("Retry anyway")) {
+                    Task { await podcasts.retry(podcast, acceptRecharge: true, model) }
+                }
+                Button(L("Cancel"), role: .cancel) {}
+            } message: { podcast in
+                Text(L("\(podcast.provider.name) didn't answer in time, so it may already have billed that step. Retrying sends it again and may be billed a second time. Work already saved is reused."))
+            }
+            .task {
+                await podcasts.load(model)
+                if !projects.hasLoaded { await projects.load(model) }
+                if !library.hasLoaded { await library.load(model) }
+            }
+    }
+
+    @ViewBuilder
+    private var projectPicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L("Create a podcast"))
+                .font(.headline)
+            Text(L("Choose a project, tick the videos to talk about, then pick the voices and the length."))
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+        }
+
+        if !projects.hasLoaded {
+            if projects.isLoading {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(L("Loading…"))
+                }
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            }
+        } else if projects.projects.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L("A podcast is made from the videos of a project. Create a project first."))
+                    .foregroundStyle(Theme.muted)
+                Button(L("Go to Projects")) { model.page = .projects }
+                    .buttonStyle(.web(.secondary, small: true))
+            }
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(projects.projects.enumerated()), id: \.element.id) { index, project in
+                    if index > 0 {
+                        Divider().overlay(Theme.border)
+                    }
+                    projectRow(project)
+                }
+            }
+            .listBox()
+        }
+    }
+
+    private func projectRow(_ project: Project) -> some View {
+        Button {
+            podcasts.openProjectID = project.id
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(project.name)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.accent)
+                        .multilineTextAlignment(.leading)
+                    Text(podcastCount(project))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("podcastProject-\(project.name)")
+    }
+
+    /// "4 videos · 3 analysed · 2 podcasts".
+    private func podcastCount(_ project: Project) -> String {
+        let count = podcasts.podcasts(of: project.id).count
+        let made = count == 0 ? nil : (count == 1 ? L("1 podcast") : L("\(count) podcasts"))
+        return ([ProjectText.counts(project)] + [made].compactMap { $0 }).joined(separator: " · ")
+    }
+}
+
+// MARK: - A project's page
+
+private struct PodcastProjectView: View {
+    @Environment(AppModel.self) private var model
+    let project: Project
+    let podcasts: PodcastModel
+    let library: LibraryModel
+
+    private var videos: [SavedLink] {
+        library.links.filter { $0.projectIDs.contains(project.id) }
+    }
+
+    /// Only videos with an AI analysis can be talked about.
+    private var usable: [SavedLink] {
+        videos.filter(Self.isUsable)
+    }
+
+    private var selection: Binding<Set<String>> {
+        Binding(
+            get: { podcasts.selection(for: project.id) },
+            set: { podcasts.setSelection($0, for: project.id) }
+        )
+    }
+
+    var body: some View {
+        Button {
+            podcasts.openProjectID = nil
+        } label: {
+            Label(L("All podcasts"), systemImage: "chevron.left")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.accent)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("backToPodcasts")
+
+        VStack(alignment: .leading, spacing: 4) {
+            Text(project.name)
+                .font(.title3.bold())
+                .accessibilityIdentifier("podcastProjectTitle")
+            Text(ProjectText.counts(project))
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+        }
+
+        videoSection
+        optionsCard
+
+        PodcastList(
+            title: L("Podcasts of this project"),
+            items: podcasts.podcasts(of: project.id),
+            podcasts: podcasts,
+            showsProject: false
+        )
+
+        Color.clear.frame(height: 0)
+            .task(id: project.id) {
+                // Forget ticks of videos that left the project or lost their analysis.
+                let kept = podcasts.selection(for: project.id).intersection(usable.map(\.id))
+                podcasts.setSelection(kept, for: project.id)
+            }
+    }
+
+    @ViewBuilder
+    private var videoSection: some View {
+        HStack {
+            Text(L("Videos"))
+                .font(.headline)
+            Spacer()
+            if !usable.isEmpty {
+                let allTicked = selection.wrappedValue.count == usable.count
+                Button(allTicked ? L("Untick all") : L("Tick all")) {
+                    selection.wrappedValue = allTicked ? [] : Set(usable.map(\.id))
+                }
+                .buttonStyle(.web(.secondary, small: true))
+                .accessibilityIdentifier("tickAllVideos")
+            }
+        }
+        .padding(.top, 4)
+
+        if videos.isEmpty {
+            Text(library.hasLoaded
+                 ? L("No videos in this project yet. Add some in the Projects tab, or when you share a video.")
+                 : L("Loading…"))
+                .foregroundStyle(Theme.muted)
+        } else {
+            VideoChecklist(videos: videos, selection: selection, isUsable: Self.isUsable)
+        }
+    }
+
+    private var optionsCard: some View {
+        let ticked = selection.wrappedValue.count
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Voices"))
+                    .font(.subheadline.weight(.semibold))
+                Picker(L("Voices"), selection: Bindable(podcasts).style) {
+                    ForEach(Podcast.Style.allCases, id: \.self) { style in
+                        Text(style.label).tag(style)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("voicesPicker")
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Length"))
+                    .font(.subheadline.weight(.semibold))
+                Picker(L("Length"), selection: Bindable(podcasts).minutes) {
+                    ForEach(Podcast.lengths, id: \.self) { minutes in
+                        Text(L("\(minutes) min")).tag(minutes)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("lengthPicker")
+            }
+            .onChange(of: podcasts.minutes) { podcasts.choicesChanged() }
+            .onChange(of: podcasts.style) { podcasts.choicesChanged() }
+
+            Text(model.language == .french ? L("Spoken in French, the language of your profile.") : L("Spoken in English, the language of your profile."))
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+
+            if let pending = podcasts.pending {
+                confirmation(pending)
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(Podcast.Provider.allCases, id: \.self) { provider in
+                        createButton(provider, disabled: ticked == 0 || podcasts.working != nil)
+                    }
+                }
+            }
+
+            if let working = podcasts.working, podcasts.pending == nil {
+                Text(L("One podcast at a time: wait until “\(working.title)” is ready."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("podcastBusyHint")
+            }
+
+            if let budget = podcasts.options?.budget?.text, podcasts.pending == nil {
+                Text(budget)
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("podcastBudget")
+            }
+
+            if let error = podcasts.createError {
+                Text(error)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.danger)
+                    .accessibilityIdentifier("createPodcastError")
+            } else if podcasts.pending != nil {
+                EmptyView()
+            } else if ticked == 0 {
+                Text(usable.isEmpty
+                     ? L("None of these videos has an AI analysis yet, so there is nothing to talk about.")
+                     : L("Tick at least one video."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            } else {
+                Text(ticked == 1 ? L("1 video ticked.") : L("\(ticked) videos ticked."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .card()
+    }
+
+    private func createButton(_ provider: Podcast.Provider, disabled: Bool) -> some View {
+        let isCreating = podcasts.creatingWith == provider
+        let info = podcasts.options?.info(provider)
+        let unavailable = info.map { !$0.available } ?? false
+        return VStack(alignment: .leading, spacing: 4) {
+            Button {
+                Task {
+                    await podcasts.estimate(with: provider, project: project,
+                                            videos: usable.map(\.id).filter(selection.wrappedValue.contains), model)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    if isCreating {
+                        ProgressView().tint(.white)
+                    }
+                    Text(provider == .google ? L("Create podcast with Google") : L("Create podcast with Fish Audio"))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.primary)
+            .disabled(disabled || unavailable || podcasts.creatingWith != nil)
+            .accessibilityIdentifier("createPodcast-\(provider.rawValue)")
+
+            if unavailable {
+                Text(L("\(provider.name) isn't set up on the server yet."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("providerUnavailable-\(provider.rawValue)")
+            }
+        }
+    }
+
+    /// The estimate, shown before anything is spent: "Create podcast" or "Cancel".
+    private func confirmation(_ pending: PodcastModel.Pending) -> some View {
+        let provider = pending.request.provider
+        let count = pending.request.linkIDs.count
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(provider == .google ? L("Podcast with Google") : L("Podcast with Fish Audio"))
+                .font(.subheadline.weight(.semibold))
+            Text([count == 1 ? L("1 video") : L("\(count) videos"), L("\(pending.request.minutes) min"),
+                  pending.request.style.label].joined(separator: " · "))
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+            Text(pending.estimate.costText)
+                .font(.subheadline)
+                .accessibilityIdentifier("podcastEstimate")
+            if let budget = pending.estimate.budget?.text {
+                Text(budget)
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+            HStack(spacing: 8) {
+                Button {
+                    Task { await podcasts.confirm(model) }
+                } label: {
+                    HStack(spacing: 8) {
+                        if podcasts.creatingWith != nil {
+                            ProgressView().tint(.white)
+                        }
+                        Text(L("Create podcast"))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary)
+                .disabled(podcasts.creatingWith != nil)
+                .accessibilityIdentifier("confirmPodcast")
+                Button(L("Cancel")) { podcasts.cancelPending() }
+                    .buttonStyle(.web(.secondary, small: false))
+                    .disabled(podcasts.creatingWith != nil)
+                    .accessibilityIdentifier("cancelPodcast")
+            }
+        }
+        .padding(12)
+        .background(Theme.noticeBackground, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("podcastConfirmation")
+    }
+
+    static func isUsable(_ link: SavedLink) -> Bool {
+        link.analysisStatus == .done || (link.analysis.map { !$0.sections.isEmpty } ?? false)
+    }
+}
+
+/// Tick boxes for the videos of a project. Videos without an analysis are shown but can't be ticked.
+private struct VideoChecklist: View {
+    let videos: [SavedLink]
+    @Binding var selection: Set<String>
+    let isUsable: (SavedLink) -> Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
+                if index > 0 {
+                    Divider().overlay(Theme.border)
+                }
+                row(video)
+            }
+        }
+        .listBox()
+    }
+
+    private func row(_ video: SavedLink) -> some View {
+        let usable = isUsable(video)
+        let isOn = usable && selection.contains(video.id)
+        let name = video.title.flatMap { $0.isEmpty ? nil : $0 } ?? video.url ?? ""
+        return Button {
+            if isOn { selection.remove(video.id) } else { selection.insert(video.id) }
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: isOn ? "checkmark.square.fill" : "square")
+                    .font(.title3)
+                    .foregroundStyle(isOn ? Theme.accent : Theme.muted.opacity(usable ? 1 : 0.5))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .foregroundStyle(usable ? Theme.text : Theme.muted)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(3)
+                    if !usable {
+                        Text(video.analysisStatus == .error ? L("Analysis failed: can't be used") : L("No AI analysis: can't be used"))
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!usable)
+        .accessibilityIdentifier("podcastVideo-\(name)")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+// MARK: - Podcasts
+
+/// A heading and the podcasts, newest first.
+private struct PodcastList: View {
+    let title: String
+    let items: [Podcast]
+    let podcasts: PodcastModel
+    let showsProject: Bool
+
+    var body: some View {
+        Text(title)
+            .font(.headline)
+            .padding(.top, 8)
+
+        if !podcasts.hasLoaded {
+            if podcasts.isLoading {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(L("Loading…"))
+                }
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            }
+        } else if items.isEmpty {
+            Text(showsProject
+                 ? L("No podcasts yet. Choose a project above to create one.")
+                 : L("No podcasts for this project yet."))
+                .foregroundStyle(Theme.muted)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, podcast in
+                    if index > 0 {
+                        Divider().overlay(Theme.border)
+                    }
+                    PodcastRow(podcast: podcast, podcasts: podcasts, showsProject: showsProject)
+                }
+            }
+            .listBox()
+        }
+    }
+}
+
+/// One podcast: play button, title, details, progress or error, cost, and a menu.
+private struct PodcastRow: View {
+    @Environment(AppModel.self) private var model
+    let podcast: Podcast
+    let podcasts: PodcastModel
+    let showsProject: Bool
+
+    @State private var confirmDelete = false
+
+    private var player: PodcastPlayer { model.player }
+    private var isCurrent: Bool { player.track?.id == podcast.id }
+    private var downloadProgress: Double? { podcasts.downloads[podcast.id] }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            playButton
+            VStack(alignment: .leading, spacing: 4) {
+                Text(podcast.title)
+                    .fontWeight(.semibold)
+                    .multilineTextAlignment(.leading)
+                    .accessibilityIdentifier("podcastTitle")
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                statusLine
+                Text(PodcastText.cost(podcast))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("podcastCost")
+                if let note = PodcastText.costNote(podcast) {
+                    Text(note)
+                        .font(.caption2)
+                        .foregroundStyle(podcast.cost?.uncertain == true ? Theme.danger : Theme.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            menu
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(isCurrent ? Theme.noticeBackground.opacity(0.5) : .white)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("podcastRow-\(podcast.id)")
+        .confirmationDialog(L("Delete this podcast?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(L("Delete podcast"), role: .destructive) {
+                Task { await podcasts.delete(podcast, player: player, model) }
+            }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("It is deleted from the server and from this iPhone."))
+        }
+    }
+
+    private var subtitle: String {
+        var parts: [String] = []
+        if showsProject, let name = podcast.projectName { parts.append(name) }
+        if let date = podcast.createdAt { parts.append(date.appFormatted) }
+        parts.append(PodcastText.details(podcast))
+        return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private var statusLine: some View {
+        switch podcast.status {
+        case .queued, .writing, .recording, .assembling:
+            VStack(alignment: .leading, spacing: 4) {
+                Text(PodcastText.status(podcast))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                if let progress = podcast.progress {
+                    ProgressView(value: progress)
+                } else {
+                    ProgressView(value: nil as Double?)
+                        .progressViewStyle(.linear)
+                }
+                Text(L("You can leave the app: the podcast is made on the server."))
+                    .font(.caption2)
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("podcastWorking")
+        case .failed:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(PodcastText.failure(podcast))
+                    .font(.caption)
+                    .foregroundStyle(Theme.danger)
+                    .accessibilityIdentifier("podcastFailed")
+                if podcast.canRetry {
+                    Button {
+                        Task { await podcasts.retry(podcast, model) }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if podcasts.retrying.contains(podcast.id) { ProgressView() }
+                            Text(L("Retry"))
+                        }
+                    }
+                    .buttonStyle(.web(.secondary, small: true))
+                    .disabled(podcasts.retrying.contains(podcast.id))
+                    .accessibilityIdentifier("retryPodcast")
+                }
+            }
+        case .ready:
+            if let progress = downloadProgress {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("Downloading to this iPhone…"))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Theme.accent)
+                    ProgressView(value: progress)
+                }
+                .accessibilityIdentifier("podcastDownloading")
+            } else if let error = podcasts.downloadErrors[podcast.id] {
+                HStack(spacing: 8) {
+                    Text(L("Download failed: \(error)"))
+                        .font(.caption)
+                        .foregroundStyle(Theme.danger)
+                    Button(L("Retry")) { podcasts.download(podcast, model) }
+                        .buttonStyle(.web(.secondary, small: true))
+                }
+                .accessibilityIdentifier("podcastDownloadFailed")
+            } else if podcasts.isSaved(podcast) {
+                Label(L("Saved on this iPhone"), systemImage: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.success)
+                    .accessibilityIdentifier("podcastSaved")
+            } else {
+                Label(L("On the server: plays after downloading"), systemImage: "icloud")
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var playButton: some View {
+        let playing = isCurrent && player.isPlaying
+        Button {
+            podcasts.play(podcast, player: player, model)
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(podcast.status == .ready ? Theme.accent : Theme.badgeBackground)
+                if podcast.isWorking || downloadProgress != nil {
+                    ProgressView()
+                        .tint(podcast.status == .ready ? .white : Theme.muted)
+                } else if podcast.status == .failed {
+                    Image(systemName: "exclamationmark")
+                        .font(.headline)
+                        .foregroundStyle(Theme.danger)
+                } else {
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .offset(x: playing ? 0 : 1.5)
+                }
+            }
+            .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .disabled(podcast.status != .ready || downloadProgress != nil)
+        .accessibilityLabel(playing ? L("Pause") : L("Play"))
+        .accessibilityIdentifier("playPodcast")
+    }
+
+    private var menu: some View {
+        Menu {
+            if podcast.status == .ready {
+                if let file = PodcastFiles.localURL(for: podcast.id), podcasts.isSaved(podcast) {
+                    ShareLink(item: file) {
+                        Label(L("Share or save to Files"), systemImage: "square.and.arrow.up")
+                    }
+                    Button {
+                        podcasts.removeLocalCopy(podcast, player: player)
+                    } label: {
+                        Label(L("Remove from this iPhone"), systemImage: "iphone.slash")
+                    }
+                } else {
+                    Button {
+                        podcasts.download(podcast, model)
+                    } label: {
+                        Label(L("Download to this iPhone"), systemImage: "arrow.down.circle")
+                    }
+                }
+            }
+            if podcast.canDelete {
+                Button(role: .destructive) {
+                    confirmDelete = true
+                } label: {
+                    Label(podcast.status == .queued ? L("Cancel podcast") : L("Delete podcast"), systemImage: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Theme.muted)
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(L("More"))
+        .accessibilityIdentifier("podcastMenu")
+    }
+}
+
+// MARK: - Player
+
+/// The podcast playing now, pinned under every tab: play/pause, ±15 s and a slider.
+struct PlayerBar: View {
+    let player: PodcastPlayer
+
+    @State private var scrubbing: TimeInterval?
+
+    var body: some View {
+        if let track = player.track {
+            VStack(spacing: 6) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(track.title)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        Text(track.subtitle)
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Button { player.skip(by: -15) } label: {
+                        Image(systemName: "gobackward.15")
+                    }
+                    .accessibilityLabel(L("Back 15 seconds"))
+                    Button { player.togglePlayPause() } label: {
+                        Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.title2)
+                            .frame(width: 32)
+                    }
+                    .accessibilityLabel(player.isPlaying ? L("Pause") : L("Play"))
+                    .accessibilityIdentifier("playerPlayPause")
+                    Button { player.skip(by: 15) } label: {
+                        Image(systemName: "goforward.15")
+                    }
+                    .accessibilityLabel(L("Forward 15 seconds"))
+                    Button { player.stop() } label: {
+                        Image(systemName: "xmark")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .accessibilityLabel(L("Close the player"))
+                }
+                .font(.title3)
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.accent)
+
+                Slider(
+                    value: Binding(
+                        get: { scrubbing ?? player.currentTime },
+                        set: { scrubbing = $0 }
+                    ),
+                    in: 0...max(player.duration, 1)
+                ) { editing in
+                    if !editing, let time = scrubbing {
+                        player.seek(to: time)
+                        scrubbing = nil
+                    }
+                }
+                .accessibilityLabel(L("Position"))
+
+                HStack {
+                    Text(PodcastText.duration(scrubbing ?? player.currentTime))
+                    Spacer()
+                    Text("-" + PodcastText.duration(max(player.duration - (scrubbing ?? player.currentTime), 0)))
+                }
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(Theme.muted)
+
+                if let error = player.error {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(Theme.danger)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+            .background(.white)
+            .overlay(alignment: .top) { Divider().overlay(Theme.border) }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("playerBar")
+        } else if let error = player.error {
+            ErrorBanner(message: error) { player.error = nil }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Theme.background)
+        }
+    }
+}
+
+extension View {
+    /// White rounded box holding rows separated by thin lines (like the web app's lists).
+    func listBox() -> some View {
+        self
+            .background(.white, in: RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+    }
+}

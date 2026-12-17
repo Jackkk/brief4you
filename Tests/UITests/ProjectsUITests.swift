@@ -2,18 +2,9 @@ import XCTest
 
 /// End-to-end Projects flows against the local mock server (Tests/mock/mock_server.py).
 /// Tests run in name order and share the mock's state.
-final class ProjectsUITests: XCTestCase {
-    static let mockBase = ProcessInfo.processInfo.environment["MOCK_BASE_URL"] ?? "http://127.0.0.1:8766"
+final class ProjectsUITests: MockUITestCase {
     static let introVideo = "https://www.youtube.com/watch?v=zjkBMFhNj_g"
     static let neuralVideo = "https://www.youtube.com/watch?v=aircAruvnKk"
-
-    override func setUp() {
-        continueAfterFailure = false
-    }
-
-    override func tearDown() {
-        _ = try? api("PATCH", "/api/me", ["language": "en"])
-    }
 
     // MARK: - Flows
 
@@ -185,22 +176,6 @@ final class ProjectsUITests: XCTestCase {
 
     // MARK: - App helpers
 
-    private func launchSignedIn() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-apiBaseURL", Self.mockBase]
-        app.launch()
-        let signIn = app.buttons["signInButton"]
-        let tabs = app.buttons["tab-links"]
-        if signIn.waitForExistence(timeout: 5), !tabs.exists {
-            signIn.tap()
-            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            let continueButton = springboard.buttons["Continue"]
-            if continueButton.waitForExistence(timeout: 10) { continueButton.tap() }
-        }
-        XCTAssertTrue(tabs.waitForExistence(timeout: 30))
-        return app
-    }
-
     private func launchShare(_ url: String) -> XCUIApplication {
         let share = XCUIApplication(bundleIdentifier: "com.example999.MyTestApp.ShareHost")
         share.launchArguments += ["-apiBaseURL", Self.mockBase, "-shareURL", url]
@@ -219,44 +194,7 @@ final class ProjectsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["video-\(titles[0])"].waitForNonExistence(timeout: 10))
     }
 
-    private func waitUntil(_ element: XCUIElement, enabled: Bool, timeout: TimeInterval = 15) {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == %@", NSNumber(value: enabled)), object: element)
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: timeout), .completed)
-    }
-
-    private func screenshot(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
     // MARK: - Mock server helpers (the mock treats X-API-Key as the admin user)
-
-    @discardableResult
-    private func api(_ method: String, _ path: String, _ body: [String: Any]? = nil) throws -> Any? {
-        var request = URLRequest(url: URL(string: Self.mockBase + path)!)
-        request.httpMethod = method
-        request.setValue("mock", forHTTPHeaderField: "X-API-Key")
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        }
-        var result: Result<(Data, Int), Error> = .failure(URLError(.timedOut))
-        let done = expectation(description: "\(method) \(path)")
-        URLSession.shared.dataTask(with: request) { data, response, error in
-            if let error {
-                result = .failure(error)
-            } else {
-                result = .success((data ?? Data(), (response as? HTTPURLResponse)?.statusCode ?? 0))
-            }
-            done.fulfill()
-        }.resume()
-        wait(for: [done], timeout: 30)
-        let (data, status) = try result.get()
-        guard (200..<300).contains(status) else { throw URLError(.badServerResponse, userInfo: ["status": status]) }
-        return data.isEmpty ? nil : try JSONSerialization.jsonObject(with: data)
-    }
 
     private func links() throws -> [[String: Any]] {
         try api("GET", "/api/links") as? [[String: Any]] ?? []
@@ -266,13 +204,4 @@ final class ProjectsUITests: XCTestCase {
         try api("GET", "/api/links/\(id)") as? [String: Any] ?? [:]
     }
 
-    /// The id of the project with this name, created if needed.
-    private func ensureProject(_ name: String) throws -> Int {
-        let projects = try api("GET", "/api/projects") as? [[String: Any]] ?? []
-        if let id = projects.first(where: { $0["name"] as? String == name })?["id"] as? Int {
-            return id
-        }
-        let created = try api("POST", "/api/projects", ["name": name]) as? [String: Any]
-        return try XCTUnwrap(created?["id"] as? Int)
-    }
 }

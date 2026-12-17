@@ -22,6 +22,9 @@ final class AppModel {
     private(set) var library = LibraryModel()
     private(set) var prompts = PromptsModel()
     private(set) var projects = ProjectsModel()
+    private(set) var podcasts = PodcastModel()
+    /// Kept for the whole session so a podcast keeps playing while moving between tabs.
+    let player = PodcastPlayer()
 
     var isAdmin: Bool { me?.isAdmin ?? false }
 
@@ -144,6 +147,9 @@ final class AppModel {
         library = LibraryModel()
         prompts = PromptsModel()
         projects = ProjectsModel()
+        podcasts.stopPolling()
+        podcasts = PodcastModel()
+        player.stop()
         page = .links
         signInMessage = message
         phase = .signedOut

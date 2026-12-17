@@ -17,6 +17,8 @@ nonisolated enum LinksAPI {
         /// 409, e.g. a project with this name already exists.
         case conflict(String?)
         case server(status: Int, detail: String?)
+        /// 409 confirmation_required: the server needs the user's OK first (e.g. a retry that may be billed again).
+        case needsConfirmation(String?)
 
         var errorDescription: String? {
             switch self {
@@ -36,6 +38,8 @@ nonisolated enum LinksAPI {
                 detail ?? L("A project with this name already exists.")
             case .server(let status, let detail):
                 detail ?? L("The server returned an error (\(status)). Try again in a moment.")
+            case .needsConfirmation(let detail):
+                detail ?? L("Please confirm first.")
             }
         }
     }
@@ -217,16 +221,30 @@ nonisolated enum LinksAPI {
         !Config.apiKey.isEmpty && !Config.apiKey.contains("PASTE-YOUR")
     }
 
-    private static func escaped(_ id: String) -> String {
+    static func escaped(_ id: String) -> String {
         id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
     }
 
-    private static func send(
+    static func send(
         _ method: String,
         _ path: String,
         body: (any Encodable & Sendable)? = nil,
         authenticated: Bool = true
     ) async throws -> (Data, Int) {
+        let request = try makeRequest(method, path, body: body, authenticated: authenticated)
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        try check(http, data: data)
+        return (data, http.statusCode)
+    }
+
+    /// A request to the server with the sign-in token (or the temporary API key) and the profile language.
+    static func makeRequest(
+        _ method: String,
+        _ path: String,
+        body: (any Encodable & Sendable)? = nil,
+        authenticated: Bool = true
+    ) throws -> URLRequest {
         let base = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard let endpoint = URL(string: base + path), endpoint.host != nil else {
             throw APIError.badBaseURL
@@ -249,19 +267,24 @@ nonisolated enum LinksAPI {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
         }
+        return request
+    }
 
-        let (data, response) = try await session.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let detail = serverDetail(data)
+    /// Turns an error status into an APIError (with the server's explanation, if any).
+    static func check(_ response: HTTPURLResponse, data: Data?) throws {
+        let status = response.statusCode
+        let detail = data.flatMap(serverDetail)
         switch status {
         case 200...299:
-            return (data, status)
+            return
         case 401:
             throw APIError.unauthorized
         case 403:
             throw APIError.forbidden(detail)
         case 404:
             throw APIError.notFound(detail)
+        case 409 where data.flatMap(serverCode) == "confirmation_required":
+            throw APIError.needsConfirmation(detail)
         case 409:
             throw APIError.conflict(detail)
         case 400, 422:
@@ -271,8 +294,13 @@ nonisolated enum LinksAPI {
         }
     }
 
-    private static func decode<T: Decodable>(_ response: (Data, Int)) throws -> T {
+    static func decode<T: Decodable>(_ response: (Data, Int)) throws -> T {
         try JSONDecoder().decode(T.self, from: response.0)
+    }
+
+    /// The machine-readable reason of an error, e.g. {"detail": "…", "code": "budget_exhausted"}.
+    private static func serverCode(_ data: Data) -> String? {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["code"] as? String
     }
 
     /// FastAPI errors: {"detail": "text"} or {"detail": [{"msg": "text"}, …]}.

@@ -4,6 +4,8 @@
 # Safe by design: the backend runs from a copy in $WORK with its own SQLite file, no DATABASE_URL, no Neon,
 # no TranscriptAPI/Gemini keys (cached analyses are seeded; the summary exercises the LLM-failure path),
 # and a random throwaway API_KEY that only exists for this run. Config.swift in the repo is never touched.
+# Podcasts: the real routes, worker, budget and MP3 storage, with fake voices (Tests/real-backend/serve_with_fake_voices.py):
+# no Google/Fish key, and every outgoing connection that isn't to this computer is refused.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BACKEND_REPO="${1:-$ROOT/../links-app}"
@@ -27,10 +29,12 @@ PY
 cp "$WORK/app/Tests/project.yml" "$WORK/app/project.yml"
 (cd "$WORK/app" && xcodegen generate --quiet)
 
-ENV=(env -u DATABASE_URL -u NEON_AUTH_URL -u GEMINI_API_KEY -u TRANSCRIPT_API_KEY API_KEY="$KEY" LEGACY_OWNER_EMAIL="$OWNER")
+ENV=(env -u DATABASE_URL -u NEON_AUTH_URL -u GEMINI_API_KEY -u TRANSCRIPT_API_KEY -u FISH_API_KEY
+     -u S3_BUCKET -u S3_ACCESS_KEY_ID -u S3_SECRET_ACCESS_KEY -u S3_ENDPOINT_URL
+     API_KEY="$KEY" LEGACY_OWNER_EMAIL="$OWNER" ADMIN_EMAILS="$OWNER" PODCAST_LOCAL_STORAGE_DIR="$WORK/audio")
 
 # The server's own startup creates the tables and the default prompts.
-(cd "$WORK" && exec "${ENV[@]}" "$PYTHON" -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port "$PORT" >"$WORK/backend.log" 2>&1) &
+(cd "$WORK" && exec "${ENV[@]}" "$PYTHON" app/Tests/real-backend/serve_with_fake_voices.py "$PORT" >"$WORK/backend.log" 2>&1) &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 for _ in $(seq 40); do curl -fs "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break; sleep 0.5; done
@@ -43,7 +47,8 @@ from app.database import SessionLocal
 from app.models import Link, User, VideoAnalysis
 db = SessionLocal()
 db.add(User(id="owner-1", email=sys.argv[1], email_verified=True, name="Owner", language="en"))
-for video in ("zjkBMFhNj_g", "aircAruvnKk"):
+# The last two are for the podcast test only.
+for video in ("zjkBMFhNj_g", "aircAruvnKk", "kCc8FmEb1nY", "bCz4OMemCcA"):
     db.add(VideoAnalysis(video_id=video, language="en", status="done", model="seeded",
                          sections=[{"prompt_id": 1, "title": "Summary", "content": f"Seeded analysis of {video}."}]))
 # A saved link whose analysis failed: adding it to projects must not re-run the analysis.
@@ -62,5 +67,6 @@ TEST_RUNNER_REAL_BACKEND_URL="http://127.0.0.1:$PORT" xcodebuild test \
   -only-testing:UnitTests/RealBackendTests -derivedDataPath "$WORK/dd" >"$WORK/test.log" 2>&1 || STATUS=$?
 grep -E "Test Case .*(passed|failed|skipped)|error:|TEST (SUCCEEDED|FAILED)" "$WORK/test.log" | sort -u || true
 echo "Analysis runs started during the check (expected 0): $(cd "$WORK" && "${ENV[@]}" "$PYTHON" -c 'import sys; sys.path.insert(0, "backend"); from app.database import SessionLocal; from app.models import AnalysisRun; print(SessionLocal().query(AnalysisRun).count())')"
+echo "Outgoing connections refused (expected 0): $(grep -c "outgoing connection" "$WORK/backend.log" || true)"
 grep -E '" [0-9]{3}' "$WORK/backend.log" | sed -E 's/.*"(GET|POST|PUT|PATCH|DELETE) ([^ ]*) [^"]*" ([0-9]{3}).*/\3 \1 \2/' || true
 exit $STATUS
