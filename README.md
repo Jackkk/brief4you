@@ -301,6 +301,18 @@ for big files, so the MP3 files go into a **private** bucket. Cloudflare R2 has 
 
 (Any S3-compatible storage works, e.g. Backblaze B2 or AWS S3: use its endpoint and keys.)
 
+**Check the bucket (free, no AI call):** after deploying, open `https://<your-app>/docs`, click **Authorize** (as the admin),
+then run **POST /api/podcast-storage-check**. `"ok": true` means the app can write, read and delete in the bucket. Otherwise
+`detail` says why:
+- `AccessDenied`: the token is not **Object Read & Write** on *this* bucket. Create a new one in R2.
+- `InvalidAccessKeyId` / `SignatureDoesNotMatch`: the two keys are swapped or wrong. Use the **Access Key ID** and
+  **Secret Access Key** that R2 shows when you create the token, not the "Token value".
+- `NoSuchBucket`: `S3_BUCKET` doesn't match the bucket name exactly.
+- `EndpointConnectionError` / `ConnectTimeoutError`: `S3_ENDPOINT_URL` is wrong. It must look like
+  `https://<account-id>.r2.cloudflarestorage.com`.
+
+After changing a value in Render, wait for the restart and run the check again.
+
 **Set spending limits at the providers too.** The app's $50/month budget is an estimate from public prices, not an invoice. Create a
 **budget alert** in Google Cloud Billing for your Gemini key, and only add to Fish Audio the credit you are ready to spend.
 

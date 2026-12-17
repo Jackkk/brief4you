@@ -235,7 +235,7 @@ def test_clear_provider_error_is_not_charged_and_retry_reuses_saved_chunks(clien
         pod.tts_errors[n] = ProviderDown()
     p = client.post("/api/podcasts", json=body(project_id, ids)).json()
     assert p["status"] == "error" and p["progress"]["completed_chunks"] == 1
-    assert p["error"] == {"code": "provider_unavailable", "retryable": True, "may_recharge": False,
+    assert p["error"] == {"code": "provider_unavailable", "retryable": True, "may_recharge": False, "detail": None,
                           "message": "Google Gemini is temporarily unavailable. Try again later."}
     assert not p["cost"]["uncertain"]
     assert client.get("/api/podcasts/options").json()["budget"]["reserved_usd"] == 0
@@ -314,6 +314,78 @@ def test_delete_removes_the_stored_audio(client, pod):
     assert [f.name for f in folder.iterdir()] == [f.name for f in folder.glob("audio-*.mp3")]  # chunks cleaned
     assert client.delete(f"/api/podcasts/{p['id']}").status_code == 204
     assert not folder.exists() and client.get(f"/api/podcasts/{p['id']}").status_code == 404
+
+
+def failing_put(monkeypatch, code="AccessDenied", only=""):
+    store = podcast_worker.storage.get_storage()
+    real_put = store.put
+
+    def put(key, data, content_type):
+        if only in key:
+            raise podcast_worker.storage.StorageError(code)
+        return real_put(key, data, content_type)
+    monkeypatch.setattr(store, "put", put)
+    return store
+
+
+def test_broken_storage_is_detected_before_anything_is_paid(client, pod, monkeypatch):
+    failing_put(monkeypatch)
+    project_id, ids = setup_project(client, urls=(YT1,))
+    p = client.post("/api/podcasts", json=body(project_id, ids)).json()
+    assert p["error"]["code"] == "storage_failed" and p["error"]["detail"] == "storage_write:AccessDenied"
+    assert not p["error"]["may_recharge"] and p["cost"]["charged_to_budget_usd"] == 0
+    assert pod.script_requests == [] and pod.tts_calls == []
+    assert client.get("/api/podcasts/options").json()["budget"]["reserved_usd"] == 0
+
+
+def test_audio_not_saved_keeps_the_script_and_retry_resumes(client, pod, monkeypatch):
+    project_id, ids = setup_project(client, urls=(YT1,))
+    store = failing_put(monkeypatch, "SignatureDoesNotMatch", only="/chunks/001")
+    p = client.post("/api/podcasts", json=body(project_id, ids)).json()
+    assert p["error"]["code"] == "storage_failed" and p["error"]["detail"] == "storage_write:SignatureDoesNotMatch"
+    assert p["error"]["may_recharge"] and p["progress"]["completed_chunks"] == 1  # chunk 2 was paid, then lost
+    assert client.post(f"/api/podcasts/{p['id']}/retry").json()["code"] == "confirmation_required"
+
+    monkeypatch.undo()  # storage repaired; the fake providers are put back
+    monkeypatch.setattr(podcast_script, "call_script_model", pod.script)
+    monkeypatch.setattr(tts, "call_gemini_tts", pod.gemini_tts)
+    r = client.post(f"/api/podcasts/{p['id']}/retry", json={"accept_possible_recharge": True}).json()
+    assert r["status"] == "done" and r["error"] is None
+    assert len(pod.script_requests) == 1 and len(pod.tts_calls) == 4  # only the lost chunk and the last one again
+    assert not any("probe" in str(f) for f in Path(store.base).rglob("*"))  # the free check leaves nothing
+
+
+def test_admin_storage_check(client, monkeypatch):
+    store = podcast_worker.storage.get_storage()
+    r = client.post("/api/podcast-storage-check").json()
+    assert r == {"configured": True, "ok": True, "step": None, "detail": None}
+    assert not (Path(store.base) / "diagnostics").exists() or not any((Path(store.base) / "diagnostics").iterdir())
+    assert client.post("/api/podcast-storage-check", headers=login(client, "someone@example.com")).status_code == 403
+    failing_put(monkeypatch, "NoSuchBucket")
+    assert client.post("/api/podcast-storage-check").json() == {
+        "configured": True, "ok": False, "step": "write", "detail": "NoSuchBucket"}
+
+
+def test_s3_uploads_are_plain_signed_puts_for_r2():
+    from botocore.awsrequest import AWSResponse
+
+    from app.storage import S3Storage
+    store = S3Storage({"endpoint_url": "https://acct.r2.cloudflarestorage.com/pods/", "bucket": "pods",
+                       "access_key": "AKIDEXAMPLE", "secret_key": "x" * 40, "region": "auto"})
+    seen = {}
+
+    class Raw:
+        def stream(self, **kwargs):
+            return iter([b""])
+
+    def capture(request, **kwargs):
+        seen.update(url=request.url, headers={k.lower(): v for k, v in request.headers.items()})
+        return AWSResponse(request.url, 200, {}, Raw())
+    store.client.meta.events.register("before-send.s3.PutObject", capture)
+    store.put("a/b.mp3", b"abc" * 10, "audio/mpeg")
+    assert seen["url"] == "https://acct.r2.cloudflarestorage.com/pods/a/b.mp3"  # bucket not doubled
+    assert str(seen["headers"]["content-length"]) in ("30", "b'30'")
+    assert not {"x-amz-trailer", "content-encoding", "x-amz-sdk-checksum-algorithm"} & set(seen["headers"])
 
 
 def test_project_deletion_keeps_podcasts(client, pod):

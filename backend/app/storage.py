@@ -4,6 +4,8 @@ Render's disk is wiped on every restart and Neon is not meant for big audio file
 private bucket. Nothing is ever public: the API streams the file to its owner.
 For local development (and tests) PODCAST_LOCAL_STORAGE_DIR keeps the files in a folder instead.
 """
+import re
+import uuid
 from functools import lru_cache
 from pathlib import Path
 from typing import Iterator, Optional
@@ -14,7 +16,14 @@ READ_BLOCK = 64 * 1024
 
 
 class StorageError(Exception):
-    pass
+    """Its message is a short provider error code (e.g. AccessDenied, NoSuchBucket): never a secret."""
+
+    def __init__(self, code: str):
+        super().__init__(re.sub(r"[^A-Za-z0-9_.-]", "", str(code))[:60] or "StorageError")
+
+    @property
+    def code(self) -> str:
+        return str(self)
 
 
 class LocalStorage:
@@ -53,6 +62,12 @@ class LocalStorage:
                 left -= len(block)
                 yield block
 
+    def delete(self, key: str) -> None:
+        path = self._path(key)
+        path.unlink(missing_ok=True)
+        if path.parent != self.base and not any(path.parent.iterdir()):
+            path.parent.rmdir()
+
     def delete_prefix(self, prefix: str) -> None:
         folder = self._path(prefix)
         if folder.is_dir():
@@ -69,12 +84,16 @@ class S3Storage:
         self.bucket = settings["bucket"]
         self.client = boto3.client(
             "s3",
-            endpoint_url=settings["endpoint_url"] or None,
+            endpoint_url=clean_endpoint(settings["endpoint_url"], self.bucket) or None,
             aws_access_key_id=settings["access_key"],
             aws_secret_access_key=settings["secret_key"],
             region_name=settings["region"],
+            # Plain signed uploads: recent boto3 otherwise streams with CRC32 trailers, which S3-compatible
+            # stores such as Cloudflare R2 do not all accept.
             config=Config(signature_version="s3v4", connect_timeout=10, read_timeout=60,
-                          retries={"max_attempts": 3, "mode": "standard"}),
+                          retries={"max_attempts": 3, "mode": "standard"},
+                          request_checksum_calculation="when_required",
+                          response_checksum_validation="when_required"),
         )
 
     def _call(self, name: str, **kwargs):
@@ -100,12 +119,42 @@ class S3Storage:
         finally:
             body.close()
 
+    def delete(self, key: str) -> None:
+        self._call("delete_object", Key=key)
+
     def delete_prefix(self, prefix: str) -> None:
         while True:
             found = self._call("list_objects_v2", Prefix=prefix.rstrip("/") + "/").get("Contents", [])
             if not found:
                 return
             self._call("delete_objects", Delete={"Objects": [{"Key": o["Key"]} for o in found], "Quiet": True})
+
+
+def clean_endpoint(url: str, bucket: str) -> str:
+    """Accepts the URL as copied from Cloudflare, which may end with /<bucket>."""
+    url = (url or "").strip().rstrip("/")
+    if bucket and url.endswith("/" + bucket):
+        url = url[: -len(bucket) - 1]
+    return url
+
+
+def check(store, prefix: str = "diagnostics") -> dict:
+    """Writes, reads back and deletes one tiny throwaway object. Free (no AI call), safe to run any time."""
+    key = f"{prefix}/check-{uuid.uuid4().hex[:12]}.txt"
+    data = b"links-app storage check"
+    step = "write"
+    try:
+        store.put(key, data, "text/plain")
+        step = "read"
+        if store.get(key) != data:
+            raise StorageError("ContentMismatch")
+        step = "delete"
+        store.delete(key)
+    except StorageError as exc:
+        return {"ok": False, "step": step, "detail": exc.code}
+    except Exception as exc:  # noqa: BLE001 - e.g. a connection error outside boto's own errors
+        return {"ok": False, "step": step, "detail": type(exc).__name__}
+    return {"ok": True, "step": None, "detail": None}
 
 
 def s3_configured() -> bool:

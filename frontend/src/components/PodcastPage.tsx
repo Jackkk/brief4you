@@ -438,7 +438,12 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
         </div>
       )}
 
-      {p.error && <p className="analysis-error error">{p.error.message}</p>}
+      {p.error && (
+        <p className="analysis-error error">
+          {p.error.message}
+          {p.error.detail && <span className="error-detail"> ({p.error.detail})</span>}
+        </p>
+      )}
 
       {src && (
         // eslint-disable-next-line jsx-a11y/media-has-caption

@@ -106,7 +106,7 @@ def podcast_out(db: Session, p: Podcast, lang: str) -> dict:
     error = None
     if p.status == "error" and p.error_code:
         error = {"code": p.error_code, "message": message(p.error_code, lang, provider=p.provider),
-                 "retryable": True, "may_recharge": bool(p.may_recharge)}
+                 "retryable": True, "may_recharge": bool(p.may_recharge), "detail": p.error_detail}
     audio = None
     if p.status == "done" and p.audio_key:
         audio = {"format": "mp3", "content_type": "audio/mpeg", "size_bytes": p.audio_size,
@@ -510,3 +510,12 @@ def put_podcast_prompt(body: PodcastPromptIn, db: Session = Depends(get_db)):
 @admin_router.delete("/podcast-prompt")
 def reset_podcast_prompt(db: Session = Depends(get_db)):
     return podcast_script.set_prompt(db, None)
+
+
+@admin_router.post("/podcast-storage-check")
+def podcast_storage_check():
+    """Free check of the audio bucket: writes, reads and deletes one tiny throwaway object."""
+    store = storage.get_storage()
+    if store is None:
+        return {"configured": False, "ok": False, "step": None, "detail": None}
+    return {"configured": True, **storage.check(store)}

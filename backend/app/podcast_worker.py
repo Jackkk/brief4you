@@ -88,10 +88,11 @@ def _release_all(db: Session, p: Podcast) -> None:
     p.reserved_micros = 0
 
 
-def _fail(db: Session, p: Podcast, code: str, may_recharge: bool = False) -> None:
+def _fail(db: Session, p: Podcast, code: str, may_recharge: bool = False, detail: Optional[str] = None) -> None:
     _release_all(db, p)
     p.status = "error"
     p.error_code = code
+    p.error_detail = detail[:300] if detail else None
     p.may_recharge = may_recharge
     p.run_token = None
     p.in_flight_micros = 0
@@ -178,6 +179,17 @@ def _run(podcast_id: int, token: str) -> None:
             return
         needs_script = p.script is None
         prefix = p.storage_prefix
+
+    # Check the bucket before paying for anything: otherwise paid audio could be lost for want of a place to save it.
+    probe = storage.check(store, f"{prefix}/probe")
+    if not probe["ok"]:
+        detail = f"storage_{probe['step']}:{probe['detail']}"
+        log.error("podcast %s storage check failed: %s", podcast_id, detail)
+        with SessionLocal() as db:
+            p = _owned(db, podcast_id, token)
+            _fail(db, p, "storage_failed", detail=detail)
+            db.commit()
+        return
 
     if needs_script and not _script_step(podcast_id, token):
         return
@@ -297,14 +309,23 @@ def _chunk_step(podcast_id, token, store, prefix, index, segments, provider, mod
 
     # Paid and counted. If saving fails now, a retry has to request (and pay) this chunk again.
     key = f"{prefix}/chunks/{index:03d}.mp3"
+    code, detail = None, None
     try:
         mp3, seconds = pcm_to_mp3(speech.pcm, speech.rate)
-        store.put(key, mp3, "audio/mpeg")
     except Exception as exc:  # noqa: BLE001
-        log.error("podcast %s chunk %s not saved: %s", podcast_id, index, type(exc).__name__)
+        code, detail = "internal_error", f"encode:{type(exc).__name__}"
+    if code is None:
+        try:
+            store.put(key, mp3, "audio/mpeg")
+        except storage.StorageError as exc:
+            code, detail = "storage_failed", f"storage_write:{exc.code}"
+        except Exception as exc:  # noqa: BLE001
+            code, detail = "storage_failed", f"storage_write:{type(exc).__name__}"
+    if code is not None:
+        log.error("podcast %s chunk %s not saved: %s", podcast_id, index, detail)
         with SessionLocal() as db:
             p = _owned(db, podcast_id, token)
-            _fail(db, p, "storage_failed", may_recharge=True)
+            _fail(db, p, code, may_recharge=True, detail=detail)
             db.commit()
         return False
 
@@ -330,10 +351,11 @@ def _assemble(podcast_id: int, token: str, store) -> None:
         data = b"".join(store.get(k) for k, _ in chunk_keys)  # constant-bitrate MP3 frames join cleanly
         store.put(key, data, "audio/mpeg")
     except Exception as exc:  # noqa: BLE001
-        log.error("podcast %s not assembled: %s", podcast_id, type(exc).__name__)
+        detail = f"storage_assemble:{exc.code if isinstance(exc, storage.StorageError) else type(exc).__name__}"
+        log.error("podcast %s not assembled: %s", podcast_id, detail)
         with SessionLocal() as db:
             p = _owned(db, podcast_id, token)
-            _fail(db, p, "storage_failed")  # chunks are kept: retry costs nothing
+            _fail(db, p, "storage_failed", detail=detail)  # chunks are kept: retry costs nothing
             db.commit()
         return
     with SessionLocal() as db:

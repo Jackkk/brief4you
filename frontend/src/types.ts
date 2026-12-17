@@ -158,7 +158,7 @@ export interface Podcast {
   stage: string;
   progress: { percent: number; completed_chunks: number; total_chunks: number | null };
   queue_position: number | null;
-  error: { code: string; message: string; retryable: boolean; may_recharge: boolean } | null;
+  error: { code: string; message: string; retryable: boolean; may_recharge: boolean; detail?: string | null } | null;
   created_at: string;
   updated_at: string;
   completed_at: string | null;
