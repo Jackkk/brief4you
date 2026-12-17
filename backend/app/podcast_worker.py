@@ -224,13 +224,15 @@ def _script_step(podcast_id: int, token: str) -> bool:
         max_out = podcast_script.script_max_output_tokens(p.duration_minutes)
         step_max = podcast_costs.script_step_max(p.script_model, len(request), max_out) or p.reserved_micros
         model = p.script_model
+        min_segments = podcast_script.segment_plan(p.style, p.duration_minutes)[0]
+        target_words = podcast_script.target_words(p.duration_minutes)
         p.stage = "script"
         p.in_flight_micros = step_max
         p.updated_at = utcnow()
         db.commit()
 
     try:
-        result = _call_with_busy_retry(lambda: podcast_script.write_script(model, request, max_out))
+        result = _call_with_busy_retry(lambda: podcast_script.write_script(model, request, max_out, min_segments))
         error = None
     except JobError as exc:
         result, error = None, exc
@@ -252,6 +254,8 @@ def _script_step(podcast_id: int, token: str) -> bool:
             db.commit()
             return False
         p.script = script
+        words = sum(len(seg["text"].split()) for seg in script["segments"])
+        log.info("podcast %s script: %s words for a target of %s", podcast_id, words, target_words)
         p.title = script["title"] or p.title
         p.source_material = None  # no longer needed; can be long
         p.total_chunks = len(script["chunks"])
