@@ -1,6 +1,7 @@
 import type {
-  AppConfig, Link, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastRequest, Project,
-  Prompt, PromptInput, TokenResponse,
+  AppConfig, Link, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
+  PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
+  VoiceOption,
 } from "./types";
 import type { Language } from "./i18n";
 
@@ -132,4 +133,24 @@ export const podcastPromptApi = {
   save: (instruction: string) =>
     request<PodcastPrompt>("/api/podcast-prompt", { method: "PUT", body: JSON.stringify({ instruction }) }),
   reset: () => request<PodcastPrompt>("/api/podcast-prompt", { method: "DELETE" }),
+};
+
+type Lang = "en" | "fr";
+
+/** Admin: voices, delivery direction and speed sent to the text-to-speech providers. */
+export const ttsSettingsApi = {
+  get: () => request<TtsSettingsResponse>("/api/podcast-tts-settings"),
+  save: (provider: PodcastProvider, language: Lang, entry: Partial<VoiceEntry>) =>
+    request<TtsSettingsResponse>("/api/podcast-tts-settings", {
+      method: "PUT",
+      body: JSON.stringify({ [provider]: { [language]: entry } } as Partial<TtsSettings>),
+    }),
+  reset: (provider: PodcastProvider, language: Lang) =>
+    request<TtsSettingsResponse>(`/api/podcast-tts-settings?provider=${provider}&language=${language}`, {
+      method: "DELETE",
+    }),
+  voices: (provider: PodcastProvider, language: Lang, q: string, official: boolean) =>
+    request<{ voices: VoiceOption[]; note: string | null }>(
+      `/api/podcast-voices?provider=${provider}&language=${language}&q=${encodeURIComponent(q)}&official=${official}`,
+    ),
 };

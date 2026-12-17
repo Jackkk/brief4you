@@ -216,6 +216,8 @@ poll it. All fields, errors and costs are also in the interactive docs at `/docs
 | POST | `/api/podcasts/{id}/retry` | `{"accept_possible_recharge": true}` (only needed when `error.may_recharge`) | **202**: continues from the saved script and audio parts |
 | DELETE | `/api/podcasts/{id}` | | **204**, also deletes the audio file |
 | GET / PUT / DELETE | `/api/podcast-prompt` | `{"instruction": "…"}` | admins only: the podcast script prompt (DELETE = back to the default) |
+| GET / PUT / DELETE | `/api/podcast-tts-settings` | `{"fish": {"fr": {"roles": {"narrator": {"voice_id": "…", "label": "…", "style": "calm"}}, "speed": 1.0}}}` | admins only: voices, delivery direction and speed per provider and language, plus a preview of exactly what is sent (`?provider=fish&language=fr` on DELETE = back to the defaults) |
+| GET | `/api/podcast-voices?provider=fish&language=fr&q=&official=true` | | admins only: voices to choose from (Fish Audio's library or Google's list) |
 
 - **Choices:** `provider` `google` or `fish`; `style` `narrator` (one voice) or `two_hosts`; `duration_minutes` 5, 10, 15 or 20;
   `language` `en` or `fr` (optional: your profile language).
@@ -230,6 +232,13 @@ poll it. All fields, errors and costs are also in the interactive docs at `/docs
   **These are app estimates, not your invoice.**
 - **Shared budget:** all users share `PODCAST_MONTHLY_BUDGET_USD` (default $50) per calendar month (UTC). A podcast that could go over it
   is refused with **402** `budget_exhausted`. One podcast at a time per user (**409** `podcast_in_progress`). No daily limit.
+- **Length:** the script is sized from the speaking rate *measured* on the last finished podcasts of the same provider, language
+  and style (words per minute), and Gemini gets one extra call to lengthen a script that comes out more than 15 % short. Each
+  podcast then reports `length` (`target_seconds`, `actual_seconds`, `ratio`, `status` `ok` / `short` / `long`, `reasons` and a
+  `message`). It is a target, not a guarantee: a voice can speak faster or slower than planned, and when the chosen videos don't
+  contain enough material (the estimate warns with `length.warning` `thin_sources`), the episode is shorter rather than padded
+  with invented content.
+- **Voices:** each podcast keeps the voices it was started with (`voices`: speaker names, voice id, label, direction).
 - **Errors** are `{"detail": "message in your language", "code": "budget_exhausted", …}`. If a provider is just busy (503/429), the app
   retries twice by itself (no charge). If a request got no answer (timeout or server restart), the provider may still have billed it:
   the app counts its maximum, and **Retry** asks you to confirm because it may be billed again.
@@ -474,8 +483,34 @@ Gemini answers in the user's language (English or French), in Markdown (short pa
 4. It takes a few minutes; you can leave the page. When it's ready, the MP3 downloads automatically (if the browser blocks it,
    press **Download**). Your podcasts are listed with **Play**, **Download**, **Retry** (after an error) and **Delete**.
 
+Under each podcast you see its real length next to the target (e.g. *4:26 (target 5 min)*) and its voices. If it is clearly
+shorter or longer, a line says why (script too short, voice faster or slower than planned, or not enough material in the videos).
+
 **Admins** can change how the episodes are written: **Prompts** page → **Podcast script prompt** → edit → **Save**
 (**Reset to default** brings back the original). The safety rules (only the sources, no invented facts or quotes) are always added.
+
+**Admins** can also choose the voices: **Prompts** page → **Podcast voices**.
+
+1. Pick the provider (**Google** or **Fish Audio**) and the language (**English** or **Français**).
+2. For each speaker (*Narrator*, *Host A*, *Host B*), type a voice id or press **Find a voice**, listen to the sample (Fish Audio)
+   and press **Use**. Optionally add a short **delivery direction** (e.g. *warm, calm radio host*).
+3. Fish Audio only: set the **Speed** (1 = normal; 0.9 = a bit slower, so a bit longer).
+4. Press **Save**. **Restore defaults** brings back the original voices for that provider and language. Open
+   **What is sent with each part of a podcast** to see the exact request (the podcast text is replaced by a placeholder; keys
+   are never shown).
+
+What each provider gets besides the text:
+- **Google (Gemini TTS):** a voice per speaker, the language (`en-US` / `fr-FR`) and your direction as a style note. The accent
+  comes from the voice: the French defaults are Google's Paris French voices `fr-fr-podcaster-9` (female) and `fr-fr-podcaster-2`
+  (male). No speed setting.
+- **Fish Audio:** there is no separate prompt field. It gets a voice id per speaker (`reference_id`), the speed, and your direction
+  written in `[square brackets]` before each paragraph or turn (not read aloud). Its `language` setting only changes how numbers
+  are read; the accent comes from the voice. That's why a French podcast needs French voices: the defaults are the Fish Official
+  voices Clémence and Mathieu. Prefer *Fish Official* voices: the public library also contains clones of real people, which must not
+  be used to imitate them.
+
+A podcast keeps the voices it was started with, even if you change them later (Retry uses the same voices). The old environment
+variables `GEMINI_TTS_VOICE_*` and `FISH_VOICE_*` still work, but only as defaults; the Prompts page is easier.
 
 ### Step 6 — Test with curl (optional)
 

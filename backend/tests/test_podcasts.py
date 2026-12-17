@@ -6,11 +6,12 @@ from pathlib import Path
 
 import httpx
 import pytest
+from sqlalchemy import select
 
-from app import budget, podcast_script, podcast_worker, pricing, tts
+from app import budget, migrations, podcast_routes, podcast_script, podcast_voice, podcast_worker, pricing, tts
 from app.audio import pcm_to_mp3
 from app.database import SessionLocal
-from app.models import Podcast, PodcastBudgetMonth, utcnow
+from app.models import Podcast, PodcastBudgetMonth, User, utcnow
 from app.podcast_script import ScriptResult, plan_chunks
 from app.tts import SpeechResult
 
@@ -31,15 +32,21 @@ class FakePodcastAI:
     def __init__(self):
         self.script_requests = []
         self.script_error = None
+        self.script_errors = {}  # n-th script call (0-based) -> exception
+        self.segment_words = [400]  # words per segment of the n-th script call (the last one repeats)
         self.tts_calls = []
         self.tts_errors = {}
 
     def script(self, model, request, max_output_tokens, min_segments=0):
+        n = len(self.script_requests)
         self.script_requests.append(request)
         self.min_segments = min_segments
         if self.script_error:
             raise self.script_error
-        segments = [{"speaker": "A" if i % 2 == 0 else "B", "text": "word " * 400} for i in range(6)]
+        if n in self.script_errors:
+            raise self.script_errors.pop(n)
+        words = self.segment_words[min(n, len(self.segment_words) - 1)]
+        segments = [{"speaker": "A" if i % 2 == 0 else "B", "text": "word " * words} for i in range(6)]
         return ScriptResult(json.dumps({"title": "Episode one", "segments": segments}), 1000, 3000)
 
     def _speech(self, segments):
@@ -48,11 +55,13 @@ class FakePodcastAI:
         if n in self.tts_errors:
             raise self.tts_errors.pop(n)
 
-    def gemini_tts(self, model, segments, style, language, names):
+    def gemini_tts(self, model, segments, style, language, voices):
+        self.voices = voices
         self._speech(segments)
         return SpeechResult(pcm=b"\x10\x00" * 24000, rate=24000, input_tokens=500, output_tokens=25)
 
-    def fish_tts(self, model, segments, style, language):
+    def fish_tts(self, model, segments, style, language, voices):
+        self.voices = voices
         self._speech(segments)
         return SpeechResult(pcm=b"\x10\x00" * 24000, rate=24000)
 
@@ -133,7 +142,7 @@ def test_fish_podcast_uses_byte_pricing(client, pod):
     project_id, ids = setup_project(client, urls=(YT1,))
     p = client.post("/api/podcasts", json=body(project_id, ids, provider="fish", style="narrator")).json()
     assert p["status"] == "done" and p["model"] == "s3-pro"
-    sent = sum(len(tts.fish_text(segments, "narrator").encode()) for segments in pod.tts_calls)
+    sent = sum(len(tts.fish_text(segments, "narrator", pod.voices).encode()) for segments in pod.tts_calls)
     script_cost = 1000 * 0.30 + 3000 * 2.50  # micro-dollars
     assert p["cost"]["usage_based_usd"] == pytest.approx((script_cost + sent * 15) / 1e6, abs=1e-4)
 
@@ -464,7 +473,8 @@ def test_script_request_asks_for_the_full_length(client, pod):
     project_id, ids = setup_project(client, urls=(YT1,))
     client.post("/api/podcasts", json={**body(project_id, ids), "style": "narrator"})
     request = pod.script_requests[0]
-    assert "about 750 words" in request and "Minimum: 675 words" in request
+    # No finished podcast yet: planned with the default Gemini speaking rate (160 words/min).
+    assert "about 800 words" in request and "Minimum: 720 words" in request
     assert "about 7 segments of about 110 words" in request and pod.min_segments == 7
     schema = podcast_script.script_schema(7)
     assert schema["properties"]["segments"]["minItems"] == 7 and "minItems" not in podcast_script.SCRIPT_SCHEMA["properties"]["segments"]
@@ -490,3 +500,241 @@ def test_tts_price_uses_the_higher_upcoming_price(monkeypatch):
 def test_mp3_duration_includes_the_pause():
     mp3, seconds = pcm_to_mp3(b"\x00\x00" * 24000)
     assert seconds == pytest.approx(1.35) and mp3[:2] == b"\xff\xf3"
+
+
+# ---------- Length planning, voices and what is sent to the TTS providers ----------
+
+def test_short_script_is_extended_once_within_the_reservation(client, pod):
+    project_id, ids = setup_project(client, urls=(YT1,))
+    pod.segment_words = [40, 130]  # 240 words, then 780 words (target: 800)
+    p = client.post("/api/podcasts", json=body(project_id, ids, style="narrator")).json()
+    assert p["status"] == "done" and len(pod.script_requests) == 2
+    extension = pod.script_requests[1]
+    assert '<draft words="240">' in extension and "do not invent" in extension and "Minimum: 720 words" in pod.script_requests[0]
+    length = p["length"]
+    assert (length["target_words"], length["script_words"], length["expansion"]) == (800, 780, "done")
+    assert length["words_per_minute"] == 160 and length["status"] in ("short", "ok", "long")
+    assert client.get(f"/api/podcasts/{p['id']}/script").json()["word_count"] == 780
+    # Both script calls are charged by usage; nothing stays reserved.
+    b = client.get("/api/podcasts/options").json()["budget"]
+    assert b["reserved_usd"] == 0 and b["spent_usd"] == p["cost"]["charged_to_budget_usd"] > 0
+
+
+def test_long_enough_script_is_not_extended(client, pod):
+    project_id, ids = setup_project(client, urls=(YT1,))
+    p = client.post("/api/podcasts", json=body(project_id, ids)).json()
+    assert len(pod.script_requests) == 1 and p["length"]["expansion"] == "not_needed"
+
+
+def test_failed_extension_keeps_the_first_script(client, pod, monkeypatch):
+    monkeypatch.setattr(podcast_worker, "BUSY_RETRY_DELAYS", (0, 0))
+    project_id, ids = setup_project(client, urls=(YT1,))
+    pod.segment_words = [40]
+    pod.script_errors = {1: ProviderDown(), 2: ProviderDown(), 3: ProviderDown()}
+    p = client.post("/api/podcasts", json=body(project_id, ids, style="narrator")).json()
+    assert p["status"] == "done" and p["length"]["expansion"] == "failed"
+    assert p["length"]["script_words"] == 240 and len(pod.script_requests) == 4  # 1 + one extension tried 3 times
+    assert client.get("/api/podcasts/options").json()["budget"]["reserved_usd"] == 0
+
+
+def test_shorter_extension_is_ignored(client, pod):
+    project_id, ids = setup_project(client, urls=(YT1,))
+    pod.segment_words = [40, 20]
+    p = client.post("/api/podcasts", json=body(project_id, ids, style="narrator")).json()
+    assert p["length"]["script_words"] == 240 and p["length"]["expansion"] == "done"
+
+
+def test_estimate_warns_when_sources_are_too_thin(client, pod):
+    project_id, ids = setup_project(client, urls=(YT1,))
+    est = client.post("/api/podcasts/estimate", json=body(project_id, ids, duration_minutes=20)).json()
+    assert est["length"]["warning"] == "thin_sources" and est["length"]["source_words"] < est["length"]["target_words"]
+    assert "Nothing is invented" in est["length"]["message"]
+    assert [r["role"] for r in est["voices"]["roles"]] == ["A", "B"]
+
+
+def test_length_report_explains_the_gap():
+    def make(audio, words, source_words=5000, wpm=160):
+        return Podcast(duration_minutes=5, status="done", audio_duration=audio,
+                       script={"segments": [{"speaker": "A", "text": "w " * words}]},
+                       length_info={"target_words": 800, "words_per_minute": wpm, "source_words": source_words})
+
+    short = podcast_routes.length_out(make(150, 400, source_words=300), "fr")
+    assert (short["status"], short["ratio"], short["measured_words_per_minute"]) == ("short", 0.5, 160)
+    assert short["reasons"] == ["script_short", "thin_sources"] and short["message"].startswith("Plus court")
+    fast = podcast_routes.length_out(make(240, 800), "en")
+    assert fast["status"] == "short" and fast["reasons"] == ["fast_speech"] and "faster" in fast["message"]
+    ok = podcast_routes.length_out(make(290, 800), "en")
+    assert (ok["status"], ok["reasons"], ok["message"]) == ("ok", [], None)
+    # Old podcast (no planning saved): planned at 150 words/min.
+    old = Podcast(duration_minutes=5, status="done", audio_duration=86.5,
+                  script={"segments": [{"speaker": "A", "text": "w " * 229}]})
+    report = podcast_routes.length_out(old, "en")
+    assert report["target_words"] == 750 and report["words_per_minute"] is None and report["reasons"] == ["script_short"]
+
+
+def test_planned_rate_learns_from_finished_podcasts(client):
+    with SessionLocal() as db:
+        user_id = db.scalars(select(User.id)).first()
+
+    def finished(rate, speed=1.0):
+        return Podcast(user_id=user_id, provider="fish", model="s3-pro", script_model="m", storage_prefix="t", language="fr", style="narrator", status="done",
+                       duration_minutes=5, audio_duration=60, script={"segments": [{"speaker": "A", "text": "w " * rate}]},
+                       tts_settings={"speed": speed}, completed_at=utcnow())
+    with SessionLocal() as db:
+        assert podcast_voice.planned_rate(db, "fish", "fr", "narrator", 1.0) == 170  # default
+        db.add_all([finished(180), finished(190)])
+        db.flush()
+        assert podcast_voice.planned_rate(db, "fish", "fr", "narrator", 1.0) == 180  # median with the default
+        db.add(finished(200))
+        db.flush()
+        assert podcast_voice.planned_rate(db, "fish", "fr", "narrator", 1.0) == 190
+        assert podcast_voice.planned_rate(db, "fish", "fr", "narrator", 1.2) == 220  # x speed, kept <= 220
+        assert podcast_voice.planned_rate(db, "fish", "fr", "narrator", 0.5) == 110
+        db.rollback()
+
+
+def test_gemini_request_uses_the_voice_settings():
+    settings = podcast_voice.copy.deepcopy(podcast_voice.DEFAULTS)
+    settings["google"]["fr"]["roles"]["A"]["style"] = "chaleureuse [rires] <calme>"
+    voices = podcast_voice.snapshot(settings, "google", "fr", "two_hosts", {"A": "Camille", "B": "Hugo"})
+    segments = [{"speaker": "A", "text": "Bonjour <|speaker:1|> [laughs]"}, {"speaker": "B", "text": "Salut"}]
+    req = tts.gemini_request(segments, "two_hosts", "fr", voices)
+    assert req["generation_config"]["speech_config"] == {"speakers": [
+        {"speaker": "Camille", "voice": "fr-fr-podcaster-9", "language": "fr-FR"},
+        {"speaker": "Hugo", "voice": "fr-fr-podcaster-2", "language": "fr-FR"}]}
+    first, second = req["input"][0]["content"]
+    assert first["text"] == "Bonjour speaker:1 (laughs)"  # no tag from the script reaches the provider
+    assert first["annotations"] == [{"type": "speech_metadata", "speaker": "Camille", "style": "chaleureuse rires calme"}]
+    assert second["annotations"] == [{"type": "speech_metadata", "speaker": "Hugo"}]
+
+    voices = podcast_voice.snapshot(podcast_voice.DEFAULTS, "google", "en", "narrator", {"A": "Alex"})
+    req = tts.gemini_request([{"speaker": "A", "text": "Hi"}, {"speaker": "A", "text": "there"}], "narrator", "en", voices)
+    assert req["generation_config"]["speech_config"] == [{"voice": "Kore", "language": "en-US"}]
+    assert len(req["input"][0]["content"]) == 1
+
+
+def test_fish_request_uses_voice_ids_speed_and_directions():
+    settings = podcast_voice.copy.deepcopy(podcast_voice.DEFAULTS)
+    settings["fish"]["fr"]["roles"]["narrator"]["style"] = "calm, clear"
+    settings["fish"]["fr"]["speed"] = 1.1
+    voices = podcast_voice.snapshot(settings, "fish", "fr", "narrator", {"A": "Camille"})
+    body_ = tts.fish_body([{"speaker": "A", "text": "Bonjour [shouting] <|speaker:1|>"}], "narrator", "fr", voices)
+    assert body_["reference_id"] == podcast_voice.DEFAULTS["fish"]["fr"]["roles"]["narrator"]["voice_id"]
+    assert body_["prosody"] == {"speed": 1.1} and body_["language"] == "fr"
+    assert body_["text"] == "[calm, clear] Bonjour (shouting) speaker:1"
+
+    voices = podcast_voice.snapshot(podcast_voice.DEFAULTS, "fish", "fr", "two_hosts", {"A": "Camille", "B": "Hugo"})
+    body_ = tts.fish_body([{"speaker": "A", "text": "Un"}, {"speaker": "B", "text": "Deux"}], "two_hosts", "fr", voices)
+    roles = podcast_voice.DEFAULTS["fish"]["fr"]["roles"]
+    assert body_["reference_id"] == [roles["A"]["voice_id"], roles["B"]["voice_id"]]
+    assert body_["text"] == "<|speaker:0|>Un\n<|speaker:1|>Deux"
+
+    legacy = podcast_voice.legacy_snapshot("fish", "fr", "narrator", {"A": "Camille"})
+    body_ = tts.fish_body([{"speaker": "A", "text": "Bonjour"}], "narrator", "fr", legacy)
+    assert "prosody" not in body_ and "reference_id" not in body_  # exactly as before
+
+
+def test_admin_voice_settings(client, pod, monkeypatch):
+    checked = []
+    monkeypatch.setattr(podcast_voice, "voice_exists", lambda provider, voice_id: checked.append(voice_id) or
+                        voice_id != "unknown")
+    data = client.get("/api/podcast-tts-settings").json()
+    assert data["settings"] == data["defaults"] and data["updated_at"] is None
+    preview = data["previews"]["fish"]["fr"]["narrator"]
+    assert preview["body"]["reference_id"] and "texte du podcast" in preview["body"]["text"]
+    assert data["rates"]["google"]["en"]["narrator"] == 160
+
+    change = {"fish": {"fr": {"roles": {"narrator": {"voice_id": "abc123", "label": "Ma voix",
+                                                       "style": "posée [x]"}}, "speed": 0.9}}}
+    r = client.put("/api/podcast-tts-settings", json=change)
+    assert r.status_code == 200 and checked == ["abc123"]
+    saved = r.json()["settings"]["fish"]["fr"]
+    assert saved["speed"] == 0.9 and saved["roles"]["narrator"] == {"voice_id": "abc123", "label": "Ma voix",
+                                                                     "style": "posée x"}
+    assert saved["roles"]["A"] == data["defaults"]["fish"]["fr"]["roles"]["A"]  # untouched
+    assert r.json()["settings"]["fish"]["en"] == data["defaults"]["fish"]["en"]
+
+    bad = client.put("/api/podcast-tts-settings",
+                     json={"google": {"en": {"roles": {"A": {"voice_id": "unknown"}}}}})
+    assert bad.status_code == 422 and bad.json()["code"] == "invalid_voice" and bad.json()["voice_id"] == "unknown"
+    assert client.put("/api/podcast-tts-settings",
+                      json={"fish": {"fr": {"roles": {"A": {"voice_id": "a b"}}}}}).status_code == 422
+    assert client.put("/api/podcast-tts-settings", json={"fish": {"fr": {"speed": 3}}}).status_code == 422
+
+    def down(provider, voice_id):
+        raise podcast_voice.LookupUnavailable()
+    monkeypatch.setattr(podcast_voice, "voice_exists", down)
+    r = client.put("/api/podcast-tts-settings", json={"google": {"en": {"roles": {"B": {"voice_id": "Puck2"}}}}})
+    assert r.status_code == 200 and r.json()["warnings"]
+
+    # A new podcast keeps a copy of the voices; later edits don't change it.
+    project_id, ids = setup_project(client, urls=(YT1,))
+    p = client.post("/api/podcasts", json=body(project_id, ids, provider="fish", style="narrator",
+                                                language="fr")).json()
+    assert pod.voices["roles"][0]["voice_id"] == "abc123" and pod.voices["speed"] == 0.9
+    assert p["voices"]["roles"] == [{"role": "narrator", "name": "Camille", "voice_id": "abc123",
+                                     "label": "Ma voix", "direction": "posée x"}]
+    data = client.delete("/api/podcast-tts-settings?provider=fish&language=fr").json()
+    assert data["settings"]["fish"]["fr"] == data["defaults"]["fish"]["fr"]
+    assert data["settings"]["google"]["en"]["roles"]["B"]["voice_id"] == "Puck2"
+    assert client.get(f"/api/podcasts/{p['id']}").json()["voices"]["roles"][0]["voice_id"] == "abc123"
+    assert client.delete("/api/podcast-tts-settings").json()["settings"] == data["defaults"]
+
+    other = login(client, "someone@example.com")
+    assert client.get("/api/podcast-tts-settings", headers=other).status_code == 403
+    assert client.put("/api/podcast-tts-settings", json=change, headers=other).status_code == 403
+    assert client.get("/api/podcast-voices?provider=fish&language=fr", headers=other).status_code == 403
+
+
+def test_voice_environment_variables_still_override_defaults(client, monkeypatch):
+    monkeypatch.setenv("FISH_VOICE_NARRATOR", "envvoice")
+    settings = client.get("/api/podcast-tts-settings").json()["settings"]
+    assert settings["fish"]["fr"]["roles"]["narrator"]["voice_id"] == "envvoice"
+    assert settings["google"]["fr"] == podcast_voice.DEFAULTS["google"]["fr"]
+
+
+def test_voice_listing(client, monkeypatch):
+    monkeypatch.setattr(podcast_voice, "list_voices", lambda provider, language, q, official: [
+        {"id": "x1", "name": "Voix", "languages": [language], "gender": None, "description": "", "author": "Fish",
+         "official": official, "sample_url": None}])
+    r = client.get("/api/podcast-voices?provider=fish&language=fr&q=calme&official=true").json()
+    assert r["voices"][0]["official"] is True and r["note"] is None
+
+    def down(*args):
+        raise podcast_voice.LookupUnavailable()
+    monkeypatch.setattr(podcast_voice, "list_voices", down)
+    r = client.get("/api/podcast-voices?provider=google&language=en").json()
+    assert r["voices"] == [] and r["note"]
+
+
+def test_old_podcast_without_voice_copy_keeps_its_old_voices(client, pod, monkeypatch):
+    project_id, ids = setup_project(client, urls=(YT1,))
+    failing_put(monkeypatch, only="/chunks/001")
+    p = client.post("/api/podcasts", json=body(project_id, ids, provider="fish", style="narrator")).json()
+    assert p["status"] == "error" and p["progress"]["completed_chunks"] == 1
+    with SessionLocal() as db:  # as if made before voice settings existed
+        row = db.get(Podcast, p["id"])
+        row.tts_settings, row.length_info = None, None
+        db.commit()
+    monkeypatch.undo()
+    monkeypatch.setattr(podcast_script, "call_script_model", pod.script)
+    monkeypatch.setattr(tts, "call_fish_tts", pod.fish_tts)
+    r = client.post(f"/api/podcasts/{p['id']}/retry", json={"accept_possible_recharge": True}).json()
+    assert r["status"] == "done" and r["voices"] is None
+    assert pod.voices.get("legacy") and "prosody" not in tts.fish_body([], "narrator", "en", pod.voices)
+    assert len(pod.script_requests) == 1  # the saved script is reused
+
+
+def test_startup_adds_the_new_podcast_columns(client, pod):
+    project_id, ids = setup_project(client, urls=(YT1,))
+    p = client.post("/api/podcasts", json=body(project_id, ids)).json()
+    from sqlalchemy import text
+
+    from app.database import engine
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE podcasts DROP COLUMN tts_settings"))
+        conn.execute(text("ALTER TABLE podcasts DROP COLUMN length_info"))
+    migrations.add_podcast_columns()
+    migrations.add_podcast_columns()  # second run: no-op
+    again = client.get(f"/api/podcasts/{p['id']}").json()
+    assert again["title"] == p["title"] and again["voices"] is None and again["length"]["target_words"] == 750

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { podcastPromptApi, promptsApi } from "../api";
 import type { PodcastPrompt, Prompt, PromptInput } from "../types";
+import TtsSettingsEditor from "./TtsSettingsEditor";
 import { useI18n } from "../i18n";
 
 interface Props {
@@ -180,6 +181,7 @@ export default function PromptsPage({ onError }: Props) {
         </ul>
       )}
       <PodcastPromptEditor onError={onError} />
+      <TtsSettingsEditor onError={onError} />
     </>
   );
 }

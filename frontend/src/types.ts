@@ -142,6 +142,40 @@ export interface PodcastEstimate {
   sources: { link_id: number; title: string; has_analysis: boolean; has_transcript: boolean; usable: boolean }[];
   missing_link_ids: number[];
   budget: PodcastBudget;
+  length?: {
+    target_words: number;
+    words_per_minute: number;
+    source_words: number;
+    warning: "thin_sources" | null;
+    message: string | null;
+  };
+  voices?: PodcastVoices | null;
+}
+
+export type VoiceRole = "narrator" | "A" | "B";
+
+/** The voices a podcast was (or will be) spoken with. `direction` is the delivery style sent to the provider. */
+export interface PodcastVoices {
+  provider: PodcastProvider;
+  language: "en" | "fr";
+  speed: number | null;
+  roles: { role: VoiceRole; name: string; voice_id: string; label: string; direction: string }[];
+}
+
+/** Requested vs measured length. Never a guarantee: speech speed varies and nothing is invented. */
+export interface PodcastLength {
+  target_seconds: number;
+  actual_seconds: number | null;
+  ratio: number | null;
+  status: "pending" | "ok" | "short" | "long";
+  target_words: number;
+  script_words: number | null;
+  words_per_minute: number | null;
+  measured_words_per_minute: number | null;
+  source_words: number | null;
+  expansion: "not_needed" | "done" | "failed" | null;
+  reasons: ("script_short" | "fast_speech" | "slow_speech" | "thin_sources")[];
+  message: string | null;
 }
 
 export interface Podcast {
@@ -173,6 +207,8 @@ export interface Podcast {
     uncertain: boolean;
   };
   sources: { link_id: number; title: string; url: string; used: string[]; truncated: boolean }[];
+  length?: PodcastLength;
+  voices?: PodcastVoices | null; // null for podcasts made before voice settings
 }
 
 export interface PodcastPrompt {
@@ -180,4 +216,40 @@ export interface PodcastPrompt {
   default_instruction: string;
   is_default: boolean;
   updated_at: string | null;
+}
+
+// ---------- Admin: text-to-speech voices ----------
+
+export interface VoiceRoleSetting {
+  voice_id: string;
+  label: string;
+  style: string; // delivery direction, max 120 characters
+}
+
+export interface VoiceEntry {
+  roles: Record<VoiceRole, VoiceRoleSetting>;
+  speed: number | null; // Fish Audio only
+}
+
+export type TtsSettings = Record<PodcastProvider, Record<"en" | "fr", VoiceEntry>>;
+
+export interface TtsSettingsResponse {
+  settings: TtsSettings;
+  defaults: TtsSettings;
+  updated_at: string | null;
+  previews: Record<PodcastProvider, Record<"en" | "fr", Record<PodcastStyle, unknown>>>;
+  rates: Record<PodcastProvider, Record<"en" | "fr", Record<PodcastStyle, number>>>;
+  notes: Record<PodcastProvider, string>;
+  warnings: string[];
+}
+
+export interface VoiceOption {
+  id: string;
+  name: string;
+  languages: string[];
+  gender: string | null;
+  description: string;
+  author: string | null;
+  official: boolean;
+  sample_url: string | null;
 }

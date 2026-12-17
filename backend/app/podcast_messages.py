@@ -110,6 +110,48 @@ MESSAGES = {
         "en": "Something went wrong while making this podcast. Try again.",
         "fr": "Un problème est survenu pendant la création du podcast. Réessayez.",
     },
+    "invalid_voice": {
+        "en": "{provider} doesn't know this voice id: {voice_id}.",
+        "fr": "{provider} ne connaît pas cet identifiant de voix : {voice_id}.",
+    },
+    "voice_unverified": {
+        "en": "Saved, but {provider} could not be reached to check the voice id.",
+        "fr": "Enregistré, mais {provider} n'a pas pu être joint pour vérifier l'identifiant de voix.",
+    },
+    "thin_sources": {
+        "en": "The selected videos give about {source_words} words of material for a script of about "
+              "{target_words} words. Nothing is invented, so the episode will probably be shorter than requested.",
+        "fr": "Les vidéos choisies fournissent environ {source_words} mots de matière pour un script d'environ "
+              "{target_words} mots. Rien n'est inventé : l'épisode sera probablement plus court que demandé.",
+    },
+    "length_short": {
+        "en": "Shorter than requested ({percent} % of the target): {reasons}.",
+        "fr": "Plus court que demandé ({percent} % de la cible) : {reasons}.",
+    },
+    "length_long": {
+        "en": "Longer than requested ({percent} % of the target): {reasons}.",
+        "fr": "Plus long que demandé ({percent} % de la cible) : {reasons}.",
+    },
+    "reason_script_short": {
+        "en": "the script has fewer words than planned",
+        "fr": "le script contient moins de mots que prévu",
+    },
+    "reason_fast_speech": {
+        "en": "the voice spoke faster than planned",
+        "fr": "la voix a parlé plus vite que prévu",
+    },
+    "reason_slow_speech": {
+        "en": "the voice spoke more slowly than planned",
+        "fr": "la voix a parlé plus lentement que prévu",
+    },
+    "reason_thin_sources": {
+        "en": "the sources were too short to reach this length without inventing",
+        "fr": "les sources étaient trop courtes pour atteindre cette durée sans inventer",
+    },
+    "reason_unknown": {
+        "en": "no single cause identified",
+        "fr": "aucune cause unique identifiée",
+    },
     "budget_note": {
         "en": "App estimates at list prices, not an invoice. Set budget alerts with Google and Fish Audio too.",
         "fr": "Estimations de l'app aux prix publics, pas une facture. Réglez aussi des alertes budget "

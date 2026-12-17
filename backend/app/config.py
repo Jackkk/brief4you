@@ -101,10 +101,11 @@ def get_gemini_tts_model() -> str:
 
 
 def get_gemini_tts_voices() -> dict:
+    # Optional: only when set do they replace the voices of the admin "Voices" settings defaults.
     return {
-        "narrator": _str_env("GEMINI_TTS_VOICE_NARRATOR", "Kore"),
-        "A": _str_env("GEMINI_TTS_VOICE_HOST_A", "Kore"),
-        "B": _str_env("GEMINI_TTS_VOICE_HOST_B", "Puck"),
+        "narrator": _str_env("GEMINI_TTS_VOICE_NARRATOR"),
+        "A": _str_env("GEMINI_TTS_VOICE_HOST_A"),
+        "B": _str_env("GEMINI_TTS_VOICE_HOST_B"),
     }
 
 
@@ -117,11 +118,11 @@ def get_fish_model() -> str:
 
 
 def get_fish_voices() -> dict:
-    # Voice ids from https://fish.audio (open a voice, "Copy Model Id"). Empty narrator = Fish's default voice.
+    # Optional voice ids from https://fish.audio ("Copy Model Id"); only when set do they replace the defaults.
     return {
         "narrator": _str_env("FISH_VOICE_NARRATOR"),
-        "A": _str_env("FISH_VOICE_HOST_A", "9a9cf47702da476aa4629e2506d4a857"),
-        "B": _str_env("FISH_VOICE_HOST_B", "ca3007f96ae7499ab87d27ea3599956a"),
+        "A": _str_env("FISH_VOICE_HOST_A"),
+        "B": _str_env("FISH_VOICE_HOST_B"),
     }
 
 

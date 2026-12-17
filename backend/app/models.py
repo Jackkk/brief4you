@@ -304,6 +304,10 @@ class Podcast(Base):
     prompt_snapshot: Mapped[str] = mapped_column(Text, nullable=False, default="")
     # {"title", "speakers": {...}, "segments": [{"speaker", "text"}], "chunks": [[segment index, ...], ...]}
     script: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    # Voices/directions sent to the TTS provider (copied at creation): {provider, language, speed, roles: [...]}.
+    tts_settings: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    # Length planning: {target_words, words_per_minute, source_words, first_words, script_words, expansion}.
+    length_info: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
 
     storage_prefix: Mapped[str] = mapped_column(String(200), nullable=False)
     audio_key: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)

@@ -11,7 +11,7 @@ from sqlalchemy import inspect
 
 from .database import Base, SessionLocal, engine
 from .auth_routes import public_router
-from .migrations import add_link_columns, copy_legacy_analyses
+from .migrations import add_link_columns, add_podcast_columns, copy_legacy_analyses
 from . import podcast_routes, podcast_worker
 from .models import DEFAULT_PROMPTS, Prompt
 from .podcast_messages import ApiError
@@ -26,6 +26,7 @@ async def lifespan(_app: FastAPI):
     first_start = not inspect(engine).has_table("prompts")
     Base.metadata.create_all(bind=engine)  # creates the missing tables (never changes existing ones)
     add_link_columns()
+    add_podcast_columns()
     copy_legacy_analyses()
     if first_start:
         # Only the very first time: if you later delete all prompts, they are not re-created.

@@ -33,6 +33,21 @@ def add_link_columns() -> None:
                 conn.execute(update(Link).where(Link.id == link_id).values(video_id=video_id))
 
 
+PODCAST_COLUMNS = ("tts_settings", "length_info")
+
+
+def add_podcast_columns() -> None:
+    """New JSON columns of `podcasts` (NULL for podcasts made before: they keep their old behaviour)."""
+    if not inspect(engine).has_table("podcasts"):
+        return
+    columns = {c["name"] for c in inspect(engine).get_columns("podcasts")}
+    json_type = JSON().compile(dialect=engine.dialect)
+    with engine.begin() as conn:
+        for name in PODCAST_COLUMNS:
+            if name not in columns:
+                conn.execute(text(f"ALTER TABLE podcasts ADD COLUMN {name} {json_type}"))
+
+
 FRENCH_WORDS = {"le", "la", "les", "des", "est", "et", "une", "un", "du", "pour", "dans", "que", "qui", "pas", "sur"}
 ENGLISH_WORDS = {"the", "and", "is", "of", "to", "a", "in", "that", "for", "it", "with", "on", "this", "are", "be"}
 

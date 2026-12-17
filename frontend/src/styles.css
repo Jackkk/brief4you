@@ -109,6 +109,7 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .prompt-item .link-info { flex: 1 1 240px; }
 .prompt-item .link-actions { margin-left: auto; align-items: center; }
 .toggle input { padding: 0; margin: 0; }
+.voice-search .toggle { white-space: normal; }
 
 /* Link just added or found again */
 .notice { background: #ddf4ff; border: 1px solid #54aeff; border-radius: 6px; padding: 8px 12px; }
@@ -207,9 +208,38 @@ button.podcast-project:hover { border-color: var(--accent); }
 .podcast-ready > span { flex: 1 1 14rem; }
 .podcast-prompt { margin-top: 32px; }
 .podcast-prompt textarea { font-size: 0.9rem; line-height: 1.5; }
+.warn-text { color: #7d4e00; }
+.podcast-length-note { margin: 0; line-height: 1.5; }
+.tts-card { display: flex; flex-direction: column; gap: 12px; }
+.tts-pickers { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.tts-pickers .chip-picker { margin-top: 0; }
+.tts-note { margin: 0; line-height: 1.5; max-width: 75ch; }
+.tts-form { display: flex; flex-direction: column; gap: 12px; }
+.tts-form > p { margin: 0; line-height: 1.5; }
+.tts-role { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px 12px; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px 12px; align-items: end; }
+.tts-role legend { font-weight: 600; font-size: 0.9rem; padding: 0 4px; }
+.tts-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tts-field > .muted:last-child:not(:first-child) { overflow-wrap: anywhere; }
+.tts-role .voice-search { grid-column: 1 / -1; }
+.tts-speed { max-width: 28rem; }
+.tts-speed input { width: 7rem; }
+.voice-search { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.voice-results { list-style: none; margin: 0; padding: 0; max-height: 24rem; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+.voice-results li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.voice-results li:first-child { border-top: 0; }
+.voice-info { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.voice-name { font-weight: 600; overflow-wrap: anywhere; }
+.voice-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.voice-info audio { height: 32px; max-width: 100%; }
+.tts-preview summary { cursor: pointer; font-weight: 600; }
+.tts-preview h4 { font-size: 0.85rem; margin: 12px 0 4px; }
+.tts-preview pre { margin: 0; max-height: 20rem; overflow: auto; font-size: 0.78rem; line-height: 1.45; background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
 @media (prefers-reduced-motion: reduce) { .progress > span { transition: none; } }
 @media (max-width: 600px) {
   .tabs { margin-left: 0; flex-wrap: wrap; }
   .tab { padding: 6px 10px; }
   .podcast-options .chip-picker > .muted { flex-basis: 100%; }
+  .tts-role { grid-template-columns: minmax(0, 1fr); }
+  .tts-role .tts-find { justify-self: start; }
+  .voice-results li { align-items: flex-start; }
 }

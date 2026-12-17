@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiUrl, podcastsApi, projectsApi } from "../api";
 import { useI18n, type Language, type Translate } from "../i18n";
 import type {
-  Link, Podcast, PodcastEstimate, PodcastOptions, PodcastProvider, PodcastRequest, PodcastStyle, Project,
+  Link, Podcast, PodcastEstimate, PodcastOptions, PodcastProvider, PodcastRequest, PodcastStyle, PodcastVoices,
+  Project,
 } from "../types";
 
 interface Props {
@@ -19,6 +20,14 @@ const money = (value: number | null | undefined) => (value == null ? "?" : `$${v
 function minutes(seconds: number) {
   const s = Math.round(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** "Camille: Clémence (Fish Official, French)" for each speaker. */
+function voiceList(voices: PodcastVoices | null | undefined, withNames: boolean) {
+  if (!voices) return null;
+  return voices.roles
+    .map((r) => (withNames ? `${r.name}: ${r.label || r.voice_id}` : r.label || r.voice_id))
+    .join(" · ");
 }
 
 /** Opens the private download link; the server answers with "attachment", so the page stays put. */
@@ -219,6 +228,8 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
   const sharedMessage =
     estimates.google?.message && estimates.google.message === estimates.fish?.message ? estimates.google.message : null;
   const anyEstimate = estimates.google ?? estimates.fish;
+  // "Not enough material for this length" (the same videos for both providers: shown once).
+  const thinSources = [estimates.google, estimates.fish].find((e) => e?.length?.warning)?.length?.message ?? null;
 
   const create = async (provider: PodcastProvider) => {
     setCreating(provider);
@@ -338,6 +349,13 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
                       ? t("podcastUpTo", { amount: money(estimate.cost.estimated_max_usd) })
                       : null}
                 </span>
+                {estimate?.voices && !unavailable && (
+                  <span className="small-text muted">
+                    {t(estimate.voices.roles.length > 1 ? "podcastVoices" : "podcastVoice", {
+                      list: voiceList(estimate.voices, false) ?? "",
+                    })}
+                  </span>
+                )}
                 {estimate?.message && !unavailable && !sharedMessage && (
                   <span className="error small-text">{estimate.message}</span>
                 )}
@@ -346,6 +364,7 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
           })}
         </div>
         {sharedMessage && <p className="error small-text" role="alert">{sharedMessage}</p>}
+        {thinSources && <p className="warn-text small-text" role="status">{thinSources}</p>}
         <p className="muted small-text">{t("podcastCostHelp")}</p>
       </section>
     </>
@@ -396,7 +415,9 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
 
   const meta = [
     p.style === "two_hosts" ? t("styleTwoHosts") : t("styleNarrator"),
-    p.audio ? minutes(p.audio.duration_seconds) : t("minutesShort", { count: p.duration_minutes }),
+    p.audio
+      ? t("podcastLengthOf", { actual: minutes(p.audio.duration_seconds), target: p.duration_minutes })
+      : t("minutesShort", { count: p.duration_minutes }),
     p.language.toUpperCase(),
     p.provider === "google" ? "Google" : "Fish Audio",
     new Date(p.created_at).toLocaleDateString(lang),
@@ -410,6 +431,13 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
           <div className="prompt-title">{p.title ?? t("podcastUntitled")}</div>
           {showProject && <div className="link-url">{p.project_name}</div>}
           <div className="link-date">{meta.join(" · ")}</div>
+          {p.voices && (
+            <div className="link-date">
+              {t(p.voices.roles.length > 1 ? "podcastVoices" : "podcastVoice", {
+                list: voiceList(p.voices, p.voices.roles.length > 1) ?? "",
+              })}
+            </div>
+          )}
         </div>
         <StatusBadge podcast={p} t={t} />
       </div>
@@ -436,6 +464,10 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
                   : t("stageAudio", { done: p.progress.completed_chunks, total: p.progress.total_chunks ?? "?" })}
           </span>
         </div>
+      )}
+
+      {p.status === "done" && p.length?.message && (
+        <p className="warn-text small-text podcast-length-note">{p.length.message}</p>
       )}
 
       {p.error && (

@@ -20,7 +20,7 @@ from typing import Optional
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from . import budget, podcast_costs, podcast_script, storage, tts
+from . import budget, podcast_costs, podcast_script, podcast_voice, storage, tts
 from .audio import pcm_to_mp3
 from .config import get_podcast_max_concurrent, get_podcast_worker_mode
 from .database import SessionLocal
@@ -199,7 +199,7 @@ def _run(podcast_id: int, token: str) -> None:
         chunks = p.script["chunks"]
         done_indexes = {c.index for c in p.chunks}
         provider, model, style, language = p.provider, p.model, p.style, p.language
-        names = p.script.get("speakers") or podcast_script.speakers(style, language)
+        voices = podcast_voice.for_podcast(p)
         p.stage = "audio"
         p.total_chunks = len(chunks)
         p.completed_chunks = len(done_indexes)
@@ -210,7 +210,7 @@ def _run(podcast_id: int, token: str) -> None:
         if index in done_indexes:
             continue
         if not _chunk_step(podcast_id, token, store, prefix, index, segments, provider, model, style, language,
-                           names):
+                           voices):
             return
 
     _assemble(podcast_id, token, store)
@@ -219,13 +219,18 @@ def _run(podcast_id: int, token: str) -> None:
 def _script_step(podcast_id: int, token: str) -> bool:
     with SessionLocal() as db:
         p = _owned(db, podcast_id, token)
+        info = dict(p.length_info or {})
+        wpm = info.get("words_per_minute") or podcast_script.WORDS_PER_MINUTE
         request = podcast_script.build_request(p.project_name, p.style, p.duration_minutes, p.language,
-                                               p.prompt_snapshot, p.source_material or "")
-        max_out = podcast_script.script_max_output_tokens(p.duration_minutes)
+                                               p.prompt_snapshot, p.source_material or "", wpm)
+        max_out = podcast_script.script_max_output_tokens(p.duration_minutes, wpm)
         step_max = podcast_costs.script_step_max(p.script_model, len(request), max_out) or p.reserved_micros
         model = p.script_model
-        min_segments = podcast_script.segment_plan(p.style, p.duration_minutes)[0]
-        target_words = podcast_script.target_words(p.duration_minutes)
+        min_segments = podcast_script.segment_plan(p.style, p.duration_minutes, wpm)[0]
+        target_words = podcast_script.target_words(p.duration_minutes, wpm)
+        wanted_words = podcast_script.min_words(p.duration_minutes, wpm)
+        # Podcasts made before length planning had no extension in their reservation: never extend them.
+        can_extend = p.length_info is not None
         p.stage = "script"
         p.in_flight_micros = step_max
         p.updated_at = utcnow()
@@ -253,14 +258,78 @@ def _script_step(podcast_id: int, token: str) -> bool:
             _fail(db, p, exc.code)
             db.commit()
             return False
+        words = podcast_script.word_count(script["segments"])
+        extend = can_extend and words < podcast_script.EXTEND_BELOW * target_words
+        info.update(first_words=words, script_words=words, expansion="pending" if extend else "not_needed")
+        # The first script is saved now: if the server stops during the extension, a retry goes on with it.
         p.script = script
-        words = sum(len(seg["text"].split()) for seg in script["segments"])
-        log.info("podcast %s script: %s words for a target of %s", podcast_id, words, target_words)
+        p.length_info = info
         p.title = script["title"] or p.title
+        p.updated_at = utcnow()
+        db.commit()
+    log.info("podcast %s script: %s words for a target of %s", podcast_id, words, target_words)
+
+    if extend:
+        _extend_step(podcast_id, token, request, script, model, max_out, min_segments, wanted_words)
+    return _reserve_audio(podcast_id, token)
+
+
+def _extend_step(podcast_id, token, request, script, model, max_out, min_segments, wanted_words) -> None:
+    """At most ONE extra call when the script is too short. Its failure never fails the podcast."""
+    ext_request = podcast_script.build_extend_request(request, script, wanted_words)
+    step_max = podcast_costs.script_step_max(model, len(ext_request), max_out)
+    with SessionLocal() as db:
+        p = _owned(db, podcast_id, token)
+        if step_max is None or step_max > p.reserved_micros:  # never spend beyond what was reserved
+            info = dict(p.length_info)
+            info["expansion"] = "failed"
+            p.length_info = info
+            db.commit()
+            return
+        p.in_flight_micros = step_max
+        db.commit()
+
+    try:
+        result = _call_with_busy_retry(lambda: podcast_script.write_script(model, ext_request, max_out, min_segments))
+        error = None
+    except JobError as exc:
+        result, error = None, exc
+
+    with SessionLocal() as db:
+        p = _owned(db, podcast_id, token)
+        info = dict(p.length_info)
+        info["expansion"] = "failed"
+        if error is not None:
+            _settle_step(db, p, step_max, step_max if error.uncertain else 0, None, error.uncertain)
+        else:
+            usage = podcast_costs.script_usage(model, result.input_tokens, result.output_tokens)
+            _settle_step(db, p, step_max, usage if usage is not None else step_max, usage, False)
+            try:
+                longer = podcast_script.parse_script(result.raw, p.style, p.language)
+            except JobError:
+                longer = None
+            if longer is not None:
+                info["expansion"] = "done"
+                words = podcast_script.word_count(longer["segments"])
+                if words > info.get("first_words", 0):
+                    longer["title"] = longer["title"] or p.script.get("title", "")
+                    p.script = longer
+                    p.title = longer["title"] or p.title
+                    info["script_words"] = words
+        p.length_info = info
+        p.updated_at = utcnow()
+        db.commit()
+    log.info("podcast %s extension: %s", podcast_id, info["expansion"])
+
+
+def _reserve_audio(podcast_id: int, token: str) -> bool:
+    """The exact text is known: adjust the audio reservation to its exact maximum."""
+    with SessionLocal() as db:
+        p = _owned(db, podcast_id, token)
         p.source_material = None  # no longer needed; can be long
-        p.total_chunks = len(script["chunks"])
-        # Now the exact text is known: adjust the reservation for the audio to its exact maximum.
-        needed = podcast_costs.audio_remaining_max(p.provider, p.model, p.style, script["chunks"], set())
+        p.total_chunks = len(p.script["chunks"])
+        needed = podcast_costs.audio_remaining_max(p.provider, p.model, p.style, p.script["chunks"], set(),
+                                                   podcast_voice.for_podcast(p))
         if needed is None:
             _fail(db, p, "internal_error")
             db.commit()
@@ -279,8 +348,8 @@ def _script_step(podcast_id: int, token: str) -> bool:
     return True
 
 
-def _chunk_step(podcast_id, token, store, prefix, index, segments, provider, model, style, language, names) -> bool:
-    step_max = podcast_costs.chunk_max(provider, model, segments, style)
+def _chunk_step(podcast_id, token, store, prefix, index, segments, provider, model, style, language, voices) -> bool:
+    step_max = podcast_costs.chunk_max(provider, model, segments, style, voices)
     with SessionLocal() as db:
         p = _owned(db, podcast_id, token)
         if step_max is None:  # the price disappeared (setting removed): never spend without an estimate
@@ -294,9 +363,9 @@ def _chunk_step(podcast_id, token, store, prefix, index, segments, provider, mod
     error = None
     try:
         if provider == "fish":
-            speech = _call_with_busy_retry(lambda: tts.fish_speech(model, segments, style, language))
+            speech = _call_with_busy_retry(lambda: tts.fish_speech(model, segments, style, language, voices))
         else:
-            speech = _call_with_busy_retry(lambda: tts.gemini_speech(model, segments, style, language, names))
+            speech = _call_with_busy_retry(lambda: tts.gemini_speech(model, segments, style, language, voices))
     except JobError as exc:
         speech, error = None, exc
 
@@ -307,7 +376,8 @@ def _chunk_step(podcast_id, token, store, prefix, index, segments, provider, mod
             _fail(db, p, error.code, may_recharge=error.uncertain)
             db.commit()
             return False
-        usage = podcast_costs.chunk_usage(provider, model, segments, style, speech.input_tokens, speech.output_tokens)
+        usage = podcast_costs.chunk_usage(provider, model, segments, style, voices, speech.input_tokens,
+                                          speech.output_tokens)
         _settle_step(db, p, step_max, usage if usage is not None else step_max, usage, False)
         db.commit()
 
