@@ -69,3 +69,114 @@ def get_gemini_api_key() -> str:
 
 def get_gemini_model() -> str:
     return os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
+
+
+# ---------- Podcasts ----------
+
+
+def _float_env(name: str, default: float) -> float:
+    try:
+        return max(0.0, float(os.getenv(name, str(default))))
+    except ValueError:
+        return default
+
+
+def _int_env(name: str, default: int, minimum: int = 0) -> int:
+    try:
+        return max(minimum, int(os.getenv(name, str(default))))
+    except ValueError:
+        return default
+
+
+def _str_env(name: str, default: str = "") -> str:
+    return os.getenv(name, "").strip() or default
+
+
+def get_podcast_script_model() -> str:
+    return _str_env("PODCAST_SCRIPT_MODEL", get_gemini_model())
+
+
+def get_gemini_tts_model() -> str:
+    return _str_env("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
+
+
+def get_gemini_tts_voices() -> dict:
+    return {
+        "narrator": _str_env("GEMINI_TTS_VOICE_NARRATOR", "Kore"),
+        "A": _str_env("GEMINI_TTS_VOICE_HOST_A", "Kore"),
+        "B": _str_env("GEMINI_TTS_VOICE_HOST_B", "Puck"),
+    }
+
+
+def get_fish_api_key() -> str:
+    return os.getenv("FISH_API_KEY", "").strip()
+
+
+def get_fish_model() -> str:
+    return _str_env("FISH_MODEL", "s3-pro")
+
+
+def get_fish_voices() -> dict:
+    # Voice ids from https://fish.audio (open a voice, "Copy Model Id"). Empty narrator = Fish's default voice.
+    return {
+        "narrator": _str_env("FISH_VOICE_NARRATOR"),
+        "A": _str_env("FISH_VOICE_HOST_A", "9a9cf47702da476aa4629e2506d4a857"),
+        "B": _str_env("FISH_VOICE_HOST_B", "ca3007f96ae7499ab87d27ea3599956a"),
+    }
+
+
+def get_podcast_monthly_budget_usd() -> float:
+    """Shared monthly cap for ALL users' podcasts, in estimated USD at list prices."""
+    return _float_env("PODCAST_MONTHLY_BUDGET_USD", 50.0)
+
+
+def get_podcast_daily_limit() -> int:
+    """Optional cap on new podcasts per user per UTC day. Off by default (0); admins are never limited."""
+    return _int_env("PODCAST_DAILY_LIMIT", 0)
+
+
+def get_podcast_max_concurrent() -> int:
+    return _int_env("PODCAST_MAX_CONCURRENT", 1, minimum=1)
+
+
+def get_podcast_max_queued() -> int:
+    return _int_env("PODCAST_MAX_QUEUED", 20, minimum=1)
+
+
+def get_podcast_worker_mode() -> str:
+    """"thread" (default: background threads), "inline" (run in the request, for tests) or "off"."""
+    return _str_env("PODCAST_WORKER_MODE", "thread")
+
+
+def get_podcast_url_minutes() -> int:
+    return _int_env("PODCAST_AUDIO_URL_MINUTES", 30, minimum=1)
+
+
+def get_podcast_url_secret() -> str:
+    return os.getenv("PODCAST_URL_SECRET", "").strip()
+
+
+def get_price_override(name: str):
+    """Optional price override (USD per 1M tokens or bytes), e.g. PODCAST_PRICE_FISH_PER_M_BYTES=15."""
+    value = os.getenv(name, "").strip()
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        return None
+
+
+def get_s3_settings() -> dict:
+    return {
+        "endpoint_url": os.getenv("S3_ENDPOINT_URL", "").strip(),
+        "bucket": os.getenv("S3_BUCKET", "").strip(),
+        "access_key": os.getenv("S3_ACCESS_KEY_ID", "").strip(),
+        "secret_key": os.getenv("S3_SECRET_ACCESS_KEY", "").strip(),
+        "region": _str_env("S3_REGION", "auto"),
+    }
+
+
+def get_local_storage_dir() -> str:
+    """Development/tests only: keep podcast audio in this folder instead of S3 (never on Render)."""
+    return os.getenv("PODCAST_LOCAL_STORAGE_DIR", "").strip()

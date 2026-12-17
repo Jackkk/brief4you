@@ -1,4 +1,7 @@
-import type { AppConfig, Link, LinkInput, Me, Project, Prompt, PromptInput, TokenResponse } from "./types";
+import type {
+  AppConfig, Link, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastRequest, Project,
+  Prompt, PromptInput, TokenResponse,
+} from "./types";
 import type { Language } from "./i18n";
 
 // Same origin by default (FastAPI serves this UI). Set VITE_API_BASE_URL to call another server.
@@ -96,4 +99,37 @@ export const promptsApi = {
   update: (id: number, input: Partial<PromptInput>) =>
     request<Prompt>(`/api/prompts/${id}`, { method: "PUT", body: JSON.stringify(input) }),
   remove: (id: number) => request<void>(`/api/prompts/${id}`, { method: "DELETE" }),
+};
+
+export const podcastsApi = {
+  options: () => request<PodcastOptions>("/api/podcasts/options"),
+  /** Checks the selection and returns the maximum cost; nothing is reserved or generated. */
+  estimate: (body: PodcastRequest) =>
+    request<PodcastEstimate>("/api/podcasts/estimate", { method: "POST", body: JSON.stringify(body) }),
+  /** Starts the job and answers at once (status "queued"); poll get() until "done" or "error". */
+  create: (body: PodcastRequest) => request<Podcast>("/api/podcasts", { method: "POST", body: JSON.stringify(body) }),
+  list: () => request<Podcast[]>("/api/podcasts"),
+  get: (id: number) => request<Podcast>(`/api/podcasts/${id}`),
+  /** `acceptPossibleRecharge` is required when the error says a provider may charge again. */
+  retry: (id: number, acceptPossibleRecharge = false) =>
+    request<Podcast>(`/api/podcasts/${id}/retry`, {
+      method: "POST",
+      body: JSON.stringify({ accept_possible_recharge: acceptPossibleRecharge }),
+    }),
+  remove: (id: number) => request<void>(`/api/podcasts/${id}`, { method: "DELETE" }),
+  /** A private link valid 30 minutes, usable by <audio> and downloads (no header needed). */
+  audioUrl: (id: number, download = false) =>
+    request<{ url: string; expires_at: string }>(`/api/podcasts/${id}/audio-url?download=${download ? 1 : 0}`, {
+      method: "POST",
+    }),
+};
+
+/** Signed audio links are relative to the API server. */
+export const apiUrl = (path: string) => `${BASE_URL}${path}`;
+
+export const podcastPromptApi = {
+  get: () => request<PodcastPrompt>("/api/podcast-prompt"),
+  save: (instruction: string) =>
+    request<PodcastPrompt>("/api/podcast-prompt", { method: "PUT", body: JSON.stringify({ instruction }) }),
+  reset: () => request<PodcastPrompt>("/api/podcast-prompt", { method: "DELETE" }),
 };

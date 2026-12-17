@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .analysis import ensure_analysis
@@ -9,7 +9,7 @@ from .auth import current_user, require_admin
 from .auth_routes import me_out
 from .database import get_db
 from . import projects as proj
-from .models import Link, Project, Prompt, User, VideoTranscript, utcnow
+from .models import Link, Podcast, Project, Prompt, User, VideoTranscript, utcnow
 from .schemas import (LinkCreate, LinkOut, LinkProjectsIn, LinkUpdate, MeOut, MeUpdate, ProjectIn, ProjectLinksIn,
                       ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut)
 from .users import is_admin
@@ -194,8 +194,10 @@ def rename_project(project_id: int, payload: ProjectIn, user: User = Depends(cur
 
 @router.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["projects"])
 def delete_project(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Deletes the project and its summaries. The saved items stay in the library."""
-    db.delete(proj.get_project_or_404(db, user, project_id))
+    """Deletes the project and its summaries. The saved items stay in the library (and its podcasts)."""
+    project = proj.get_project_or_404(db, user, project_id)
+    db.execute(update(Podcast).where(Podcast.project_id == project.id).values(project_id=None))
+    db.delete(project)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

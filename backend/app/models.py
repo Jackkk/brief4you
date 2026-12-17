@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, and_
+from sqlalchemy import (JSON, BigInteger, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint,
+                        and_)
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship, validates
 
 from .database import Base
@@ -265,3 +266,111 @@ DEFAULT_PROMPTS = [
         "instruction": "Give the conclusion of the video: what the speaker concludes and the main takeaway for the viewer.",
     },
 ]
+
+
+# ---------- Podcasts ----------
+# Money is stored in micro-dollars (1 USD = 1_000_000) as integers: no rounding surprises.
+
+
+class Podcast(Base):
+    """One generated (or being generated) audio episode: a durable background job owned by one user."""
+
+    __tablename__ = "podcasts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[Optional[int]] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
+    project_name: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    title: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)  # "google" or "fish"
+    model: Mapped[str] = mapped_column(String(100), nullable=False)  # text-to-speech model
+    script_model: Mapped[str] = mapped_column(String(100), nullable=False)
+    style: Mapped[str] = mapped_column(String(20), nullable=False)  # "narrator" or "two_hosts"
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    language: Mapped[str] = mapped_column(String(5), nullable=False)
+    # queued -> running -> done | error   (stage: queued, script, audio, assembling, done)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued", index=True)
+    stage: Mapped[str] = mapped_column(String(20), nullable=False, default="queued")
+    completed_chunks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_chunks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    error_detail: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)  # short, never a secret
+    may_recharge: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    # What was used: [{link_id, title, url, video_id, used: [...], truncated}] (kept if links are deleted).
+    sources: Mapped[List[dict]] = mapped_column(JSON, default=list, nullable=False)
+    # The text sent to the script model; cleared once the script exists (it can be long).
+    source_material: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    prompt_snapshot: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # {"title", "speakers": {...}, "segments": [{"speaker", "text"}], "chunks": [[segment index, ...], ...]}
+    script: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+
+    storage_prefix: Mapped[str] = mapped_column(String(200), nullable=False)
+    audio_key: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    audio_size: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    audio_duration: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+
+    price_known: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    estimated_max_micros: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    reserved_micros: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # still held
+    budget_month: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)  # month of the reservation
+    charged_micros: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # counted in the budget
+    usage_micros: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)  # from provider-reported usage
+    uncertain: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    run_token: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)  # the worker that owns the job
+    heartbeat_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Maximum cost of the paid provider call being made right now (0 = none). If the server stops during
+    # that call, this amount is counted as spent (we can't know whether the provider billed it).
+    in_flight_micros: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    chunks: Mapped[List["PodcastChunk"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by="PodcastChunk.index",
+    )
+
+
+class PodcastChunk(Base):
+    """One finished piece of audio (a few minutes), stored before the final file is assembled."""
+
+    __tablename__ = "podcast_chunks"
+    __table_args__ = (UniqueConstraint("podcast_id", "index", name="uq_podcast_chunk"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    podcast_id: Mapped[int] = mapped_column(ForeignKey("podcasts.id", ondelete="CASCADE"), nullable=False)
+    index: Mapped[int] = mapped_column(Integer, nullable=False)
+    key: Mapped[str] = mapped_column(String(300), nullable=False)
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    seconds: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class PodcastBudgetMonth(Base):
+    """Shared spending of one calendar month (UTC) for all podcasts: held reservations + counted spend."""
+
+    __tablename__ = "podcast_budget_months"
+
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)  # "2026-12"
+    reserved_micros: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    spent_micros: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+
+
+class PodcastRun(Base):
+    """One podcast created by a user (kept when the podcast is deleted): for the optional daily cap."""
+
+    __tablename__ = "podcast_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class StorageOrphan(Base):
+    """Stored files whose deletion failed; deleted again later so nothing stays in the bucket forever."""
+
+    __tablename__ = "storage_orphans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    prefix: Mapped[str] = mapped_column(String(300), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

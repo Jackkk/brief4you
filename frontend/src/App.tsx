@@ -9,6 +9,7 @@ import LegalPage, { LegalFooter } from "./components/LegalPage";
 import LinkForm from "./components/LinkForm";
 import LinkList from "./components/LinkList";
 import MobileLogin from "./components/MobileLogin";
+import PodcastPage from "./components/PodcastPage";
 import ProfilePage from "./components/ProfilePage";
 import ProjectsPage from "./components/ProjectsPage";
 import PromptsPage from "./components/PromptsPage";
@@ -34,7 +35,7 @@ function LinksApp() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState<"links" | "projects" | "prompts" | "profile">("links");
+  const [page, setPage] = useState<"links" | "projects" | "podcasts" | "prompts" | "profile">("links");
   const [analyzingNew, setAnalyzingNew] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -207,6 +208,7 @@ function LinksApp() {
         <nav className="tabs">
           {tab("links", t("tabLinks"))}
           {tab("projects", t("tabProjects"))}
+          {tab("podcasts", t("tabPodcasts"))}
           {me?.is_admin && tab("prompts", t("tabPrompts"))}
           {tab("profile", t("tabProfile"))}
         </nav>
@@ -231,6 +233,8 @@ function LinksApp() {
           onReanalyze={reanalyze}
           onError={handleError}
         />
+      ) : page === "podcasts" ? (
+        <PodcastPage projects={projects} defaultLanguage={me?.language ?? "en"} onError={handleError} />
       ) : page === "prompts" && me?.is_admin ? (
         <PromptsPage onError={handleError} />
       ) : page === "profile" && me ? (

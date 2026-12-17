@@ -1,0 +1,500 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiUrl, podcastsApi, projectsApi } from "../api";
+import { useI18n, type Language, type Translate } from "../i18n";
+import type {
+  Link, Podcast, PodcastEstimate, PodcastOptions, PodcastProvider, PodcastRequest, PodcastStyle, Project,
+} from "../types";
+
+interface Props {
+  projects: Project[];
+  defaultLanguage: Language;
+  onError: (err: unknown) => void;
+}
+
+const PROVIDERS: PodcastProvider[] = ["google", "fish"];
+const ACTIVE = new Set(["queued", "running"]);
+
+const money = (value: number | null | undefined) => (value == null ? "?" : `$${value.toFixed(2)}`);
+
+function minutes(seconds: number) {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Opens the private download link; the server answers with "attachment", so the page stays put. */
+async function download(id: number) {
+  const { url } = await podcastsApi.audioUrl(id, true);
+  const a = document.createElement("a");
+  a.href = apiUrl(url);
+  a.rel = "noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/** Projects → pick videos → create; plus the list of the user's podcasts (followed until ready). */
+export default function PodcastPage({ projects, defaultLanguage, onError }: Props) {
+  const { t } = useI18n();
+  const [options, setOptions] = useState<PodcastOptions | null>(null);
+  const [podcasts, setPodcasts] = useState<Podcast[] | null>(null);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [ready, setReady] = useState<Podcast | null>(null); // fallback when the browser blocks the auto-download
+  const waiting = useRef(new Set<number>()); // created here: download them when they are done
+
+  const loadList = useCallback(async () => {
+    try {
+      const list = await podcastsApi.list();
+      setPodcasts(list);
+      for (const p of list) {
+        if (!waiting.current.has(p.id) || ACTIVE.has(p.status)) continue;
+        waiting.current.delete(p.id);
+        if (p.status === "done") {
+          setReady(p);
+          download(p.id).catch(() => undefined);
+        }
+      }
+    } catch (err) {
+      onError(err);
+    }
+  }, [onError]);
+
+  const loadOptions = useCallback(() => podcastsApi.options().then(setOptions).catch(onError), [onError]);
+
+  useEffect(() => {
+    void loadOptions();
+    void loadList();
+  }, [loadOptions, loadList]);
+
+  // Follow running podcasts. Generation continues on the server even if this page is closed.
+  const anyActive = podcasts?.some((p) => ACTIVE.has(p.status)) ?? false;
+  useEffect(() => {
+    if (!anyActive) return;
+    const timer = window.setInterval(() => void loadList(), 4000);
+    return () => window.clearInterval(timer);
+  }, [anyActive, loadList]);
+
+  // The budget changes when a podcast finishes.
+  const activeCount = podcasts?.filter((p) => ACTIVE.has(p.status)).length ?? 0;
+  useEffect(() => {
+    if (activeCount === 0) void loadOptions();
+  }, [activeCount, loadOptions]);
+
+  const created = (p: Podcast) => {
+    waiting.current.add(p.id);
+    setPodcasts((all) => [p, ...(all ?? []).filter((x) => x.id !== p.id)]);
+    void loadOptions();
+  };
+
+  const project = projects.find((p) => p.id === openId);
+  const shown = (podcasts ?? []).filter((p) => !project || p.project_id === project.id);
+
+  return (
+    <>
+      {ready && (
+        <p className="notice podcast-ready" role="status">
+          <span>{t("podcastReady", { title: ready.title ?? t("podcastUntitled") })}</span>
+          <button className="small" onClick={() => void download(ready.id).catch(onError)}>
+            {t("podcastDownload")}
+          </button>
+          <button className="secondary small" onClick={() => setReady(null)} aria-label={t("close")}>
+            ×
+          </button>
+        </p>
+      )}
+
+      {project ? (
+        <PodcastBuilder
+          key={project.id}
+          project={project}
+          options={options}
+          defaultLanguage={defaultLanguage}
+          onBack={() => setOpenId(null)}
+          onCreated={created}
+          onError={onError}
+        />
+      ) : (
+        <section className="card">
+          <p className="muted intro">{t("podcastIntro")}</p>
+          {options && !options.can_generate && (
+            <p className="error small-text">{t("podcastNotReady")}</p>
+          )}
+          {projects.length === 0 ? (
+            <p className="muted">{t("podcastNoProjects")}</p>
+          ) : (
+            <ul className="podcast-projects">
+              {projects.map((p) => (
+                <li key={p.id}>
+                  <button className="secondary podcast-project" onClick={() => setOpenId(p.id)}>
+                    <span className="podcast-project-name">{p.name}</span>
+                    <span className="muted small-text">{t("podcastVideoCount", { count: p.link_count })}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <h2 className="podcast-heading">{project ? t("podcastsOfProject") : t("yourPodcasts")}</h2>
+      {podcasts === null ? (
+        <p className="muted">{t("loading")}</p>
+      ) : shown.length === 0 ? (
+        <p className="muted">{t("noPodcasts")}</p>
+      ) : (
+        <ul className="link-list">
+          {shown.map((p) => (
+            <PodcastItem key={p.id} podcast={p} showProject={!project} onChanged={loadList} onError={onError} />
+          ))}
+        </ul>
+      )}
+      {options && <BudgetLine options={options} t={t} />}
+    </>
+  );
+}
+
+function BudgetLine({ options, t }: { options: PodcastOptions; t: Translate }) {
+  const b = options.budget;
+  return (
+    <p className="muted small-text podcast-budget">
+      {t("podcastBudget", { remaining: money(b.remaining_usd), cap: money(b.cap_usd) })} {b.note}
+    </p>
+  );
+}
+
+interface BuilderProps {
+  project: Project;
+  options: PodcastOptions | null;
+  defaultLanguage: Language;
+  onBack: () => void;
+  onCreated: (p: Podcast) => void;
+  onError: (err: unknown) => void;
+}
+
+function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, onError }: BuilderProps) {
+  const { t } = useI18n();
+  const [videos, setVideos] = useState<Link[] | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [style, setStyle] = useState<PodcastStyle>("two_hosts");
+  const [duration, setDuration] = useState(10);
+  const [language, setLanguage] = useState<Language>(defaultLanguage);
+  const [estimates, setEstimates] = useState<Partial<Record<PodcastProvider, PodcastEstimate>>>({});
+  const [creating, setCreating] = useState<PodcastProvider | null>(null);
+
+  useEffect(() => {
+    projectsApi.links(project.id).then(setVideos).catch(onError);
+  }, [project.id, onError]);
+
+  // Re-estimate both providers when the choice changes (nothing is reserved by an estimate).
+  const request = useCallback(
+    (provider: PodcastProvider): PodcastRequest => ({
+      project_id: project.id, link_ids: selected, provider, style, duration_minutes: duration, language,
+    }),
+    [project.id, selected, style, duration, language],
+  );
+  useEffect(() => {
+    setEstimates({});
+    if (selected.length === 0) return;
+    let stale = false;
+    const timer = window.setTimeout(() => {
+      Promise.all(PROVIDERS.map((p) => podcastsApi.estimate(request(p))))
+        .then(([google, fish]) => !stale && setEstimates({ google, fish }))
+        .catch(onError);
+    }, 350);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [request, selected.length, onError]);
+
+  const toggle = (id: number) =>
+    setSelected((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const allIds = videos?.map((v) => v.id) ?? [];
+  const allSelected = allIds.length > 0 && selected.length === allIds.length;
+  // Pages that aren't videos never have an analysis or a transcript; the estimate confirms the others.
+  const missing = new Set([
+    ...(videos ?? []).filter((v) => !v.video_id).map((v) => v.id),
+    ...(estimates.google?.missing_link_ids ?? []),
+  ]);
+  // The same problem (missing videos, budget) is shown once, not under each button.
+  const sharedMessage =
+    estimates.google?.message && estimates.google.message === estimates.fish?.message ? estimates.google.message : null;
+  const anyEstimate = estimates.google ?? estimates.fish;
+
+  const create = async (provider: PodcastProvider) => {
+    setCreating(provider);
+    try {
+      onCreated(await podcastsApi.create(request(provider)));
+      setSelected([]);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setCreating(null);
+    }
+  };
+
+  const choice = <T extends string | number>(value: T, current: T, set: (v: T) => void, label: string) => (
+    <button
+      key={String(value)}
+      type="button"
+      className={value === current ? "chip on" : "chip"}
+      aria-pressed={value === current}
+      onClick={() => set(value)}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <>
+      <div className="project-head">
+        <button className="secondary small" onClick={onBack}>
+          {t("allProjects")}
+        </button>
+        <h2 className="project-name">{project.name}</h2>
+      </div>
+
+      <section className="card podcast-builder">
+        <div className="analysis-row">
+          <h3 className="summary-heading">{t("podcastPickVideos")}</h3>
+          {allIds.length > 0 && (
+            <button
+              type="button"
+              className="secondary small push-right"
+              onClick={() => setSelected(allSelected ? [] : allIds)}
+            >
+              {allSelected ? t("selectNone") : t("selectAll")}
+            </button>
+          )}
+        </div>
+        {videos === null ? (
+          <p className="muted">{t("loading")}</p>
+        ) : videos.length === 0 ? (
+          <p className="muted">{t("podcastEmptyProject")}</p>
+        ) : (
+          <ul className="pick-list">
+            {videos.map((v) => (
+              <li key={v.id}>
+                <label>
+                  <input type="checkbox" checked={selected.includes(v.id)} onChange={() => toggle(v.id)} />
+                  <span>
+                    {v.title || v.url}
+                    {missing.has(v.id) && <span className="error small-text"> · {t("podcastNoSource")}</span>}
+                    {!missing.has(v.id) && v.analysis_status !== "done" && (
+                      <span className="muted small-text"> · {t("podcastNoAnalysis")}</span>
+                    )}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="podcast-options">
+          <div className="chip-picker" role="group" aria-label={t("podcastStyle")}>
+            <span className="muted small-text">{t("podcastStyle")}</span>
+            {choice<PodcastStyle>("narrator", style, setStyle, t("styleNarrator"))}
+            {choice<PodcastStyle>("two_hosts", style, setStyle, t("styleTwoHosts"))}
+          </div>
+          <div className="chip-picker" role="group" aria-label={t("podcastLength")}>
+            <span className="muted small-text">{t("podcastLength")}</span>
+            {(options?.durations ?? [5, 10, 15, 20]).map((d) =>
+              choice(d, duration, setDuration, t("minutesShort", { count: d })),
+            )}
+          </div>
+          <div className="chip-picker" role="group" aria-label={t("podcastLanguage")}>
+            <span className="muted small-text">{t("podcastLanguage")}</span>
+            {choice<Language>("en", language, setLanguage, "English")}
+            {choice<Language>("fr", language, setLanguage, "Français")}
+          </div>
+        </div>
+
+        {selected.length === 0 ? (
+          <p className="muted small-text">{t("podcastSelectFirst")}</p>
+        ) : !anyEstimate ? (
+          <p className="muted small-text analysis-loading">
+            <span className="spinner" aria-hidden /> {t("podcastEstimating")}
+          </p>
+        ) : null}
+
+        <div className="podcast-create">
+          {PROVIDERS.map((provider) => {
+            const estimate = estimates[provider];
+            const info = options?.providers.find((p) => p.id === provider);
+            const unavailable = info && !info.available;
+            return (
+              <div key={provider} className="podcast-create-option">
+                <button
+                  onClick={() => void create(provider)}
+                  disabled={creating !== null || !estimate?.can_generate}
+                >
+                  {creating === provider
+                    ? t("podcastStarting")
+                    : provider === "google" ? t("createWithGoogle") : t("createWithFish")}
+                </button>
+                <span className="small-text muted">
+                  {unavailable
+                    ? t(provider === "google" ? "googleUnavailable" : "fishUnavailable")
+                    : estimate?.cost.estimated_max_usd != null
+                      ? t("podcastUpTo", { amount: money(estimate.cost.estimated_max_usd) })
+                      : null}
+                </span>
+                {estimate?.message && !unavailable && !sharedMessage && (
+                  <span className="error small-text">{estimate.message}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {sharedMessage && <p className="error small-text" role="alert">{sharedMessage}</p>}
+        <p className="muted small-text">{t("podcastCostHelp")}</p>
+      </section>
+    </>
+  );
+}
+
+interface ItemProps {
+  podcast: Podcast;
+  showProject: boolean;
+  onChanged: () => Promise<unknown>;
+  onError: (err: unknown) => void;
+}
+
+function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps) {
+  const { t, lang } = useI18n();
+  const [src, setSrc] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const act = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await action();
+      await onChanged();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const play = () =>
+    act(async () => {
+      const { url } = await podcastsApi.audioUrl(p.id);
+      setSrc(apiUrl(url));
+    });
+
+  const retry = () => {
+    const accept = p.error?.may_recharge ?? false;
+    if (accept && !confirm(t("confirmRecharge"))) return;
+    void act(() => podcastsApi.retry(p.id, accept));
+  };
+
+  const remove = () => {
+    if (confirm(t("confirmDeletePodcast", { title: p.title ?? t("podcastUntitled") }))) {
+      void act(() => podcastsApi.remove(p.id));
+    }
+  };
+
+  const meta = [
+    p.style === "two_hosts" ? t("styleTwoHosts") : t("styleNarrator"),
+    p.audio ? minutes(p.audio.duration_seconds) : t("minutesShort", { count: p.duration_minutes }),
+    p.language.toUpperCase(),
+    p.provider === "google" ? "Google" : "Fish Audio",
+    new Date(p.created_at).toLocaleDateString(lang),
+  ];
+  const active = ACTIVE.has(p.status);
+
+  return (
+    <li className="link-item podcast-item" aria-busy={active}>
+      <div className="link-main">
+        <div className="link-info">
+          <div className="prompt-title">{p.title ?? t("podcastUntitled")}</div>
+          {showProject && <div className="link-url">{p.project_name}</div>}
+          <div className="link-date">{meta.join(" · ")}</div>
+        </div>
+        <StatusBadge podcast={p} t={t} />
+      </div>
+
+      {active && (
+        <div className="podcast-progress">
+          <div
+            className="progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={p.progress.percent}
+            aria-label={t("podcastProgress")}
+          >
+            <span style={{ width: `${Math.max(p.progress.percent, 3)}%` }} />
+          </div>
+          <span className="muted small-text">
+            {p.status === "queued"
+              ? t("stageQueued", { position: p.queue_position ?? 1 })
+              : p.stage === "script"
+                ? t("stageScript")
+                : p.stage === "assembling"
+                  ? t("stageAssembling")
+                  : t("stageAudio", { done: p.progress.completed_chunks, total: p.progress.total_chunks ?? "?" })}
+          </span>
+        </div>
+      )}
+
+      {p.error && <p className="analysis-error error">{p.error.message}</p>}
+
+      {src && (
+        // eslint-disable-next-line jsx-a11y/media-has-caption
+        <audio className="podcast-player" controls autoPlay src={src} />
+      )}
+
+      <div className="podcast-footer">
+        <CostLine podcast={p} t={t} />
+        <div className="link-actions push-right">
+          {p.status === "done" && !src && (
+            <button className="small" onClick={() => void play()} disabled={busy}>
+              ▶ {t("play")}
+            </button>
+          )}
+          {p.status === "done" && (
+            <button className="secondary small" onClick={() => void act(() => download(p.id))} disabled={busy}>
+              {t("podcastDownload")}
+            </button>
+          )}
+          {p.status === "error" && p.error?.retryable && (
+            <button className="small" onClick={retry} disabled={busy}>
+              {t("retry")}
+            </button>
+          )}
+          {!active && (
+            <button className="danger small" onClick={remove} disabled={busy}>
+              {t("delete")}
+            </button>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function StatusBadge({ podcast: p, t }: { podcast: Podcast; t: Translate }) {
+  if (p.status === "done") return <span className="badge badge-done">{t("podcastStatusDone")}</span>;
+  if (p.status === "error") return <span className="badge badge-error">{t("podcastStatusError")}</span>;
+  return (
+    <span className="badge">
+      {p.status === "queued" ? t("podcastStatusQueued") : t("podcastStatusRunning")} {p.progress.percent}%
+    </span>
+  );
+}
+
+/** Never shows our estimate as what the provider billed. */
+function CostLine({ podcast: p, t }: { podcast: Podcast; t: Translate }) {
+  const c = p.cost;
+  if (!c.price_known) return <span className="muted small-text">{t("costUnknown")}</span>;
+  const parts = [];
+  if (p.status === "done" || p.status === "error") {
+    parts.push(t("costUsage", { amount: money(c.usage_based_usd ?? 0) }));
+    if (c.uncertain) parts.push(t("costUncertain", { amount: money(c.charged_to_budget_usd) }));
+  } else {
+    parts.push(t("podcastUpTo", { amount: money(c.estimated_max_usd) }));
+  }
+  parts.push(c.provider_reported_usd != null ? t("costReported", { amount: money(c.provider_reported_usd) }) : t("costNotReported"));
+  return <span className="muted small-text podcast-cost">{parts.join(" · ")}</span>;
+}

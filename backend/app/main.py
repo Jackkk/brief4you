@@ -1,16 +1,20 @@
+import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect
 
 from .database import Base, SessionLocal, engine
 from .auth_routes import public_router
 from .migrations import add_link_columns, copy_legacy_analyses
+from . import podcast_routes, podcast_worker
 from .models import DEFAULT_PROMPTS, Prompt
+from .podcast_messages import ApiError
 from .routes import prompts_router, router
 
 # Built React UI (created by `npm run build` in ../frontend).
@@ -28,10 +32,32 @@ async def lifespan(_app: FastAPI):
         with SessionLocal() as db:
             db.add_all(Prompt(position=i, **p) for i, p in enumerate(DEFAULT_PROMPTS, start=1))
             db.commit()
+    podcast_worker.recover()  # jobs cut by a restart become "interrupted"; queued ones start again
+    podcast_worker.start()
     yield
+    podcast_worker.shutdown()
 
+
+class _HideAudioSignatures(logging.Filter):
+    """Signed audio links are secrets: never write their signature in the access log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) >= 3 and isinstance(record.args[2], str):
+            args = list(record.args)
+            args[2] = re.sub(r"sig=[^&\s]+", "sig=***", args[2])
+            record.args = tuple(args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_HideAudioSignatures())
 
 app = FastAPI(title="Links API", version="1.0.0", lifespan=lifespan)
+
+
+@app.exception_handler(ApiError)
+def api_error_handler(_request: Request, exc: ApiError):
+    return JSONResponse(status_code=exc.status_code, content=exc.body())
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -49,6 +75,9 @@ def health():
 app.include_router(public_router)
 app.include_router(router)
 app.include_router(prompts_router)
+app.include_router(podcast_routes.router)
+app.include_router(podcast_routes.admin_router)
+app.include_router(podcast_routes.public_router)
 
 
 if FRONTEND_DIST.is_dir():

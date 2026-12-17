@@ -101,3 +101,83 @@ export interface AppConfig {
   neon_auth_url: string | null;
   mobile_redirect_uris: string[];
 }
+
+// ---------- Podcasts ----------
+
+export type PodcastProvider = "google" | "fish";
+export type PodcastStyle = "narrator" | "two_hosts";
+
+export interface PodcastBudget {
+  month: string; // "2026-05"
+  cap_usd: number;
+  spent_usd: number;
+  reserved_usd: number;
+  remaining_usd: number;
+  note: string;
+}
+
+export interface PodcastOptions {
+  providers: { id: PodcastProvider; available: boolean; model: string; reason: string | null }[];
+  durations: number[];
+  styles: PodcastStyle[];
+  storage_configured: boolean;
+  can_generate: boolean;
+  budget: PodcastBudget;
+}
+
+export interface PodcastRequest {
+  project_id: number;
+  link_ids: number[];
+  provider: PodcastProvider;
+  style: PodcastStyle;
+  duration_minutes: number;
+  language?: "en" | "fr";
+}
+
+export interface PodcastEstimate {
+  can_generate: boolean;
+  code: string | null;
+  message: string | null;
+  cost: { currency: "USD"; price_known: boolean; estimated_max_usd: number | null };
+  sources: { link_id: number; title: string; has_analysis: boolean; has_transcript: boolean; usable: boolean }[];
+  missing_link_ids: number[];
+  budget: PodcastBudget;
+}
+
+export interface Podcast {
+  id: number;
+  title: string | null;
+  project_id: number | null; // null once the project is deleted (the podcast is kept)
+  project_name: string;
+  provider: PodcastProvider;
+  model: string;
+  style: PodcastStyle;
+  duration_minutes: number;
+  language: "en" | "fr";
+  status: "queued" | "running" | "done" | "error";
+  stage: string;
+  progress: { percent: number; completed_chunks: number; total_chunks: number | null };
+  queue_position: number | null;
+  error: { code: string; message: string; retryable: boolean; may_recharge: boolean } | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  audio: { format: "mp3"; content_type: string; size_bytes: number; duration_seconds: number } | null;
+  cost: {
+    currency: "USD";
+    price_known: boolean;
+    estimated_max_usd: number | null; // reserved before starting, an upper bound
+    usage_based_usd: number | null; // our calculation from usage × public prices, not an invoice
+    provider_reported_usd: number | null; // always null today: neither provider reports a charge
+    charged_to_budget_usd: number | null;
+    uncertain: boolean;
+  };
+  sources: { link_id: number; title: string; url: string; used: string[]; truncated: boolean }[];
+}
+
+export interface PodcastPrompt {
+  instruction: string;
+  default_instruction: string;
+  is_default: boolean;
+  updated_at: string | null;
+}

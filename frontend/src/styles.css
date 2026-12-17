@@ -180,3 +180,36 @@ button.chip.on { background: #ddf4ff; border-color: var(--accent); color: #0550a
 .pick-list { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 6px; }
 .pick-list label { display: flex; align-items: center; gap: 8px; cursor: pointer; overflow-wrap: anywhere; }
 .pick-list input { padding: 0; margin: 0; flex-shrink: 0; }
+
+/* Podcasts */
+.podcast-heading { font-size: 1.1rem; margin: 24px 0 10px; }
+.podcast-projects { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+button.podcast-project { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 14px; }
+button.podcast-project:hover { border-color: var(--accent); }
+.podcast-project-name { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
+.podcast-builder { display: flex; flex-direction: column; gap: 12px; }
+.podcast-builder .pick-list { margin: 0; max-height: 22rem; overflow-y: auto; }
+.podcast-options { display: flex; flex-direction: column; gap: 2px; border-top: 1px dashed var(--border); padding-top: 4px; }
+.podcast-options .chip-picker > .muted { min-width: 5.5rem; }
+.podcast-create { display: flex; flex-wrap: wrap; gap: 16px; border-top: 1px dashed var(--border); padding-top: 12px; }
+.podcast-create-option { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: 1 1 15rem; }
+.podcast-builder > p { margin: 0; line-height: 1.5; }
+.podcast-item { gap: 8px; }
+.podcast-progress { display: flex; flex-direction: column; gap: 4px; }
+.progress { height: 6px; border-radius: 999px; background: #eaeef2; overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.podcast-item .analysis-error { margin: 0; }
+.podcast-player { width: 100%; height: 40px; }
+.podcast-footer { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.podcast-cost { flex: 1 1 16rem; }
+.podcast-budget { margin-top: 12px; line-height: 1.5; }
+.podcast-ready { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.podcast-ready > span { flex: 1 1 14rem; }
+.podcast-prompt { margin-top: 32px; }
+.podcast-prompt textarea { font-size: 0.9rem; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .progress > span { transition: none; } }
+@media (max-width: 600px) {
+  .tabs { margin-left: 0; flex-wrap: wrap; }
+  .tab { padding: 6px 10px; }
+  .podcast-options .chip-picker > .muted { flex-basis: 100%; }
+}

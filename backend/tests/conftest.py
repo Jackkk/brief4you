@@ -11,6 +11,13 @@ os.environ["GEMINI_API_KEY"] = "fake-gemini-key"
 os.environ.pop("GEMINI_MODEL", None)
 # Fake Neon Auth: tests sign their own JWTs with a throwaway key (see `neon_jwt`).
 os.environ["NEON_AUTH_URL"] = "https://auth.test/neondb/auth"
+# Podcasts: jobs run inside the request (no threads), audio goes to a temp folder, fake Fish key.
+os.environ["PODCAST_WORKER_MODE"] = "inline"
+os.environ["PODCAST_LOCAL_STORAGE_DIR"] = os.path.join(_tmpdir, "podcast-audio")
+os.environ["FISH_API_KEY"] = "fake-fish-key"
+for name in ("S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "PODCAST_DAILY_LIMIT",
+             "PODCAST_MONTHLY_BUDGET_USD", "PODCAST_URL_SECRET"):
+    os.environ.pop(name, None)
 for name in ("ADMIN_EMAILS", "LEGACY_OWNER_EMAIL", "DAILY_ANALYSIS_LIMIT", "MOBILE_REDIRECT_URIS"):
     os.environ.pop(name, None)
 

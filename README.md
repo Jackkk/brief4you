@@ -7,6 +7,7 @@ and the conclusion (or whatever questions you choose on the **Prompts** page).
 - **Backend**: Python + [FastAPI](https://fastapi.tiangolo.com/). It stores links in a **PostgreSQL** database ([Neon](https://neon.tech), free).
 - **UI**: a simple [React](https://react.dev/) page (Vite + TypeScript) to view, add, edit and delete links, in **English or French**.
 - **Projects**: group your saved videos into projects (a video can be in several) and ask Gemini for one **combined summary** per project.
+- **Podcasts**: pick videos of a project and get an audio episode (one narrator or two hosts, 5–20 min, EN/FR) read by Google Gemini or Fish Audio.
 - **Sign-in**: everyone signs in with their **Google account** ([Neon Auth](https://neon.com/docs/auth/overview)). Each person has their own
   library of links; the AI analysis of a video is **shared**, so a video already analysed by someone else appears instantly.
 - **Hosting**: one free [Render](https://render.com) web service. The backend also serves the UI, so everything is at **one URL**.
@@ -43,6 +44,13 @@ links-app/
 │   │   ├── analysis.py   # YouTube link -> transcript -> Gemini -> saved (shared) + daily limit
 │   │   ├── projects.py   # projects: who owns what, adding/removing videos, the combined summary
 │   │   ├── transcript.py # calls TranscriptAPI.com
+│   │   ├── podcast_routes.py  # /api/podcasts... endpoints (estimate, create, list, audio, retry, delete, admin prompt)
+│   │   ├── podcast_worker.py  # background podcast jobs: script -> audio parts -> one MP3 (state saved in the DB)
+│   │   ├── podcast_script.py  # podcast sources, script prompt and safety rules, splitting into audio parts
+│   │   ├── tts.py        # text-to-speech: Google Gemini TTS and Fish Audio
+│   │   ├── storage.py    # private audio storage (S3-compatible bucket, or a local folder for development)
+│   │   ├── budget.py / pricing.py / podcast_costs.py  # shared monthly budget, list prices, cost estimates
+│   │   ├── podcast_messages.py / audio.py  # error messages in EN/FR, PCM -> MP3
 │   │   ├── gemini.py     # calls Google Gemini (and the default instructions sent to it)
 │   │   ├── youtube.py    # recognises YouTube video URLs
 │   │   ├── models.py     # database tables (users, links, video_analyses, video_transcripts, projects, prompts, …) + the 3 default prompts
@@ -190,6 +198,42 @@ A project looks like this:
 - Project summaries don't count towards the daily analysis limit.
 - Any invalid project or link id (not found or not yours) gives **404** and changes nothing.
 
+### Podcasts
+
+Turn some videos of a project into an audio episode (website and iPhone app). The job runs in the background: create it, then
+poll it. All fields, errors and costs are also in the interactive docs at `/docs`.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/api/podcasts/options` | | providers (available or not, and why), styles, lengths, shared monthly budget |
+| POST | `/api/podcasts/estimate` | same as create | maximum cost, missing sources, budget, `can_generate` |
+| POST | `/api/podcasts` | `{"project_id": 1, "link_ids": [3, 5], "provider": "google", "style": "two_hosts", "duration_minutes": 10, "language": "fr"}` | **202** + the podcast (`status` `queued` → `running` → `done` or `error`, with `stage` and `progress.percent`) |
+| GET | `/api/podcasts?project_id=1` | | your podcasts, newest first |
+| GET | `/api/podcasts/{id}` | | one podcast (poll it every few seconds while it runs) |
+| GET | `/api/podcasts/{id}/audio` | | the MP3 (supports `Range` for streaming; `?download=1` to save it as a file) |
+| POST | `/api/podcasts/{id}/audio-url` | | `{url, expires_at}`: a private relative link, valid 30 min, that works without the token (`<audio>`, AVPlayer) |
+| GET | `/api/podcasts/{id}/script` | | the script that was read aloud |
+| POST | `/api/podcasts/{id}/retry` | `{"accept_possible_recharge": true}` (only needed when `error.may_recharge`) | **202**: continues from the saved script and audio parts |
+| DELETE | `/api/podcasts/{id}` | | **204**, also deletes the audio file |
+| GET / PUT / DELETE | `/api/podcast-prompt` | `{"instruction": "…"}` | admins only: the podcast script prompt (DELETE = back to the default) |
+
+- **Choices:** `provider` `google` or `fish`; `style` `narrator` (one voice) or `two_hosts`; `duration_minutes` 5, 10, 15 or 20;
+  `language` `en` or `fr` (optional: your profile language).
+- **Sources:** the saved analyses of the chosen videos, plus their stored transcripts when there is room. A chosen video with no
+  analysis and no transcript is never skipped silently: the estimate lists it (`missing_link_ids`) and creating the podcast gives **400**
+  `missing_sources`. Untick it, or analyse it first. Podcasts never start new video analyses.
+- **Script rules:** Gemini only uses the sources, names them, never invents facts or quotes, and points out disagreements. It adapts the
+  structure: one video, several videos on one topic (a synthesis by theme) or unrelated videos (one segment each). The video text is
+  treated as data, never as instructions.
+- **Costs:** `cost.estimated_max_usd` is reserved before starting; `cost.usage_based_usd` is the app's estimate from the measured use
+  at public list prices. `cost.provider_reported_usd` is `null` because neither Google nor Fish Audio returns a price per request.
+  **These are app estimates, not your invoice.**
+- **Shared budget:** all users share `PODCAST_MONTHLY_BUDGET_USD` (default $50) per calendar month (UTC). A podcast that could go over it
+  is refused with **402** `budget_exhausted`. One podcast at a time per user (**409** `podcast_in_progress`). No daily limit.
+- **Errors** are `{"detail": "message in your language", "code": "budget_exhausted", …}`. If a provider is just busy (503/429), the app
+  retries twice by itself (no charge). If a request got no answer (timeout or server restart), the provider may still have billed it:
+  the app counts its maximum, and **Retry** asks you to confirm because it may be billed again.
+
 Interactive API docs are available at `/docs` (click **Authorize** and paste an app token to try the endpoints).
 
 ---
@@ -235,6 +279,30 @@ Copy the result. This is your **`API_KEY`**.
 2. Click **Create API key** and copy it. This is your **`GEMINI_API_KEY`**.
 
 Keep both keys secret: never put them in the code or on GitHub, only in Render (next steps).
+
+### Step 2c — Podcast keys and private storage (optional)
+
+Podcasts work with **Google** (it uses `GEMINI_API_KEY` from Step 2b, nothing more) and/or **Fish Audio**. Until its setup is done,
+each button is greyed out with the reason.
+
+**Fish Audio key** (only for *Create podcast with Fish Audio*):
+
+1. Go to <https://fish.audio>, sign up and add credit (pay as you go; about $15 per million characters of text).
+2. Open <https://fish.audio/app/api-keys>, create a key and copy it. This is your **`FISH_API_KEY`**.
+
+**Private storage for the audio** (needed in production): Render's disk is wiped at each restart and the database is not made
+for big files, so the MP3 files go into a **private** bucket. Cloudflare R2 has a free tier (10 GB):
+
+1. Sign up at <https://dash.cloudflare.com>, open **R2 Object Storage** and create a bucket (e.g. `links-podcasts`).
+   Leave **Public access** turned off.
+2. In R2, click **Manage R2 API Tokens** → **Create API token** → permission **Object Read & Write**, limited to this bucket.
+3. Copy the four values: **`S3_ENDPOINT_URL`** (`https://<account-id>.r2.cloudflarestorage.com`),
+   **`S3_BUCKET`** (the bucket name), **`S3_ACCESS_KEY_ID`** and **`S3_SECRET_ACCESS_KEY`**.
+
+(Any S3-compatible storage works, e.g. Backblaze B2 or AWS S3: use its endpoint and keys.)
+
+**Set spending limits at the providers too.** The app's $50/month budget is an estimate from public prices, not an invoice. Create a
+**budget alert** in Google Cloud Billing for your Gemini key, and only add to Fish Audio the credit you are ready to spend.
 
 ### Step 3 — Put the code on GitHub
 
@@ -342,6 +410,13 @@ Open the app and click **Continue with Google** with the account in `LEGACY_OWNE
 All links saved before sign-in existed move into that library automatically, with their analyses. Anyone else with a Google
 account can now sign up and gets an empty library.
 
+### Step 4c — Turn on podcasts
+
+In Render → your service → **Environment**, add the values from Step 2c: `FISH_API_KEY` (optional), `S3_ENDPOINT_URL`, `S3_BUCKET`,
+`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`. Optional: `PODCAST_MONTHLY_BUDGET_USD` (default `50`).
+Click **Save, rebuild, and deploy**. The new tables are created automatically at start-up; existing data is not touched.
+Until the bucket is set, the Podcasts page says that storage is not configured and nothing can be generated.
+
 ### Step 5 — Open the UI
 
 Open `https://links-app-xxxx.onrender.com` in your browser and click **Continue with Google** (you stay signed in on this browser).
@@ -378,6 +453,18 @@ Click **Prompts** at the top of the page (only shown to admins, see `ADMIN_EMAIL
 Changes apply to videos analysed from now on. For an older video, press **Re-analyze** (admins) to redo it with the current prompts.
 Gemini answers in the user's language (English or French), in Markdown (short paragraphs or bullet lists).
 
+### Step 5c — Make a podcast
+
+1. Click **Podcasts** at the top, then a project.
+2. Tick the videos to include (a video without analysis or transcript is flagged in red), then choose **One narrator** or
+   **Two hosts**, the length (5 to 20 min) and the language.
+3. Each button shows the maximum cost. Press **Create podcast with Google** or **Create podcast with Fish Audio**.
+4. It takes a few minutes; you can leave the page. When it's ready, the MP3 downloads automatically (if the browser blocks it,
+   press **Download**). Your podcasts are listed with **Play**, **Download**, **Retry** (after an error) and **Delete**.
+
+**Admins** can change how the episodes are written: **Prompts** page → **Podcast script prompt** → edit → **Save**
+(**Reset to default** brings back the original). The safety rules (only the sources, no invented facts or quotes) are always added.
+
 ### Step 6 — Test with curl (optional)
 
 Get an app token: sign in on the web page, open the browser's developer tools → **Console** and type
@@ -407,6 +494,10 @@ For a YouTube video the answer already contains the analysis; it takes about 7�
 ## Good to know about the free tier
 
 - **The server sleeps.** On Render's free plan the service goes to sleep after **~15 minutes without requests**. The next request wakes it up, which takes about **30–60 seconds** (cold start). After that it is fast again. The UI shows "Loading…" during that time; the Share Extension should call `GET /health` first and wait for it.
+- **Podcasts and restarts.** Podcasts are made in the background by the web server itself. If Render restarts it (new deploy
+  or crash) while a podcast is being made, the podcast shows *"The server restarted…"*: press **Retry**. Finished parts are kept
+  and not requested again (only a request that was in flight at that moment might be billed twice; Retry then asks you first).
+  A fully reliable background service would need a paid Render *Background Worker* (not set up here).
 - Neon's free database also pauses when idle, but wakes up in under a second.
 - Render's free plan includes 750 hours/month — enough for one service running all month.
 - Pushing new code to the `main` branch on GitHub automatically redeploys the app.

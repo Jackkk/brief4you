@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { promptsApi } from "../api";
-import type { Prompt, PromptInput } from "../types";
+import { podcastPromptApi, promptsApi } from "../api";
+import type { PodcastPrompt, Prompt, PromptInput } from "../types";
 import { useI18n } from "../i18n";
 
 interface Props {
@@ -179,6 +179,84 @@ export default function PromptsPage({ onError }: Props) {
           ))}
         </ul>
       )}
+      <PodcastPromptEditor onError={onError} />
     </>
+  );
+}
+
+/** Admin: the guidelines Gemini follows when it writes a podcast script (one prompt for all podcasts). */
+function PodcastPromptEditor({ onError }: Props) {
+  const { t, lang } = useI18n();
+  const [prompt, setPrompt] = useState<PodcastPrompt | null>(null);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    podcastPromptApi
+      .get()
+      .then((p) => {
+        setPrompt(p);
+        setText(p.instruction);
+      })
+      .catch(onError);
+  }, [onError]);
+
+  const save = async (action: () => Promise<PodcastPrompt>) => {
+    setSaving(true);
+    try {
+      const p = await action();
+      setPrompt(p);
+      setText(p.instruction);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void save(() => podcastPromptApi.save(text.trim()));
+  };
+
+  return (
+    <section className="podcast-prompt">
+      <h2 className="podcast-heading">{t("podcastPromptTitle")}</h2>
+      <p className="muted">{t("podcastPromptIntro")}</p>
+      {prompt === null ? (
+        <p className="muted">{t("loading")}</p>
+      ) : (
+        <form className="card prompt-form" onSubmit={submit}>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            required
+            maxLength={8000}
+            rows={14}
+            aria-label={t("podcastPromptTitle")}
+          />
+          <div className="row">
+            <button type="submit" disabled={saving || !text.trim() || text.trim() === prompt.instruction}>
+              {saving ? t("saving") : t("save")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={saving || prompt.is_default}
+              onClick={() => {
+                if (confirm(t("confirmResetPodcastPrompt"))) void save(podcastPromptApi.reset);
+              }}
+            >
+              {t("resetToDefault")}
+            </button>
+            <span className="muted small-text push-right">
+              {prompt.is_default
+                ? t("podcastPromptDefault")
+                : prompt.updated_at && t("lastRefresh", { date: new Date(prompt.updated_at).toLocaleString(lang) })}
+            </span>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
