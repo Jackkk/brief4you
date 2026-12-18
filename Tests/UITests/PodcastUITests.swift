@@ -90,6 +90,9 @@ final class PodcastUITests: MockUITestCase {
         reveal(app, saved)
         let cost = app.staticTexts["podcastCost"].firstMatch
         XCTAssertTrue(cost.label.hasPrefix("Estimated cost from usage"), cost.label)
+        let length = element(app, "podcastLength")
+        XCTAssertTrue(length.label.contains("of the 5 min asked"), length.label)
+        XCTAssertFalse(element(app, "podcastLengthReason").exists, "no explanation when the length is right")
         screenshot(app, "podcast-04-ready-en")
 
         app.buttons["playPodcast"].firstMatch.tap()
@@ -170,5 +173,90 @@ final class PodcastUITests: MockUITestCase {
         let field = element(app, "podcastPromptField")
         reveal(app, field, timeout: 15)
         screenshot(app, "podcast-11-admin-prompt-en")
+    }
+
+    func test6_ThinSourcesAreWarnedAndTheShortResultExplained() throws {
+        try api("PATCH", "/api/me", ["language": "en"])
+        _ = try project("Thin sources test", videos: [Self.introVideo])
+        let app = launchSignedIn()
+        openProject(app, "Thin sources test")
+        app.buttons["tickAllVideos"].tap()
+        app.buttons["Two hosts"].tap()
+        app.buttons["10 min"].tap()
+        let create = app.buttons["createPodcast-fish"]
+        reveal(app, create)
+        create.tap()
+
+        let warning = element(app, "podcastLengthWarning")
+        XCTAssertTrue(warning.waitForExistence(timeout: 10))
+        XCTAssertTrue(warning.label.contains("probably be shorter"), warning.label)
+        XCTAssertTrue(element(app, "podcastPlannedLength").label.contains("1,750 words"))
+        let confirm = app.buttons["confirmPodcast"]
+        reveal(app, confirm)
+        XCTAssertTrue(confirm.isEnabled, "a warning never blocks creating")
+        screenshot(app, "podcast-12-length-warning-en")
+        confirm.tap()
+
+        let saved = element(app, "podcastSaved")
+        XCTAssertTrue(saved.waitForExistence(timeout: 45))
+        let length = element(app, "podcastLength")
+        reveal(app, length)
+        XCTAssertTrue(length.label.hasPrefix("Shorter than asked: 5:48 of 10 min"), length.label)
+        XCTAssertTrue(element(app, "podcastLengthReason").label.contains("too thin for 10 minutes"))
+        XCTAssertTrue(element(app, "podcastVoices").label.hasPrefix("Voices: Emma (Fish Official) (“cheerful”)"))
+        screenshot(app, "podcast-13-length-short-en")
+    }
+
+    func test7_AdminChoosesTheVoicesSentToTheService() throws {
+        try api("PATCH", "/api/me", ["language": "en"])
+        try api("DELETE", "/api/podcast-tts-settings")
+        defer { _ = try? api("DELETE", "/api/podcast-tts-settings") }
+        let app = launchSignedIn()
+        app.buttons["tab-prompts"].tap()
+        let card = element(app, "podcastVoicesCard")
+        reveal(app, element(app, "ttsProvider"), timeout: 15)
+        XCTAssertTrue(card.exists)
+        app.buttons["Fish Audio"].tap()
+        app.buttons["Français"].tap()
+        let voiceA = element(app, "voiceName-A")
+        reveal(app, voiceA)
+        XCTAssertEqual(voiceA.label, "Clémence (Fish Official)")
+        XCTAssertTrue(element(app, "voicesState").label.contains("Default voices"))
+        screenshot(app, "podcast-14-admin-voices-en")
+
+        app.buttons["changeVoice-A"].tap()
+        let thomas = app.buttons["voice-a9b8c7d6e5f44a3b2c1d0e9f8a7b6c5d"]
+        XCTAssertTrue(thomas.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["voice-e58b0d7efca34eb38d5c4985e378abcb"].exists, "only voices for French")
+        screenshot(app, "podcast-15-voice-picker-en")
+        thomas.tap()
+        XCTAssertTrue(voiceA.waitForExistence(timeout: 5))
+        XCTAssertEqual(voiceA.label, "Thomas (Fish Official)")
+
+        let direction = element(app, "voiceDirection-A")
+        reveal(app, direction)
+        // Tap at the end of the text so typing adds to it.
+        direction.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        direction.typeText(", accent parisien")
+        XCTAssertTrue(element(app, "voicesUnsaved").exists)
+        let save = app.buttons["saveVoices"]
+        reveal(app, save)
+        save.tap()
+        XCTAssertTrue(app.buttons["resetVoices"].waitForExistence(timeout: 10), "saved and now customised")
+
+        let settings = try api("GET", "/api/podcast-tts-settings") as? [String: Any]
+        let fishFR = ((settings?["settings"] as? [String: Any])?["fish"] as? [String: Any])?["fr"] as? [String: Any]
+        let roleA = (fishFR?["roles"] as? [String: Any])?["A"] as? [String: Any]
+        XCTAssertEqual(roleA?["voice_id"] as? String, "a9b8c7d6e5f44a3b2c1d0e9f8a7b6c5d")
+        XCTAssertEqual(roleA?["label"] as? String, "Thomas (Fish Official)")
+        XCTAssertEqual(roleA?["style"] as? String, "enjouée, accent parisien")
+
+        let preview = element(app, "voicesPreview")
+        reveal(app, preview)
+        app.buttons["What is sent to Fish Audio"].tap()
+        let sent = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "[enjouée, accent parisien]")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 5), "the preview shows the saved direction")
+        app.swipeUp()
+        screenshot(app, "podcast-16-voices-preview-en")
     }
 }

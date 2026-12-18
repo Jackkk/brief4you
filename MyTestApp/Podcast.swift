@@ -143,6 +143,121 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         }
     }
 
+    /// How long the podcast came out compared with the length asked (`podcast.length`, contract v1.3).
+    struct Length: Decodable, Sendable, Equatable {
+        enum Verdict: String, Sendable {
+            case pending
+            /// 85–120 % of the length asked.
+            case ok
+            case short
+            case long
+        }
+
+        var targetSeconds: Double?
+        var actualSeconds: Double?
+        /// actual / target.
+        var ratio: Double?
+        var verdict: Verdict?
+        var targetWords: Double?
+        var scriptWords: Double?
+        var wordsPerMinute: Double?
+        var measuredWordsPerMinute: Double?
+        var sourceWords: Double?
+        /// "script_short", "fast_speech", "slow_speech", "thin_sources".
+        var reasons: [String] = []
+        /// Why it is short or long, already in the profile language.
+        var message: String?
+
+        init(targetSeconds: Double? = nil, actualSeconds: Double? = nil, ratio: Double? = nil,
+             verdict: Verdict? = nil, reasons: [String] = [], message: String? = nil) {
+            self.targetSeconds = targetSeconds
+            self.actualSeconds = actualSeconds
+            self.ratio = ratio
+            self.verdict = verdict
+            self.reasons = reasons
+            self.message = message
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case ratio, status, reasons, message
+            case targetSeconds = "target_seconds"
+            case actualSeconds = "actual_seconds"
+            case targetWords = "target_words"
+            case scriptWords = "script_words"
+            case wordsPerMinute = "words_per_minute"
+            case measuredWordsPerMinute = "measured_words_per_minute"
+            case sourceWords = "source_words"
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            func number(_ key: CodingKeys) -> Double? { (try? container.decodeIfPresent(Double.self, forKey: key)) ?? nil }
+            targetSeconds = number(.targetSeconds)
+            actualSeconds = number(.actualSeconds)
+            ratio = number(.ratio)
+            verdict = ((try? container.decodeIfPresent(String.self, forKey: .status)) ?? nil).flatMap(Verdict.init(rawValue:))
+            targetWords = number(.targetWords)
+            scriptWords = number(.scriptWords)
+            wordsPerMinute = number(.wordsPerMinute)
+            measuredWordsPerMinute = number(.measuredWordsPerMinute)
+            sourceWords = number(.sourceWords)
+            reasons = ((try? container.decodeIfPresent([String].self, forKey: .reasons)) ?? nil) ?? []
+            message = try? container.decodeIfPresent(String.self, forKey: .message)
+        }
+    }
+
+    /// The voices sent to Google or Fish Audio for this podcast (`podcast.voices`, contract v1.3).
+    struct Voices: Decodable, Sendable, Equatable {
+        struct Role: Decodable, Sendable, Equatable {
+            var role: String
+            var name: String?
+            var voiceID: String?
+            /// e.g. "Clémence (Fish Official)".
+            var label: String?
+            /// The speaking direction sent with the text.
+            var direction: String?
+
+            init(role: String, name: String? = nil, voiceID: String? = nil, label: String? = nil, direction: String? = nil) {
+                self.role = role
+                self.name = name
+                self.voiceID = voiceID
+                self.label = label
+                self.direction = direction
+            }
+
+            enum CodingKeys: String, CodingKey {
+                case role, name, label, direction
+                case voiceID = "voice_id"
+            }
+
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                role = ((try? container.decodeIfPresent(String.self, forKey: .role)) ?? nil) ?? ""
+                name = try? container.decodeIfPresent(String.self, forKey: .name)
+                voiceID = try? container.decodeIfPresent(String.self, forKey: .voiceID)
+                label = try? container.decodeIfPresent(String.self, forKey: .label)
+                direction = try? container.decodeIfPresent(String.self, forKey: .direction)
+            }
+        }
+
+        var roles: [Role]
+        /// Fish Audio speed (nil for Google).
+        var speed: Double?
+
+        init(roles: [Role], speed: Double? = nil) {
+            self.roles = roles
+            self.speed = speed
+        }
+
+        enum CodingKeys: String, CodingKey { case roles, speed }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            roles = ((try? container.decodeIfPresent([Role].self, forKey: .roles)) ?? nil) ?? []
+            speed = try? container.decodeIfPresent(Double.self, forKey: .speed)
+        }
+    }
+
     let id: String
     let projectID: String?
     let projectName: String?
@@ -162,12 +277,15 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
     let linkCount: Int
     let audio: Audio?
     let cost: CostReport?
+    /// nil for podcasts made before contract v1.3.
+    let length: Length?
+    let voices: Voices?
 
     init(id: String, projectID: String? = nil, projectName: String? = nil, title: String,
          createdAt: Date? = nil, completedAt: Date? = nil, status: Status, progress: Double? = nil,
          queuePosition: Int? = nil, error: JobError? = nil, provider: Provider = .google,
          style: Style = .narrator, minutes: Int = 10, language: String? = nil, linkCount: Int = 0,
-         audio: Audio? = nil, cost: CostReport? = nil) {
+         audio: Audio? = nil, cost: CostReport? = nil, length: Length? = nil, voices: Voices? = nil) {
         self.id = id
         self.projectID = projectID
         self.projectName = projectName
@@ -185,6 +303,8 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         self.linkCount = linkCount
         self.audio = audio
         self.cost = cost
+        self.length = length
+        self.voices = voices
     }
 
     var isWorking: Bool {
@@ -208,7 +328,7 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
     private struct Source: Decodable {}
 
     enum CodingKeys: String, CodingKey {
-        case id, title, provider, style, language, status, stage, progress, error, audio, cost, sources
+        case id, title, provider, style, language, status, stage, progress, error, audio, cost, sources, length, voices
         case projectID = "project_id"
         case projectName = "project_name"
         case minutes = "duration_minutes"
@@ -242,6 +362,8 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         linkCount = ((try? container.decodeIfPresent([Source].self, forKey: .sources)) ?? nil)?.count ?? 0
         audio = try? container.decodeIfPresent(Audio.self, forKey: .audio)
         cost = try? container.decodeIfPresent(CostReport.self, forKey: .cost)
+        length = try? container.decodeIfPresent(Length.self, forKey: .length)
+        voices = try? container.decodeIfPresent(Voices.self, forKey: .voices)
     }
 
     /// The server's `status` + `stage` → what the screens show. Unknown values count as failed,
@@ -303,15 +425,94 @@ nonisolated enum PodcastText {
         return nil
     }
 
-    /// "10 min · Two hosts · Google".
+    /// "10 min · Two hosts · Google". Once the audio exists its length is shown by `lengthResult` instead.
     static func details(_ podcast: Podcast) -> String {
-        let length: String
-        if let seconds = podcast.audio?.durationSeconds, seconds > 0 {
-            length = duration(seconds)
-        } else {
-            length = L("\(podcast.minutes) min")
+        var parts = [podcast.style.label, podcast.provider.name]
+        if lengthResult(podcast) == nil {
+            parts.insert(L("\(podcast.minutes) min"), at: 0)
         }
-        return [length, podcast.style.label, podcast.provider.name].joined(separator: " · ")
+        return parts.joined(separator: " · ")
+    }
+
+    /// The real length against the length asked.
+    struct LengthResult: Equatable {
+        let verdict: Podcast.Length.Verdict
+        /// "2:04 of 5 min asked (41 %)".
+        let text: String
+        /// Why it is short or long (nil when it is about right).
+        let explanation: String?
+    }
+
+    /// nil until the audio exists. Podcasts made before contract v1.3 are compared from their audio length
+    /// with the server's limits (85–120 %), without an explanation.
+    static func lengthResult(_ podcast: Podcast) -> LengthResult? {
+        guard podcast.status == .ready else { return nil }
+        let length = podcast.length
+        guard let actual = length?.actualSeconds ?? podcast.audio?.durationSeconds, actual > 0 else { return nil }
+        let target = length?.targetSeconds ?? Double(podcast.minutes * 60)
+        guard target > 0 else { return nil }
+        let ratio = length?.ratio ?? actual / target
+        let verdict: Podcast.Length.Verdict
+        if let server = length?.verdict, server != .pending {
+            verdict = server
+        } else {
+            verdict = ratio < 0.85 ? .short : ratio > 1.2 ? .long : .ok
+        }
+        let asked = minutes(target)
+        let percent = ratio.formatted(.percent.precision(.fractionLength(0)).locale(AppLanguage.current.locale))
+        let got = duration(actual)
+        let text: String
+        switch verdict {
+        case .short: text = L("Shorter than asked: \(got) of \(asked) (\(percent))")
+        case .long: text = L("Longer than asked: \(got) for \(asked) asked (\(percent))")
+        default: text = L("\(got) of the \(asked) asked (\(percent))")
+        }
+        var explanation: String?
+        if verdict == .short || verdict == .long {
+            let message = length?.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !message.isEmpty {
+                explanation = message
+            } else {
+                let reasons = (length?.reasons ?? []).compactMap(reason)
+                explanation = reasons.isEmpty ? nil : reasons.joined(separator: " ")
+            }
+        }
+        return LengthResult(verdict: verdict, text: text, explanation: explanation)
+    }
+
+    /// Used only when the server sends reasons without its own message.
+    private static func reason(_ code: String) -> String? {
+        switch code {
+        case "script_short": L("The script came out shorter than planned.")
+        case "fast_speech": L("The voice spoke faster than planned.")
+        case "slow_speech": L("The voice spoke slower than planned.")
+        case "thin_sources": L("The videos don't have enough material for this length.")
+        default: nil
+        }
+    }
+
+    /// "5 min", or "4.5 min" for an unusual target.
+    private static func minutes(_ seconds: Double) -> String {
+        let minutes = seconds / 60
+        if minutes == minutes.rounded() { return L("\(Int(minutes)) min") }
+        return L("\(minutes.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.current.locale))) min")
+    }
+
+    /// "Voice: Clémence (Fish Official)" or "Voices: Camille, Hugo" (nil for podcasts made before v1.3).
+    static func voices(_ podcast: Podcast) -> String? {
+        let names = (podcast.voices?.roles ?? []).compactMap { role -> String? in
+            guard let name = [role.label, role.name, role.voiceID].compactMap({ $0 }).first(where: { !$0.isEmpty }) else { return nil }
+            let direction = role.direction?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return direction.isEmpty ? name : "\(name) (“\(direction)”)"
+        }
+        guard !names.isEmpty else { return nil }
+        let list = names.joined(separator: ", ")
+        var text = names.count == 1 ? L("Voice: \(list)") : L("Voices: \(list)")
+        if let speed = podcast.voices?.speed, abs(speed - 1) > 0.001 {
+            let value = speed.formatted(.number.precision(.fractionLength(0...2)).locale(AppLanguage.current.locale))
+            text += " · " + L("speed \(value)×")
+        }
+        return text
     }
 
     static func status(_ podcast: Podcast) -> String {
@@ -446,10 +647,49 @@ nonisolated struct PodcastEstimate: Decodable, Sendable, Equatable {
     let estimatedMax: Double?
     let missingLinkIDs: [String]
     let budget: PodcastBudget?
+    /// The planned script length (contract v1.3; nil from older servers).
+    let length: Length?
+
+    /// `estimate.length`: how many words the script should have, and whether the videos are enough.
+    struct Length: Decodable, Sendable, Equatable {
+        var targetWords: Double?
+        var wordsPerMinute: Double?
+        var sourceWords: Double?
+        /// "thin_sources": the podcast will probably be shorter (a warning only).
+        var warning: String?
+        /// The warning in the profile language.
+        var message: String?
+
+        init(targetWords: Double? = nil, wordsPerMinute: Double? = nil, sourceWords: Double? = nil,
+             warning: String? = nil, message: String? = nil) {
+            self.targetWords = targetWords
+            self.wordsPerMinute = wordsPerMinute
+            self.sourceWords = sourceWords
+            self.warning = warning
+            self.message = message
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case warning, message
+            case targetWords = "target_words"
+            case wordsPerMinute = "words_per_minute"
+            case sourceWords = "source_words"
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            func number(_ key: CodingKeys) -> Double? { (try? container.decodeIfPresent(Double.self, forKey: key)) ?? nil }
+            targetWords = number(.targetWords)
+            wordsPerMinute = number(.wordsPerMinute)
+            sourceWords = number(.sourceWords)
+            warning = try? container.decodeIfPresent(String.self, forKey: .warning)
+            message = try? container.decodeIfPresent(String.self, forKey: .message)
+        }
+    }
 
     init(canGenerate: Bool, code: String? = nil, message: String? = nil, currency: String = "USD",
          priceKnown: Bool = true, estimatedMax: Double? = nil, missingLinkIDs: [String] = [],
-         budget: PodcastBudget? = nil) {
+         budget: PodcastBudget? = nil, length: Length? = nil) {
         self.canGenerate = canGenerate
         self.code = code
         self.message = message
@@ -458,6 +698,7 @@ nonisolated struct PodcastEstimate: Decodable, Sendable, Equatable {
         self.estimatedMax = estimatedMax
         self.missingLinkIDs = missingLinkIDs
         self.budget = budget
+        self.length = length
     }
 
     private struct Cost: Decodable {
@@ -467,7 +708,7 @@ nonisolated struct PodcastEstimate: Decodable, Sendable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case code, message, cost, budget
+        case code, message, cost, budget, length
         case canGenerate = "can_generate"
         case missingLinkIDs = "missing_link_ids"
     }
@@ -483,6 +724,28 @@ nonisolated struct PodcastEstimate: Decodable, Sendable, Equatable {
         estimatedMax = cost?.estimated_max_usd
         missingLinkIDs = ServerID.list(container, .missingLinkIDs)
         budget = try? container.decodeIfPresent(PodcastBudget.self, forKey: .budget)
+        length = try? container.decodeIfPresent(Length.self, forKey: .length)
+    }
+
+    /// "Script of about 850 words, read at about 170 words a minute." (nil from older servers).
+    var plannedLengthText: String? {
+        guard let words = length?.targetWords, words > 0 else { return nil }
+        let count = Int(words.rounded())
+        if let rate = length?.wordsPerMinute, rate > 0 {
+            return L("Script of about \(count) words, read at about \(Int(rate.rounded())) words a minute.")
+        }
+        return L("Script of about \(count) words.")
+    }
+
+    /// Shown before creating when the podcast will probably come out shorter. Creating is still allowed.
+    var lengthWarning: String? {
+        guard let length, let warning = length.warning, !warning.isEmpty else { return nil }
+        let message = length.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !message.isEmpty { return message }
+        if warning == "thin_sources" {
+            return L("The ticked videos don't have enough material for this length: the podcast will probably be shorter.")
+        }
+        return L("The podcast may come out shorter than asked.")
     }
 
     /// "This podcast will cost at most $0.82 (estimate at list prices)."

@@ -13,6 +13,8 @@ final class PromptsModel {
     private(set) var podcastPrompt: PodcastPrompt?
     private(set) var isSavingPodcastPrompt = false
     var podcastPromptError: String?
+    /// The voices sent to Google and Fish Audio with podcast scripts.
+    let voices = PodcastVoicesModel()
 
     func load(_ app: AppModel) async {
         async let podcast = try? LinksAPI.podcastPrompt()
@@ -24,6 +26,7 @@ final class PromptsModel {
             self.error = app.handle(error)
         }
         if let loaded = await podcast { podcastPrompt = loaded }
+        await voices.load(app)
     }
 
     /// Saves the podcast script instruction, or puts the default back when `reset` is true.

@@ -35,6 +35,57 @@
         }
       }
     },
+    "%@ min": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ min"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ min"
+          }
+        }
+      }
+    },
+    "%@ of the %@ asked (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of the %@ asked (%@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sur les %@ demandées (%@)"
+          }
+        }
+      }
+    },
+    "%@: about %lld words a minute": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: about %lld words a minute"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ : environ %lld mots par minute"
+          }
+        }
+      }
+    },
     "%lld (unlimited)": {
       "extractionState": "manual",
       "localizations": {
@@ -167,6 +218,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 analysée"
+          }
+        }
+      }
+    },
+    "1 is the voice's normal pace. A slower voice makes a longer podcast.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 is the voice's normal pace. A slower voice makes a longer podcast."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 est le rythme normal de la voix. Une voix plus lente donne un podcast plus long."
           }
         }
       }
@@ -732,6 +800,23 @@
         }
       }
     },
+    "Change voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change voice"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer de voix"
+          }
+        }
+      }
+    },
     "Choose a project, tick the videos to talk about, then pick the voices and the length.": {
       "extractionState": "manual",
       "localizations": {
@@ -970,6 +1055,40 @@
         }
       }
     },
+    "Current voice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current voice"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix actuelle"
+          }
+        }
+      }
+    },
+    "Customised": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customised"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personnalisé"
+          }
+        }
+      }
+    },
     "Customised instruction.": {
       "extractionState": "manual",
       "localizations": {
@@ -1000,6 +1119,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Infos de débogage"
+          }
+        }
+      }
+    },
+    "Default voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default voices"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix par défaut"
           }
         }
       }
@@ -1119,6 +1255,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Supprimer ce podcast ?"
+          }
+        }
+      }
+    },
+    "Direction, e.g. warm, calm, native accent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direction, e.g. warm, calm, native accent"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consigne, ex. chaleureux, calme, accent natif"
           }
         }
       }
@@ -1497,6 +1650,40 @@
         }
       }
     },
+    "Host A": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host A"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animateur A"
+          }
+        }
+      }
+    },
+    "Host B": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host B"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animateur B"
+          }
+        }
+      }
+    },
     "Instruction for Gemini, e.g. List the 3 most memorable quotes of the video.": {
       "extractionState": "manual",
       "localizations": {
@@ -1650,6 +1837,23 @@
         }
       }
     },
+    "Longer than asked: %@ for %@ asked (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longer than asked: %@ for %@ asked (%@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus long que demandé : %@ pour %@ demandées (%@)"
+          }
+        }
+      }
+    },
     "More": {
       "extractionState": "manual",
       "localizations": {
@@ -1714,6 +1918,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mes liens"
+          }
+        }
+      }
+    },
+    "Narrator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narrator"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narrateur"
           }
         }
       }
@@ -1973,6 +2194,40 @@
         }
       }
     },
+    "No voice settings for this service and language.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No voice settings for this service and language."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun réglage de voix pour ce service et cette langue."
+          }
+        }
+      }
+    },
+    "No voices found.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No voices found."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune voix trouvée."
+          }
+        }
+      }
+    },
     "None of these videos has an AI analysis yet, so there is nothing to talk about.": {
       "extractionState": "manual",
       "localizations": {
@@ -2024,6 +2279,23 @@
         }
       }
     },
+    "Not saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non enregistré"
+          }
+        }
+      }
+    },
     "Nothing was received.": {
       "extractionState": "manual",
       "localizations": {
@@ -2037,6 +2309,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rien n’a été reçu."
+          }
+        }
+      }
+    },
+    "Official": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Official"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Officielle"
+          }
+        }
+      }
+    },
+    "Official voices only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Official voices only"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix officielles seulement"
           }
         }
       }
@@ -2126,6 +2432,23 @@
         }
       }
     },
+    "Planned speaking rate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned speaking rate"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Débit prévu"
+          }
+        }
+      }
+    },
     "Play": {
       "extractionState": "manual",
       "localizations": {
@@ -2139,6 +2462,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lecture"
+          }
+        }
+      }
+    },
+    "Play a sample": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play a sample"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Écouter un extrait"
           }
         }
       }
@@ -2190,6 +2530,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Script des podcasts"
+          }
+        }
+      }
+    },
+    "Podcast voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podcast voices"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix des podcasts"
           }
         }
       }
@@ -2360,6 +2717,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rétablir l’instruction par défaut ?"
+          }
+        }
+      }
+    },
+    "Put the default voices back for %@ in %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put the default voices back for %@ in %@?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remettre les voix par défaut pour %@ en %@ ?"
           }
         }
       }
@@ -2636,6 +3010,23 @@
         }
       }
     },
+    "Saved settings. Save to see your changes here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved settings. Save to see your changes here."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages enregistrés. Enregistrez pour voir vos modifications ici."
+          }
+        }
+      }
+    },
     "Saved ✓": {
       "extractionState": "manual",
       "localizations": {
@@ -2704,6 +3095,57 @@
         }
       }
     },
+    "Script of about %lld words, read at about %lld words a minute.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Script of about %lld words, read at about %lld words a minute."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Script d’environ %lld mots, lu à environ %lld mots par minute."
+          }
+        }
+      }
+    },
+    "Script of about %lld words.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Script of about %lld words."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Script d’environ %lld mots."
+          }
+        }
+      }
+    },
+    "Search voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search voices"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher une voix"
+          }
+        }
+      }
+    },
     "Section title, e.g. Key quotes": {
       "extractionState": "manual",
       "localizations": {
@@ -2717,6 +3159,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Titre de la section, ex. Citations clés"
+          }
+        }
+      }
+    },
+    "Sent to Fish Audio in [brackets] before the text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to Fish Audio in [brackets] before the text."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyée à Fish Audio entre [crochets] avant le texte."
+          }
+        }
+      }
+    },
+    "Sent to Gemini as the speaking style.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to Gemini as the speaking style."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyée à Gemini comme style de diction."
+          }
+        }
+      }
+    },
+    "Sent with each piece of the script. The script itself replaces the text placeholder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent with each piece of the script. The script itself replaces the text placeholder."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyé avec chaque morceau du script. Le script lui-même remplace l’emplacement du texte."
           }
         }
       }
@@ -2785,6 +3278,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vidéo partagée"
+          }
+        }
+      }
+    },
+    "Shorter than asked: %@ of %@ (%@)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorter than asked: %@ of %@ (%@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus court que demandé : %@ sur %@ (%@)"
           }
         }
       }
@@ -2925,6 +3435,23 @@
         }
       }
     },
+    "Speed: %@×": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed: %@×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse : %@×"
+          }
+        }
+      }
+    },
     "Spoken in English, the language of your profile.": {
       "extractionState": "manual",
       "localizations": {
@@ -2955,6 +3482,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "En français, la langue de votre profil."
+          }
+        }
+      }
+    },
+    "Stop the sample": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the sample"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrêter l’extrait"
           }
         }
       }
@@ -3010,6 +3554,23 @@
         }
       }
     },
+    "The podcast may come out shorter than asked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The podcast may come out shorter than asked."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le podcast risque d’être plus court que demandé."
+          }
+        }
+      }
+    },
     "The price of this voice service is unknown.": {
       "extractionState": "manual",
       "localizations": {
@@ -3023,6 +3584,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le tarif de ce service de voix est inconnu."
+          }
+        }
+      }
+    },
+    "The script came out shorter than planned.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The script came out shorter than planned."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le script est plus court que prévu."
           }
         }
       }
@@ -3163,6 +3741,23 @@
         }
       }
     },
+    "The ticked videos don't have enough material for this length: the podcast will probably be shorter.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ticked videos don't have enough material for this length: the podcast will probably be shorter."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les vidéos cochées n’ont pas assez de matière pour cette durée : le podcast sera probablement plus court."
+          }
+        }
+      }
+    },
     "The video analyses were long, so each one was shortened before writing this summary.": {
       "extractionState": "manual",
       "localizations": {
@@ -3180,6 +3775,23 @@
         }
       }
     },
+    "The videos don't have enough material for this length.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The videos don't have enough material for this length."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les vidéos n’ont pas assez de matière pour cette durée."
+          }
+        }
+      }
+    },
     "The videos stay in your library. Only the project and its summary are deleted.": {
       "extractionState": "manual",
       "localizations": {
@@ -3193,6 +3805,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Les vidéos restent dans votre bibliothèque. Seuls le projet et sa synthèse sont supprimés."
+          }
+        }
+      }
+    },
+    "The voice and the direction sent with the script to the voice service, for each language. New podcasts use them; podcasts already made keep theirs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The voice and the direction sent with the script to the voice service, for each language. New podcasts use them; podcasts already made keep theirs."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La voix et la consigne envoyées avec le script au service de voix, pour chaque langue. Les nouveaux podcasts les utilisent ; les podcasts déjà créés gardent les leurs."
+          }
+        }
+      }
+    },
+    "The voice spoke faster than planned.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The voice spoke faster than planned."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La voix a parlé plus vite que prévu."
+          }
+        }
+      }
+    },
+    "The voice spoke slower than planned.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The voice spoke slower than planned."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La voix a parlé plus lentement que prévu."
           }
         }
       }
@@ -3312,6 +3975,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deux animateurs"
+          }
+        }
+      }
+    },
+    "Undo changes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo changes"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuler les modifications"
           }
         }
       }
@@ -3452,6 +4132,57 @@
         }
       }
     },
+    "Voice for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice for %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix : %@"
+          }
+        }
+      }
+    },
+    "Voice service": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice service"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Service de voix"
+          }
+        }
+      }
+    },
+    "Voice: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix : %@"
+          }
+        }
+      }
+    },
     "Voices": {
       "extractionState": "manual",
       "localizations": {
@@ -3465,6 +4196,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voix"
+          }
+        }
+      }
+    },
+    "Voices: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voices: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix : %@"
           }
         }
       }
@@ -3499,6 +4247,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "En attente…"
+          }
+        }
+      }
+    },
+    "What is sent to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is sent to %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qui est envoyé à %@"
           }
         }
       }
@@ -3703,6 +4468,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "https://…"
+          }
+        }
+      }
+    },
+    "speed %@×": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "speed %@×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vitesse %@×"
           }
         }
       }

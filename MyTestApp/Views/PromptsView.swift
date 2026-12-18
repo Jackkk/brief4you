@@ -59,6 +59,10 @@ struct PromptsView: View {
         if let podcastPrompt = prompts.podcastPrompt {
             PodcastPromptCard(prompt: podcastPrompt, prompts: prompts)
         }
+
+        if prompts.voices.saved != nil {
+            PodcastVoicesCard(voices: prompts.voices)
+        }
     }
 
     @ViewBuilder

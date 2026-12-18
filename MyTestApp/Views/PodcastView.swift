@@ -328,6 +328,20 @@ private struct PodcastProjectView: View {
             Text(pending.estimate.costText)
                 .font(.subheadline)
                 .accessibilityIdentifier("podcastEstimate")
+            if let planned = pending.estimate.plannedLengthText {
+                Text(planned)
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("podcastPlannedLength")
+            }
+            if let warning = pending.estimate.lengthWarning {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.attention)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("podcastLengthWarning")
+            }
             if let budget = pending.estimate.budget?.text {
                 Text(budget)
                     .font(.caption)
@@ -484,6 +498,7 @@ private struct PodcastRow: View {
                 Text(subtitle)
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
+                lengthLine
                 statusLine
                 Text(PodcastText.cost(podcast))
                     .font(.caption)
@@ -519,6 +534,35 @@ private struct PodcastRow: View {
         if let date = podcast.createdAt { parts.append(date.appFormatted) }
         parts.append(PodcastText.details(podcast))
         return parts.joined(separator: " · ")
+    }
+
+    /// "Shorter than asked: 2:04 of 5 min (41 %)", the reason, and the voices used.
+    @ViewBuilder
+    private var lengthLine: some View {
+        if let result = PodcastText.lengthResult(podcast) {
+            let isOff = result.verdict == .short || result.verdict == .long
+            VStack(alignment: .leading, spacing: 2) {
+                Label(result.text, systemImage: isOff ? "exclamationmark.triangle.fill" : "clock")
+                    .font(.caption.weight(isOff ? .medium : .regular))
+                    .foregroundStyle(isOff ? Theme.attention : Theme.muted)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(result.text)
+                    .accessibilityIdentifier("podcastLength")
+                if let explanation = result.explanation {
+                    Text(explanation)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                        .accessibilityIdentifier("podcastLengthReason")
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        if let voices = PodcastText.voices(podcast) {
+            Text(voices)
+                .font(.caption2)
+                .foregroundStyle(Theme.muted)
+                .accessibilityIdentifier("podcastVoices")
+        }
     }
 
     @ViewBuilder
