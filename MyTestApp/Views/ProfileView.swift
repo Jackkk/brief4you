@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "Profile" tab: who is signed in, the language setting, today's usage and Sign out.
+/// The "Profile" tab: who is signed in, the language setting, today's usage, Sign out and the app and server versions.
 struct ProfileView: View {
     @Environment(AppModel.self) private var model
     @State private var error: String?
@@ -35,6 +35,8 @@ struct ProfileView: View {
                 }
                 Button(L("Cancel"), role: .cancel) {}
             }
+
+        VersionCard()
     }
 
     private func account(_ me: Me) -> some View {

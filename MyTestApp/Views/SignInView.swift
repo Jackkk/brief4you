@@ -42,6 +42,8 @@ struct SignInView: View {
                     }
                 }
                 .card()
+
+                VersionFooter()
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 24)

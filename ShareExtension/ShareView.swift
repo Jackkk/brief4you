@@ -60,6 +60,11 @@ struct ShareView: View {
                     } else {
                         ProgressView()
                     }
+
+                    Text(AppVersion.label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("appVersion")
                 }
                 .padding()
             }

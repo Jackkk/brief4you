@@ -140,6 +140,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if method == "GET" and parts == ["health"]:
             return self._send(200, {"status": "ok"})
+        if method == "GET" and parts == ["api", "version"]:
+            return self._send(200, {"version": "1.0.0", "commit": "abc1234" + "0" * 33, "commit_short": "abc1234",
+                                    "commit_source": "render", "branch": "main", "dirty": None,
+                                    "repository": "Jackkk/links-app", "commit_url": None})
         if method == "GET" and parts == ["mock", "login-as"]:
             LOGIN_AS[0] = query.get("user", "admin")
             return self._send(200, {"next_login": LOGIN_AS[0]})
