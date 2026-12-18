@@ -1,4 +1,5 @@
 import type {
+  VersionInfo,
   AppConfig, Link, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
   VoiceOption,
@@ -57,6 +58,10 @@ async function request<T>(path: string, init: RequestInit = {}, bearer?: string)
 
 export const configApi = {
   get: () => request<AppConfig>("/api/config"),
+};
+
+export const versionApi = {
+  get: () => request<VersionInfo>("/api/version"),
 };
 
 export const authApi = {

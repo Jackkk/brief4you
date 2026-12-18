@@ -16,6 +16,7 @@ from . import document_routes, podcast_routes, podcast_worker
 from .models import DEFAULT_PROMPTS, Prompt
 from .podcast_messages import ApiError
 from .routes import prompts_router, router
+from .version import get_version_info
 
 # Built React UI (created by `npm run build` in ../frontend).
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -70,7 +71,14 @@ app.add_middleware(
 
 @app.get("/health", tags=["health"])
 def health():
-    return {"status": "ok"}
+    info = get_version_info()
+    return {"status": "ok", "version": info["version"], "commit": info["commit"]}
+
+
+@app.get("/api/version", tags=["health"])
+def version():
+    """Which code is running (no sign-in needed): compare `commit` with GitHub and `git rev-parse HEAD`."""
+    return get_version_info()
 
 
 app.include_router(public_router)

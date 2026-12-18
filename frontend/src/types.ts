@@ -279,3 +279,15 @@ export interface VoiceOption {
   official: boolean;
   sample_url: string | null;
 }
+
+/** GET /api/version: which code the server runs. */
+export interface VersionInfo {
+  version: string;
+  commit: string; // full SHA or "unknown"
+  commit_short: string;
+  commit_source: "render" | "env" | "local-git" | "unknown";
+  branch: string | null;
+  dirty: boolean | null;
+  repository: string | null;
+  commit_url: string | null;
+}

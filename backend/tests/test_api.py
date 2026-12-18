@@ -16,7 +16,39 @@ def create(client, url="https://www.youtube.com/watch?v=dQw4w9WgXcQ", title=None
 def test_health_needs_no_key(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    assert r.json()["status"] == "ok"
+
+
+def test_version_uses_render_commit_without_sign_in(client, monkeypatch):
+    from app import version
+
+    sha = "89219b8557fe65bbb114855975d85bd6a03cf766"
+    monkeypatch.setenv("RENDER_GIT_COMMIT", sha)
+    monkeypatch.setenv("RENDER_GIT_BRANCH", "main")
+    monkeypatch.setenv("RENDER_GIT_REPO_SLUG", "Jackkk/links-app")
+    version.get_version_info.cache_clear()
+    try:
+        body = client.get("/api/version").json()
+        assert body["commit"] == sha and body["commit_short"] == "89219b8" and body["commit_source"] == "render"
+        assert body["commit_url"] == f"https://github.com/Jackkk/links-app/commit/{sha}"
+        assert body["version"] == (version.ROOT / "VERSION").read_text().strip()
+        assert client.get("/health").json()["commit"] == sha
+    finally:
+        version.get_version_info.cache_clear()
+
+
+def test_version_is_unknown_without_metadata(client, monkeypatch):
+    from app import version
+
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    monkeypatch.setenv("APP_GIT_COMMIT", "not-a-sha")
+    monkeypatch.setattr(version, "_git", lambda *args: None)
+    version.get_version_info.cache_clear()
+    try:
+        body = client.get("/api/version").json()
+        assert body["commit"] == "unknown" and body["commit_source"] == "unknown" and body["commit_url"] is None
+    finally:
+        version.get_version_info.cache_clear()
 
 
 def test_missing_or_wrong_sign_in_is_401(client):

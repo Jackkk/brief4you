@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { versionApi } from "../api";
 import { useI18n, type Language } from "../i18n";
+import type { VersionInfo } from "../types";
 import LanguageSwitch from "./LanguageSwitch";
 
 // Public pages (no sign-in): /privacy and /terms. Google asks for both before an
@@ -220,6 +222,56 @@ export function LegalFooter() {
   return (
     <footer className="legal-footer muted">
       <a href="/privacy">{t("privacyPolicy")}</a> · <a href="/terms">{t("termsOfUse")}</a>
+      <VersionLine />
     </footer>
+  );
+}
+
+// Two lines, so the website and the server can be compared with each other, with GitHub and with
+// `git rev-parse HEAD`: "Website 1.0.0 · d3ba5ff" (what this page was built from) and "Server 1.0.0 · d3ba5ff"
+// (what the backend runs, reported by Render). Anything not known is shown as such, never guessed.
+function VersionLine() {
+  const { t } = useI18n();
+  const [server, setServer] = useState<VersionInfo | null | "unavailable">(null);
+  useEffect(() => {
+    versionApi.get().then(setServer, () => setServer("unavailable"));
+  }, []);
+  const short = (sha: string) => (sha === "unknown" ? t("versionCommitUnknown") : sha.slice(0, 7));
+  const info = server && server !== "unavailable" ? server : null;
+  const repo = info?.repository ?? null;
+  const commitLink = (sha: string, label: string) =>
+    repo && sha !== "unknown" ? (
+      <a href={`https://github.com/${repo}/commit/${sha}`} target="_blank" rel="noreferrer" title={sha}>
+        {label}
+      </a>
+    ) : (
+      <code title={sha}>{label}</code>
+    );
+  const pageOutdated =
+    !!info && info.commit !== "unknown" && __BUILD_COMMIT__ !== "unknown" && __BUILD_COMMIT__ !== info.commit;
+  return (
+    <span className="version-line">
+      <span>
+        {t("versionWebsite")} {__APP_VERSION__} · {commitLink(__BUILD_COMMIT__, short(__BUILD_COMMIT__))}
+      </span>
+      <span>
+        {t("versionServer")}{" "}
+        {server === null ? (
+          "…"
+        ) : server === "unavailable" ? (
+          t("versionUnavailable")
+        ) : (
+          <>
+            {server.version} · {commitLink(server.commit, short(server.commit))}
+            {server.dirty && ` ${t("versionLocalChanges")}`}
+          </>
+        )}
+      </span>
+      {pageOutdated && (
+        <button type="button" className="link-button" onClick={() => window.location.reload()}>
+          {t("versionReload")}
+        </button>
+      )}
+    </span>
   );
 }

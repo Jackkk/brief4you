@@ -35,7 +35,7 @@ What happens when you share a YouTube video:
 links-app/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py       # FastAPI app: CORS, /health, serves the built UI
+│   │   ├── main.py       # FastAPI app: CORS, /health, /api/version, serves the built UI
 │   │   ├── routes.py     # /api/me, /api/links and /api/prompts endpoints
 │   │   ├── auth_routes.py # sign-in: /api/config, /api/auth/... (web and iPhone)
 │   │   ├── auth.py       # checks the sign-in tokens (Neon JWT, app tokens, old X-API-Key)
@@ -85,7 +85,8 @@ The token is an **app token** (starts with `lk_`, valid 1 year) that the server 
 
 | Method | Path | Body | Result |
 |---|---|---|---|
-| GET | `/health` (no token) | | `{"status":"ok"}` — also used to wake up the server |
+| GET | `/health` (no token) | | `{"status":"ok","version":"1.0.0","commit":"<sha>"}` — also used to wake up the server |
+| GET | `/api/version` (no token) | | which code the server runs: `{"version", "commit", "commit_short", "commit_source", "branch", "dirty", "repository", "commit_url"}` (see *Which version is running?*) |
 | GET | `/api/config` (no token) | | `{"neon_auth_url": "…", "mobile_redirect_uris": ["linksapp://auth"]}` |
 | POST | `/api/auth/session` | header `Authorization: Bearer <Neon JWT>` | `{token, token_type, expires_at, user}` (**401** if the JWT is invalid) |
 | POST | `/api/auth/mobile/authorize` | header Neon JWT + `{redirect_uri, state, code_challenge, code_challenge_method: "S256"}` | `{redirect_url}` (used by `/mobile-login`; **400** if `redirect_uri` is not allowed) |
@@ -562,7 +563,7 @@ Get an app token: sign in on the web page, open the browser's developer tools �
 APP=https://links-app-xxxx.onrender.com
 TOKEN=lk_your-token
 
-curl $APP/health                                                  # {"status":"ok"}
+curl $APP/health                                                  # {"status":"ok","version":…,"commit":…}
 curl -H "Authorization: Bearer $TOKEN" $APP/api/me                # your profile
 curl -H "Authorization: Bearer $TOKEN" $APP/api/links             # your links
 curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
@@ -578,6 +579,34 @@ Share Extension. (The old extension sends the `API_KEY` instead.) When you share
 For a YouTube video the answer already contains the analysis; it takes about 7–15 s (plus up to a minute if the server was asleep), so the extension should wait up to 90 s for the answer.
 
 ---
+
+## Which version is running?
+
+Every page of the website shows two lines at the bottom:
+
+- **Website 1.0.0 · d3ba5ff**: the version of the page in your browser and the Git commit it was built from.
+- **Server 1.0.0 · d3ba5ff**: the version and commit the backend is running. On Render the commit comes from Render itself
+  (`RENDER_GIT_COMMIT`, the commit it deployed), so it is the real one, not a number typed by hand. Click it to open that
+  commit on GitHub.
+
+If both lines show the same commit, the website and the server run the same code. If they differ (an old tab still open
+after a deploy), the footer says so: reload the page. When something can't be known, it says *commit unknown* or
+*Server: version unavailable* instead of guessing. The iPhone app reads the same information from `GET /api/version`.
+
+To compare the three places:
+
+1. **What's deployed:** the *Server* line, or `curl https://links-app-m5g7.onrender.com/api/version` (`commit`).
+2. **What's on GitHub:** the latest commit on the `main` branch of `Jackkk/links-app`
+   (or `git ls-remote personal main` on your computer).
+3. **What's on your computer:** `git rev-parse HEAD` in this folder. A locally running server shows the same commit,
+   plus *(+ uncommitted changes)* when you have edits that aren't committed yet.
+
+The same commit in all three places means they are identical. A new deploy takes a few minutes on Render, so the
+*Server* line changes only once Render shows the deploy as *Live*.
+
+**The version number** (1.0.0) is in the `VERSION` file at the top of the repository. It is a human-friendly label: change it
+by hand when you release something notable (for example 1.1.0 for a new feature, 1.0.1 for a fix), commit, and push. The
+commit next to it is always exact, even if you forget to change the number.
 
 ## Good to know about the free tier
 
