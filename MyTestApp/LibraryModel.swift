@@ -71,6 +71,71 @@ final class LibraryModel {
         }
     }
 
+    // MARK: - PDF documents
+
+    /// Where a PDF import is: sending the file (0…1, when known) or waiting for the server.
+    enum ImportStep: Equatable {
+        case uploading(Double?)
+        case fetching
+    }
+
+    private(set) var importStep: ImportStep?
+    /// The PDF being downloaded to be shown, and the copy shown in the viewer.
+    private(set) var openingDocumentID: String?
+    var documentPreview: URL?
+
+    /// Imports a PDF picked on the iPhone (already copied to a private temporary file, deleted here).
+    func importPDF(file: URL, filename: String, projectIDs: [String], _ app: AppModel) async throws {
+        importStep = .uploading(nil)
+        defer {
+            importStep = nil
+            DocumentFiles.remove(file)
+        }
+        let result = try await LinksAPI.importPDF(file: file, filename: filename, projectIDs: projectIDs) { [weak self] fraction in
+            Task { @MainActor in
+                if case .uploading = self?.importStep { self?.importStep = .uploading(fraction) }
+            }
+        }
+        await imported(result, projectIDs: projectIDs, app)
+    }
+
+    /// Asks the server to fetch the PDF at this address.
+    func importPDF(address: String, projectIDs: [String], _ app: AppModel) async throws {
+        importStep = .fetching
+        defer { importStep = nil }
+        let result = try await LinksAPI.importPDF(address: address, projectIDs: projectIDs)
+        await imported(result, projectIDs: projectIDs, app)
+    }
+
+    /// Shows the new PDF at the top and starts its summary (the import doesn't make one).
+    private func imported(_ result: LinksAPI.ImportResult, projectIDs: [String], _ app: AppModel) async {
+        let link = result.link
+        error = nil
+        links.removeAll { $0.id == link.id }
+        links.insert(link, at: 0)
+        highlightedID = link.id
+        expandedIDs.insert(link.id)
+        notice = result.isNew ? nil : L("You had already imported this PDF: here it is.")
+        if !projectIDs.isEmpty {
+            Task { await app.projects.load(app) }
+        }
+        if link.analysisStatus != .done, link.analysis?.sections.isEmpty ?? true {
+            Task { await analyze(link, app) }
+        }
+    }
+
+    /// Downloads the stored PDF (with the sign-in token) and shows it in the system viewer.
+    func openDocument(_ link: SavedLink, _ app: AppModel) async {
+        guard openingDocumentID == nil else { return }
+        openingDocumentID = link.id
+        defer { openingDocumentID = nil }
+        do {
+            documentPreview = try await LinksAPI.downloadDocument(link)
+        } catch {
+            self.error = app.handle(error)
+        }
+    }
+
     func analyze(_ link: SavedLink, _ app: AppModel) async {
         analyzingIDs.insert(link.id)
         defer { analyzingIDs.remove(link.id) }

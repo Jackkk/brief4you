@@ -7,6 +7,7 @@ struct LibraryView: View {
 
     @State private var url = ""
     @State private var title = ""
+    @State private var isImportingPDF = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case url, title }
@@ -41,7 +42,7 @@ struct LibraryView: View {
                 .foregroundStyle(Theme.muted)
             }
         } else if library.links.isEmpty {
-            Text(L("No links yet. Share a video from your phone or add one above."))
+            Text(L("No links yet. Share a video from your phone, or add a link or a PDF above."))
                 .foregroundStyle(Theme.muted)
         } else {
             linkList
@@ -75,8 +76,19 @@ struct LibraryView: View {
                 .buttonStyle(.primary)
                 .disabled(library.isAdding || url.trimmingCharacters(in: .whitespaces).isEmpty)
                 .accessibilityIdentifier("addLinkButton")
+            Button {
+                isImportingPDF = true
+            } label: {
+                Label(L("Add a PDF"), systemImage: "doc.badge.plus")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.web(.secondary, small: false))
+            .accessibilityIdentifier("addPDFButton")
         }
         .card()
+        .sheet(isPresented: $isImportingPDF) {
+            PDFImportSheet()
+        }
     }
 
     private var linkList: some View {
@@ -123,7 +135,9 @@ struct LinkRow: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     titleView
-                    if let title = link.title, !title.isEmpty, let url = link.url {
+                    if let document = link.document, link.isPDF {
+                        documentInfo(document)
+                    } else if let title = link.title, !title.isEmpty, let url = link.url {
                         Text(url)
                             .font(.footnote)
                             .foregroundStyle(Theme.muted)
@@ -157,7 +171,8 @@ struct LinkRow: View {
             AnalysisBlock(
                 link: link,
                 isAnalyzing: library.analyzingIDs.contains(link.id),
-                canForceAnalysis: model.isAdmin,
+                // The owner of a PDF can ask for a new summary at any time (pdf-api-contract §4).
+                canForceAnalysis: model.isAdmin || link.isPDF,
                 isExpanded: Binding(
                     get: { library.expandedIDs.contains(link.id) },
                     set: { open in
@@ -170,13 +185,18 @@ struct LinkRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(highlight ? Theme.highlight : .white)
-        .confirmationDialog(L("Delete this link?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+        .confirmationDialog(link.isPDF ? L("Delete this PDF?") : L("Delete this link?"),
+                            isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(L("Delete"), role: .destructive) {
                 Task { await library.delete(link, model) }
             }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text(link.url ?? "")
+            if link.isPDF {
+                Text(L("\(link.displayName) will also be deleted from your private storage."))
+            } else {
+                Text(link.url ?? "")
+            }
         }
         .sheet(isPresented: $isEditingProjects) {
             LinkProjectsSheet(link: link)
@@ -208,13 +228,58 @@ struct LinkRow: View {
 
     @ViewBuilder
     private var titleView: some View {
-        let text = Text(link.title.flatMap { $0.isEmpty ? nil : $0 } ?? link.url ?? "")
+        let text = Text(link.displayName)
             .fontWeight(.semibold)
             .foregroundStyle(Theme.accent)
-        if let address = link.url, let url = URL(string: address) {
+        if link.isPDF {
+            // The stored file is private: it is downloaded with the sign-in token, then shown.
+            Button {
+                Task { await library.openDocument(link, model) }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    text.multilineTextAlignment(.leading)
+                    if library.openingDocumentID == link.id {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(library.openingDocumentID != nil)
+            .accessibilityHint(L("Opens the PDF"))
+            .accessibilityIdentifier("openDocument")
+        } else if let address = link.url, let url = URL(string: address) {
             Link(destination: url) { text.multilineTextAlignment(.leading) }
         } else {
             text
+        }
+    }
+
+    /// "PDF · 12 pages · 1.4 MB", where it came from, and what could be read.
+    private func documentInfo(_ document: SavedLink.Document) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Badge(text: L("PDF"))
+                Text(DocumentText.size(document))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(.vertical, 2)
+            if let source = document.sourceURL, !source.isEmpty {
+                Text(source)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+            } else if let name = document.filename, name != link.displayName {
+                Text(name)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+            }
+            if let reading = DocumentText.reading(document) {
+                Text(reading)
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
         }
     }
 
@@ -226,6 +291,43 @@ struct LinkRow: View {
             try? await Task.sleep(for: .milliseconds(300))
             withAnimation(.easeOut(duration: 2.5)) { highlight = false }
         }
+    }
+}
+
+/// How a PDF is described in the lists.
+enum DocumentText {
+    /// "12 pages · 1.4 MB"
+    static func size(_ document: SavedLink.Document) -> String {
+        var parts: [String] = []
+        if let pages = document.pageCount {
+            parts.append(pages == 1 ? L("1 page") : L("\(pages) pages"))
+        }
+        if let bytes = document.sizeBytes {
+            parts.append(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Scanned pages, or text kept only from the first pages; nil for an ordinary PDF.
+    static func reading(_ document: SavedLink.Document) -> String? {
+        var lines: [String] = []
+        switch document.textLayer {
+        case "none": lines.append(L("Scanned PDF (page images, no text layer)."))
+        case "partial":
+            let pages = document.pagesWithoutText ?? 0
+            lines.append(pages == 1
+                ? L("1 page is a scanned image.")
+                : L("\(pages) pages are scanned images."))
+        default: break
+        }
+        if document.textTruncated {
+            if let read = document.pagesRead, let total = document.pageCount, read < total {
+                lines.append(L("Text kept from the first \(read) of \(total) pages."))
+            } else {
+                lines.append(L("Very long text: only its beginning was kept."))
+            }
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 }
 
@@ -265,7 +367,7 @@ private struct LinkProjectsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(link.title.flatMap { $0.isEmpty ? nil : $0 } ?? link.url ?? "")
+                    Text(link.displayName)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.text)
                     if let error = projects.error {

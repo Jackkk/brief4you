@@ -25,7 +25,7 @@ final class ProjectsUITests: MockUITestCase {
 
         // Nothing analysed yet: no button, just a hint.
         let generate = app.buttons["generateSummaryButton"]
-        XCTAssertTrue(app.staticTexts["Add analysed videos to this project to generate a summary."].exists)
+        XCTAssertTrue(app.staticTexts["Add analysed videos or documents to this project to generate a summary."].exists)
         XCTAssertFalse(generate.exists)
 
         addVideos(app, ["Intro to Large Language Models", "SwiftUI documentation"])

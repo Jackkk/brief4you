@@ -1,6 +1,23 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ and %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ and %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ et %@"
+          }
+        }
+      }
+    },
     "%@ didn't answer in time, so it may already have billed that step. Retrying sends it again and may be billed a second time. Work already saved is reused.": {
       "extractionState": "manual",
       "localizations": {
@@ -69,6 +86,40 @@
         }
       }
     },
+    "%@ ticked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ticked."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ cochés."
+          }
+        }
+      }
+    },
+    "%@ will also be deleted from your private storage.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ will also be deleted from your private storage."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sera aussi supprimé de votre stockage privé."
+          }
+        }
+      }
+    },
     "%@: about %lld words a minute": {
       "extractionState": "manual",
       "localizations": {
@@ -120,6 +171,40 @@
         }
       }
     },
+    "%lld documents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld documents"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld documents"
+          }
+        }
+      }
+    },
+    "%lld documents ticked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld documents ticked."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld documents cochés."
+          }
+        }
+      }
+    },
     "%lld min": {
       "extractionState": "manual",
       "localizations": {
@@ -150,6 +235,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld sur %lld"
+          }
+        }
+      }
+    },
+    "%lld pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pages"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pages"
+          }
+        }
+      }
+    },
+    "%lld pages are scanned images.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pages are scanned images."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pages sont des images scannées."
           }
         }
       }
@@ -222,6 +341,40 @@
         }
       }
     },
+    "1 document": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 document"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 document"
+          }
+        }
+      }
+    },
+    "1 document ticked.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 document ticked."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 document coché."
+          }
+        }
+      }
+    },
     "1 is the voice's normal pace. A slower voice makes a longer podcast.": {
       "extractionState": "manual",
       "localizations": {
@@ -235,6 +388,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 est le rythme normal de la voix. Une voix plus lente donne un podcast plus long."
+          }
+        }
+      }
+    },
+    "1 page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 page"
+          }
+        }
+      }
+    },
+    "1 page is a scanned image.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 page is a scanned image."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 page est une image scannée."
           }
         }
       }
@@ -290,19 +477,36 @@
         }
       }
     },
-    "A podcast is made from the videos of a project. Create a project first.": {
+    "A PDF from Files, iCloud Drive or another storage app.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A podcast is made from the videos of a project. Create a project first."
+            "value": "A PDF from Files, iCloud Drive or another storage app."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un podcast est créé à partir des vidéos d’un projet. Créez d’abord un projet."
+            "value": "Un PDF de Fichiers, d’iCloud Drive ou d’une autre app de stockage."
+          }
+        }
+      }
+    },
+    "A podcast is made from the videos and documents of a project. Create a project first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A podcast is made from the videos and documents of a project. Create a project first."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un podcast est créé à partir des vidéos et documents d’un projet. Créez d’abord un projet."
           }
         }
       }
@@ -392,19 +596,53 @@
         }
       }
     },
-    "Add analysed videos to this project to generate a summary.": {
+    "Add a PDF": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add analysed videos to this project to generate a summary."
+            "value": "Add a PDF"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajoutez des vidéos analysées à ce projet pour générer une synthèse."
+            "value": "Ajouter un PDF"
+          }
+        }
+      }
+    },
+    "Add analysed videos or documents to this project to generate a summary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add analysed videos or documents to this project to generate a summary."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez des vidéos ou documents analysés à ce projet pour générer un résumé."
+          }
+        }
+      }
+    },
+    "Add from library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add from library"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter depuis la bibliothèque"
           }
         }
       }
@@ -507,23 +745,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajouter à des projets"
-          }
-        }
-      }
-    },
-    "Add videos": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add videos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter des vidéos"
           }
         }
       }
@@ -817,19 +1038,36 @@
         }
       }
     },
-    "Choose a project, tick the videos to talk about, then pick the voices and the length.": {
+    "Choose a PDF…": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a project, tick the videos to talk about, then pick the voices and the length."
+            "value": "Choose a PDF…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choisissez un projet, cochez les vidéos à aborder, puis choisissez les voix et la durée."
+            "value": "Choisir un PDF…"
+          }
+        }
+      }
+    },
+    "Choose a project, tick the videos and documents to talk about, then pick the voices and the length.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a project, tick the videos and documents to talk about, then pick the voices and the length."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez un projet, cochez les vidéos et documents à aborder, puis choisissez les voix et la durée."
           }
         }
       }
@@ -1225,6 +1463,23 @@
         }
       }
     },
+    "Delete this PDF?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this PDF?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer ce PDF ?"
+          }
+        }
+      }
+    },
     "Delete this link?": {
       "extractionState": "manual",
       "localizations": {
@@ -1412,6 +1667,23 @@
         }
       }
     },
+    "Enter a full web address, starting with https://": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a full web address, starting with https://"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez une adresse web complète, commençant par https://"
+          }
+        }
+      }
+    },
     "Estimate at list prices, not an invoice.": {
       "extractionState": "manual",
       "localizations": {
@@ -1480,19 +1752,19 @@
         }
       }
     },
-    "Every video of your library is already in this project.": {
+    "Everything in your library is already in this project.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every video of your library is already in this project."
+            "value": "Everything in your library is already in this project."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toutes les vidéos de votre bibliothèque sont déjà dans ce projet."
+            "value": "Tout le contenu de votre bibliothèque est déjà dans ce projet."
           }
         }
       }
@@ -1561,6 +1833,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avancer de 15 secondes"
+          }
+        }
+      }
+    },
+    "From a web address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From a web address"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depuis une adresse web"
+          }
+        }
+      }
+    },
+    "From this iPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From this iPhone"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depuis cet iPhone"
           }
         }
       }
@@ -1684,6 +1990,23 @@
         }
       }
     },
+    "Import": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer"
+          }
+        }
+      }
+    },
     "Instruction for Gemini, e.g. List the 3 most memorable quotes of the video.": {
       "extractionState": "manual",
       "localizations": {
@@ -1731,6 +2054,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il est supprimé du serveur et de cet iPhone."
+          }
+        }
+      }
+    },
+    "It will be added to the project “%@”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It will be added to the project “%@”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il sera ajouté au projet « %@ »."
           }
         }
       }
@@ -2007,6 +2347,23 @@
         }
       }
     },
+    "No AI summary yet: its text will be used.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No AI summary yet: its text will be used."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore de résumé IA : son texte sera utilisé."
+          }
+        }
+      }
+    },
     "No URL found": {
       "extractionState": "manual",
       "localizations": {
@@ -2041,19 +2398,19 @@
         }
       }
     },
-    "No links yet. Share a video from your phone or add one above.": {
+    "No links yet. Share a video from your phone, or add a link or a PDF above.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No links yet. Share a video from your phone or add one above."
+            "value": "No links yet. Share a video from your phone, or add a link or a PDF above."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun lien pour l’instant. Partagez une vidéo depuis votre téléphone ou ajoutez-en une ci-dessus."
+            "value": "Aucun lien pour l’instant. Partagez une vidéo depuis votre téléphone, ou ajoutez un lien ou un PDF ci-dessus."
           }
         }
       }
@@ -2143,53 +2500,19 @@
         }
       }
     },
-    "No summary yet. Generate one from the analyses of the videos in this project.": {
+    "No summary yet. Generate one from the analyses of the videos and documents in this project.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No summary yet. Generate one from the analyses of the videos in this project."
+            "value": "No summary yet. Generate one from the analyses of the videos and documents in this project."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pas encore de synthèse. Générez-en une à partir des analyses des vidéos de ce projet."
-          }
-        }
-      }
-    },
-    "No videos in this project yet. Add some from your library, or when you share a video.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No videos in this project yet. Add some from your library, or when you share a video."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucune vidéo dans ce projet pour l’instant. Ajoutez-en depuis votre bibliothèque, ou en partageant une vidéo."
-          }
-        }
-      }
-    },
-    "No videos in this project yet. Add some in the Projects tab, or when you share a video.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No videos in this project yet. Add some in the Projects tab, or when you share a video."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucune vidéo dans ce projet pour l’instant. Ajoutez-en dans l’onglet Projets, ou en partageant une vidéo."
+            "value": "Pas encore de résumé. Générez-en un à partir des analyses des vidéos et documents de ce projet."
           }
         }
       }
@@ -2292,6 +2615,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non enregistré"
+          }
+        }
+      }
+    },
+    "Nothing here can be used yet: videos need an AI analysis, and scanned PDFs need their summary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing here can be used yet: videos need an AI analysis, and scanned PDFs need their summary."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n’est encore utilisable : les vidéos ont besoin d’une analyse IA, et les PDF scannés de leur résumé."
+          }
+        }
+      }
+    },
+    "Nothing in this project yet. Add videos or PDFs from your library, import a PDF, or share a video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing in this project yet. Add videos or PDFs from your library, import a PDF, or share a video."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien dans ce projet pour l’instant. Ajoutez des vidéos ou des PDF de votre bibliothèque, importez un PDF ou partagez une vidéo."
+          }
+        }
+      }
+    },
+    "Nothing in this project yet. Add videos or PDFs in the Projects tab, or share a video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing in this project yet. Add videos or PDFs in the Projects tab, or share a video."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien dans ce projet pour l’instant. Ajoutez des vidéos ou des PDF dans l’onglet Projets, ou partagez une vidéo."
           }
         }
       }
@@ -2411,6 +2785,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrez My Test App pour vous connecter."
+          }
+        }
+      }
+    },
+    "Opens the PDF": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the PDF"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre le PDF"
+          }
+        }
+      }
+    },
+    "PDF": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        }
+      }
+    },
+    "PDF storage isn't set up on the server yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF storage isn't set up on the server yet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le stockage des PDF n’est pas encore configuré sur le serveur."
+          }
+        }
+      }
+    },
+    "PDF: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF : %@"
           }
         }
       }
@@ -2619,6 +3061,23 @@
         }
       }
     },
+    "Preparing the file…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the file…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation du fichier…"
+          }
+        }
+      }
+    },
     "Profile": {
       "extractionState": "manual",
       "localizations": {
@@ -2768,6 +3227,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réanalyser"
+          }
+        }
+      }
+    },
+    "Reading the PDF and asking Gemini… (up to a minute)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the PDF and asking Gemini… (up to a minute)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture du PDF et interrogation de Gemini… (jusqu’à une minute)"
+          }
+        }
+      }
+    },
+    "Reading the PDF and its scanned pages… (up to a minute)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the PDF and its scanned pages… (up to a minute)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecture du PDF et de ses pages scannées… (jusqu’à une minute)"
           }
         }
       }
@@ -3095,6 +3588,40 @@
         }
       }
     },
+    "Scanned PDF (page images, no text layer).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanned PDF (page images, no text layer)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF scanné (images de pages, sans texte)."
+          }
+        }
+      }
+    },
+    "Scanned PDF without a summary: summarise it first in the Links tab.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanned PDF without a summary: summarise it first in the Links tab."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF scanné sans résumé : résumez-le d’abord dans l’onglet Liens."
+          }
+        }
+      }
+    },
     "Script of about %lld words, read at about %lld words a minute.": {
       "extractionState": "manual",
       "localizations": {
@@ -3159,6 +3686,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Titre de la section, ex. Citations clés"
+          }
+        }
+      }
+    },
+    "Sending the PDF…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending the PDF…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoi du PDF…"
           }
         }
       }
@@ -3520,6 +4064,57 @@
         }
       }
     },
+    "Summary failed: can't be used": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summary failed: can't be used"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échec du résumé : inutilisable"
+          }
+        }
+      }
+    },
+    "Text kept from the first %lld of %lld pages.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text kept from the first %lld of %lld pages."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte conservé pour les %lld premières pages sur %lld."
+          }
+        }
+      }
+    },
+    "The analyses were long, so each one was shortened before writing this summary.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The analyses were long, so each one was shortened before writing this summary."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les analyses étaient longues : chacune a été raccourcie avant la rédaction de ce résumé."
+          }
+        }
+      }
+    },
     "The analysis came back empty.": {
       "extractionState": "manual",
       "localizations": {
@@ -3656,6 +4251,40 @@
         }
       }
     },
+    "The server couldn't download this PDF. Check the address and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server couldn't download this PDF. Check the address and try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur n’a pas pu télécharger ce PDF. Vérifiez l’adresse et réessayez."
+          }
+        }
+      }
+    },
+    "The server couldn't store the PDF. Nothing was saved. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server couldn't store the PDF. Nothing was saved. Try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur n’a pas pu stocker le PDF. Rien n’a été enregistré. Réessayez."
+          }
+        }
+      }
+    },
     "The server didn't answer within %lld seconds. It may still be waking up. Try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -3686,6 +4315,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le serveur n’a pas donné d’estimation."
+          }
+        }
+      }
+    },
+    "The server downloads the PDF and keeps its own copy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server downloads the PDF and keeps its own copy."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur télécharge le PDF et en garde sa propre copie."
+          }
+        }
+      }
+    },
+    "The server is downloading the PDF…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server is downloading the PDF…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur télécharge le PDF…"
           }
         }
       }
@@ -3758,19 +4421,36 @@
         }
       }
     },
-    "The video analyses were long, so each one was shortened before writing this summary.": {
+    "The upload failed. Try again.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The video analyses were long, so each one was shortened before writing this summary."
+            "value": "The upload failed. Try again."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les analyses des vidéos étaient longues : chacune a été raccourcie avant de rédiger cette synthèse."
+            "value": "L’envoi a échoué. Réessayez."
+          }
+        }
+      }
+    },
+    "The videos and documents stay in your library. Only the project and its summary are deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The videos and documents stay in your library. Only the project and its summary are deleted."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les vidéos et documents restent dans votre bibliothèque. Seuls le projet et son résumé sont supprimés."
           }
         }
       }
@@ -3788,23 +4468,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Les vidéos n’ont pas assez de matière pour cette durée."
-          }
-        }
-      }
-    },
-    "The videos stay in your library. Only the project and its summary are deleted.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The videos stay in your library. Only the project and its summary are deleted."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les vidéos restent dans votre bibliothèque. Seuls le projet et sa synthèse sont supprimés."
           }
         }
       }
@@ -3860,6 +4523,159 @@
         }
       }
     },
+    "This PDF has no pages.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF has no pages."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce PDF n’a aucune page."
+          }
+        }
+      }
+    },
+    "This PDF is damaged or invalid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF is damaged or invalid."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce PDF est endommagé ou invalide."
+          }
+        }
+      }
+    },
+    "This PDF is long: Gemini read a shortened version of every page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF is long: Gemini read a shortened version of every page."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce PDF est long : Gemini a lu une version raccourcie de chaque page."
+          }
+        }
+      }
+    },
+    "This PDF is protected by a password, so it can't be read. Remove the password and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF is protected by a password, so it can't be read. Remove the password and try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce PDF est protégé par un mot de passe et ne peut pas être lu. Retirez le mot de passe et réessayez."
+          }
+        }
+      }
+    },
+    "This PDF is too complex to read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF is too complex to read."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce PDF est trop complexe à lire."
+          }
+        }
+      }
+    },
+    "This PDF is too large for the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF is too large for the server."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce PDF est trop volumineux pour le serveur."
+          }
+        }
+      }
+    },
+    "This address can't be used. Use a public https:// address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This address can't be used. Use a public https:// address."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette adresse ne peut pas être utilisée. Utilisez une adresse publique en https://."
+          }
+        }
+      }
+    },
+    "This address redirects too many times.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This address redirects too many times."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette adresse redirige trop de fois."
+          }
+        }
+      }
+    },
+    "This isn't a PDF file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This isn't a PDF file."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n’est pas un fichier PDF."
+          }
+        }
+      }
+    },
     "This link or project no longer exists. Refresh and try again.": {
       "extractionState": "manual",
       "localizations": {
@@ -3873,6 +4689,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ce lien ou ce projet n’existe plus. Actualisez et réessayez."
+          }
+        }
+      }
+    },
+    "This server can't import PDFs yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This server can't import PDFs yet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce serveur ne peut pas encore importer de PDF."
+          }
+        }
+      }
+    },
+    "This summary leaves out %lld scanned pages: the PDF is too large for Gemini to read its page images, so only its text was used.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This summary leaves out %lld scanned pages: the PDF is too large for Gemini to read its page images, so only its text was used."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce résumé laisse de côté %lld pages scannées : le PDF est trop volumineux pour que Gemini lise les images de ses pages, seul son texte a donc été utilisé."
+          }
+        }
+      }
+    },
+    "This summary leaves out 1 scanned page: the PDF is too large for Gemini to read its page images, so only its text was used.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This summary leaves out 1 scanned page: the PDF is too large for Gemini to read its page images, so only its text was used."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce résumé laisse de côté 1 page scannée : le PDF est trop volumineux pour que Gemini lise les images de ses pages, seul son texte a donc été utilisé."
           }
         }
       }
@@ -3924,6 +4791,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tout cocher"
+          }
+        }
+      }
+    },
+    "Tick at least one video or document.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tick at least one video or document."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cochez au moins une vidéo ou un document."
           }
         }
       }
@@ -4081,6 +4965,23 @@
         }
       }
     },
+    "Very long text: only its beginning was kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Very long text: only its beginning was kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte très long : seul son début a été conservé."
+          }
+        }
+      }
+    },
     "Videos": {
       "extractionState": "manual",
       "localizations": {
@@ -4098,19 +4999,19 @@
         }
       }
     },
-    "Videos or their analyses changed since this summary was written. Update it to include them.": {
+    "Videos and documents": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Videos or their analyses changed since this summary was written. Update it to include them."
+            "value": "Videos and documents"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Des vidéos ou leurs analyses ont changé depuis cette synthèse. Mettez-la à jour pour les inclure."
+            "value": "Vidéos et documents"
           }
         }
       }
@@ -4128,6 +5029,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Les vidéos déjà analysées dans votre langue ne sont pas décomptées."
+          }
+        }
+      }
+    },
+    "Videos, documents or their analyses changed since this summary was written. Update it to include them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos, documents or their analyses changed since this summary was written. Update it to include them."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Des vidéos, des documents ou leurs analyses ont changé depuis la rédaction de ce résumé. Mettez-le à jour pour les inclure."
           }
         }
       }
@@ -4353,6 +5271,23 @@
         }
       }
     },
+    "You had already imported this PDF: here it is.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You had already imported this PDF: here it is."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous aviez déjà importé ce PDF : le voici."
+          }
+        }
+      }
+    },
     "You have no projects yet. Create one to group videos and get a combined summary.": {
       "extractionState": "manual",
       "localizations": {
@@ -4366,6 +5301,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vous n’avez pas encore de projet. Créez-en un pour regrouper des vidéos et obtenir une synthèse commune."
+          }
+        }
+      }
+    },
+    "Your PDFs are private: they are kept in your own storage and only you can open them. After the import, Gemini writes a summary, as for a video.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your PDFs are private: they are kept in your own storage and only you can open them. After the import, Gemini writes a summary, as for a video."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos PDF sont privés : ils sont conservés dans votre propre stockage et vous seul pouvez les ouvrir. Après l’import, Gemini rédige un résumé, comme pour une vidéo."
           }
         }
       }
@@ -4421,36 +5373,36 @@
         }
       }
     },
-    "from %lld videos": {
+    "from %lld sources": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "from %lld videos"
+            "value": "from %lld sources"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "à partir de %lld vidéos"
+            "value": "à partir de %lld sources"
           }
         }
       }
     },
-    "from 1 video": {
+    "from 1 source": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "from 1 video"
+            "value": "from 1 source"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "à partir d’1 vidéo"
+            "value": "à partir d’1 source"
           }
         }
       }
@@ -4468,6 +5420,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "https://…"
+          }
+        }
+      }
+    },
+    "https://…/document.pdf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://…/document.pdf"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://…/document.pdf"
+          }
+        }
+      }
+    },
+    "page images read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "page images read"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "images des pages lues"
           }
         }
       }

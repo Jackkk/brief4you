@@ -299,12 +299,12 @@ nonisolated enum LinksAPI {
     }
 
     /// The machine-readable reason of an error, e.g. {"detail": "…", "code": "budget_exhausted"}.
-    private static func serverCode(_ data: Data) -> String? {
+    static func serverCode(_ data: Data) -> String? {
         (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["code"] as? String
     }
 
     /// FastAPI errors: {"detail": "text"} or {"detail": [{"msg": "text"}, …]}.
-    private static func serverDetail(_ data: Data) -> String? {
+    static func serverDetail(_ data: Data) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         if let text = object["detail"] as? String { return text }
         if let list = object["detail"] as? [[String: Any]], let message = list.first?["msg"] as? String {

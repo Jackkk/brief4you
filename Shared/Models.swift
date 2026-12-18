@@ -13,9 +13,76 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
     let analysis: Analysis?
     /// The projects this link belongs to (empty when in none, or with an older server).
     let projectIDs: [String]
+    /// What was saved (pdf-api-contract v1.1). Older servers don't send it: guessed from the address.
+    let sourceType: SourceType
+    /// The stored PDF's details; nil for videos and web pages.
+    let document: Document?
 
     enum AnalysisStatus: String, Sendable {
         case none, done, error
+    }
+
+    enum SourceType: String, Sendable {
+        case web, youtube, pdf
+    }
+
+    /// `document` of a PDF item: the file kept privately on the server.
+    struct Document: Decodable, Sendable, Equatable {
+        var filename: String?
+        /// The address it was imported from; nil when it came from the device.
+        var sourceURL: String?
+        var sizeBytes: Int?
+        var pageCount: Int?
+        var pagesRead: Int?
+        var pagesWithoutText: Int?
+        var textChars: Int?
+        var textTruncated = false
+        var analysisInputTruncated = false
+        /// "full", "partial" (some scanned pages) or "none" (scanned / image-only).
+        var textLayer: String?
+        /// How the last good analysis was made: "text" or "pages" (Gemini reading the page images).
+        var analysisMode: String?
+        /// Scanned pages the last analysis couldn't read.
+        var analysisPagesNotCovered = 0
+
+        enum CodingKeys: String, CodingKey {
+            case filename
+            case sourceURL = "source_url"
+            case sizeBytes = "size_bytes"
+            case pageCount = "page_count"
+            case pagesRead = "pages_read"
+            case pagesWithoutText = "pages_without_text"
+            case textChars = "text_chars"
+            case textTruncated = "text_truncated"
+            case analysisInputTruncated = "analysis_input_truncated"
+            case textLayer = "text_layer"
+            case analysisMode = "analysis_mode"
+            case analysisPagesNotCovered = "analysis_pages_not_covered"
+        }
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            func int(_ key: CodingKeys) -> Int? { (try? container.decodeIfPresent(Int.self, forKey: key)) ?? nil }
+            func text(_ key: CodingKeys) -> String? { (try? container.decodeIfPresent(String.self, forKey: key)) ?? nil }
+            func flag(_ key: CodingKeys) -> Bool { ((try? container.decodeIfPresent(Bool.self, forKey: key)) ?? nil) ?? false }
+            filename = text(.filename)
+            sourceURL = text(.sourceURL)
+            sizeBytes = int(.sizeBytes)
+            pageCount = int(.pageCount)
+            pagesRead = int(.pagesRead)
+            pagesWithoutText = int(.pagesWithoutText)
+            textChars = int(.textChars)
+            textTruncated = flag(.textTruncated)
+            analysisInputTruncated = flag(.analysisInputTruncated)
+            textLayer = text(.textLayer)
+            analysisMode = text(.analysisMode)
+            analysisPagesNotCovered = int(.analysisPagesNotCovered) ?? 0
+        }
+
+        /// True when the PDF has text a podcast can use even without an analysis.
+        var hasText: Bool { (textChars ?? 0) > 0 && textLayer != "none" }
     }
 
     struct Analysis: Decodable, Sendable {
@@ -63,6 +130,8 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
         case analysisError = "analysis_error"
         case analysis
         case projectIDs = "project_ids"
+        case sourceType = "source_type"
+        case document
     }
 
     init(from decoder: Decoder) throws {
@@ -81,11 +150,53 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
         analysisError = try? container.decodeIfPresent(String.self, forKey: .analysisError)
         analysis = try? container.decodeIfPresent(Analysis.self, forKey: .analysis)
         projectIDs = ServerID.list(container, .projectIDs)
+        document = (try? container.decodeIfPresent(Document.self, forKey: .document)) ?? nil
+        let type = ((try? container.decodeIfPresent(String.self, forKey: .sourceType)) ?? nil).flatMap(SourceType.init(rawValue:))
+        sourceType = type ?? (document != nil ? .pdf : ((url ?? "").isYouTubeURL ? .youtube : .web))
     }
 
     /// Text of the error, or a generic one if the server didn't say.
     var errorReason: String {
         analysisError.flatMap { $0.isEmpty ? nil : $0 } ?? L("unknown error")
+    }
+
+    var isPDF: Bool { sourceType == .pdf }
+
+    /// The title, else the PDF's file name, else the address.
+    var displayName: String {
+        if let title, !title.isEmpty { return title }
+        if isPDF, let name = document?.filename, !name.isEmpty { return name }
+        return url ?? ""
+    }
+
+    /// Same rule as the server (pdf-api-contract §6): an analysis, or for a PDF its extracted text.
+    var canFeedPodcast: Bool {
+        analysisStatus == .done
+            || (analysis.map { !$0.sections.isEmpty } ?? false)
+            || (isPDF && document?.hasText == true)
+    }
+}
+
+/// "2 videos", "1 document", "2 videos and 1 document" (links that aren't PDFs count as videos).
+nonisolated enum SourceText {
+    static func items(videos: Int, documents: Int) -> String {
+        let videoText = videos == 1 ? L("1 video") : L("\(videos) videos")
+        let documentText = documents == 1 ? L("1 document") : L("\(documents) documents")
+        if documents == 0 { return videoText }
+        if videos == 0 { return documentText }
+        return L("\(videoText) and \(documentText)")
+    }
+
+    static func items(_ links: [SavedLink]) -> String {
+        let documents = links.filter(\.isPDF).count
+        return items(videos: links.count - documents, documents: documents)
+    }
+
+    /// "2 videos ticked.", "1 document ticked.", "1 video and 1 document ticked."
+    static func ticked(videos: Int, documents: Int) -> String {
+        if documents == 0 { return videos == 1 ? L("1 video ticked.") : L("\(videos) videos ticked.") }
+        if videos == 0 { return documents == 1 ? L("1 document ticked.") : L("\(documents) documents ticked.") }
+        return L("\(items(videos: videos, documents: documents)) ticked.")
     }
 }
 

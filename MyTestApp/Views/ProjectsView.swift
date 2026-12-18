@@ -91,7 +91,7 @@ private struct ProjectListView: View {
                         .foregroundStyle(Theme.accent)
                         .multilineTextAlignment(.leading)
                     HStack(spacing: 8) {
-                        Text(ProjectText.counts(project))
+                        Text(ProjectText.counts(project, links: model.library.links))
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
                         SummaryBadge(project: project)
@@ -134,6 +134,7 @@ private struct ProjectDetailView: View {
     @State private var newName = ""
     @State private var confirmDelete = false
     @State private var isAddingVideos = false
+    @State private var isImportingPDF = false
     @FocusState private var isNameFocused: Bool
 
     private var links: [SavedLink] {
@@ -166,20 +167,32 @@ private struct ProjectDetailView: View {
             onGenerate: { Task { await projects.generateSummary(project, model) } }
         )
 
-        HStack {
-            Text(L("Videos"))
+        if let error = library.error {
+            ErrorBanner(message: error) { library.error = nil }
+        }
+
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("Videos and documents"))
                 .font(.headline)
-            Spacer()
-            Button(L("Add videos")) { isAddingVideos = true }
+            HStack(spacing: 8) {
+                Button(L("Add from library")) { isAddingVideos = true }
+                    .buttonStyle(.web(.secondary, small: true))
+                    .disabled(library.links.isEmpty)
+                    .accessibilityIdentifier("addVideosButton")
+                Button {
+                    isImportingPDF = true
+                } label: {
+                    Label(L("Add a PDF"), systemImage: "doc.badge.plus")
+                }
                 .buttonStyle(.web(.secondary, small: true))
-                .disabled(library.links.isEmpty)
-                .accessibilityIdentifier("addVideosButton")
+                .accessibilityIdentifier("addPDFButton")
+            }
         }
         .padding(.top, 4)
 
         if links.isEmpty {
             Text(library.hasLoaded
-                 ? L("No videos in this project yet. Add some from your library, or when you share a video.")
+                 ? L("Nothing in this project yet. Add videos or PDFs from your library, import a PDF, or share a video.")
                  : L("Loading…"))
                 .foregroundStyle(Theme.muted)
         } else {
@@ -200,6 +213,9 @@ private struct ProjectDetailView: View {
             .task(id: project.id) { await projects.refresh(project.id, model) }
             .sheet(isPresented: $isAddingVideos) {
                 AddVideosSheet(project: project, projects: projects, library: library)
+            }
+            .sheet(isPresented: $isImportingPDF) {
+                PDFImportSheet(project: project)
             }
     }
 
@@ -227,7 +243,7 @@ private struct ProjectDetailView: View {
                 Text(project.name)
                     .font(.title3.bold())
                     .accessibilityIdentifier("projectTitle")
-                Text(ProjectText.counts(project))
+                Text(ProjectText.counts(project, links: library.links))
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
                 HStack(spacing: 8) {
@@ -250,7 +266,7 @@ private struct ProjectDetailView: View {
                             }
                             Button(L("Cancel"), role: .cancel) {}
                         } message: {
-                            Text(L("The videos stay in your library. Only the project and its summary are deleted."))
+                            Text(L("The videos and documents stay in your library. Only the project and its summary are deleted."))
                         }
                 }
             }
@@ -276,7 +292,7 @@ private struct ProjectDetailView: View {
     }
 }
 
-/// Picks videos of the library to add to a project.
+/// Picks videos and documents of the library to add to a project.
 private struct AddVideosSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -289,7 +305,7 @@ private struct AddVideosSheet: View {
     private var candidates: [ProjectChoice] {
         library.links
             .filter { !$0.projectIDs.contains(project.id) }
-            .map { ProjectChoice(id: $0.id, name: $0.title.flatMap { $0.isEmpty ? nil : $0 } ?? $0.url ?? "") }
+            .map { ProjectChoice(id: $0.id, name: $0.isPDF ? L("PDF: \($0.displayName)") : $0.displayName) }
     }
 
     var body: some View {
@@ -297,7 +313,7 @@ private struct AddVideosSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if candidates.isEmpty {
-                        Text(L("Every video of your library is already in this project."))
+                        Text(L("Everything in your library is already in this project."))
                             .foregroundStyle(Theme.muted)
                     } else {
                         ProjectChecklist(projects: candidates, selection: $selection, identifierPrefix: "video")
@@ -306,7 +322,7 @@ private struct AddVideosSheet: View {
                 .padding(16)
             }
             .background(Theme.background)
-            .navigationTitle(L("Add videos"))
+            .navigationTitle(L("Add from library"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -350,10 +366,12 @@ struct SummaryBadge: View {
 }
 
 enum ProjectText {
-    /// "4 videos · 3 analysed".
-    static func counts(_ project: Project) -> String {
-        let videos = project.linkCount == 1 ? L("1 video") : L("\(project.linkCount) videos")
+    /// "4 videos · 3 analysed", or "3 videos and 1 document · 3 analysed". The server only gives the
+    /// total, so the documents are counted among the library's items in this project.
+    static func counts(_ project: Project, links: [SavedLink]) -> String {
+        let documents = links.filter { $0.isPDF && $0.projectIDs.contains(project.id) }.count
+        let items = SourceText.items(videos: max(0, project.linkCount - documents), documents: min(documents, project.linkCount))
         let analysed = project.analysedLinkCount == 1 ? L("1 analysed") : L("\(project.analysedLinkCount) analysed")
-        return videos + " · " + analysed
+        return items + " · " + analysed
     }
 }

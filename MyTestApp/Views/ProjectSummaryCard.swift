@@ -34,7 +34,7 @@ struct ProjectSummaryCard: View {
             }
 
             if isStale, content != nil, !isGenerating {
-                Text(L("Videos or their analyses changed since this summary was written. Update it to include them."))
+                Text(L("Videos, documents or their analyses changed since this summary was written. Update it to include them."))
                     .font(.subheadline)
                     .foregroundStyle(Theme.attention)
                     .padding(.horizontal, 12)
@@ -60,14 +60,14 @@ struct ProjectSummaryCard: View {
             } else if let content {
                 MarkdownText(content)
                 if inputTruncated {
-                    Text(L("The video analyses were long, so each one was shortened before writing this summary."))
+                    Text(L("The analyses were long, so each one was shortened before writing this summary."))
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
             } else {
                 Text(canGenerate
-                     ? L("No summary yet. Generate one from the analyses of the videos in this project.")
-                     : L("Add analysed videos to this project to generate a summary."))
+                     ? L("No summary yet. Generate one from the analyses of the videos and documents in this project.")
+                     : L("Add analysed videos or documents to this project to generate a summary."))
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
             }
@@ -85,7 +85,7 @@ struct ProjectSummaryCard: View {
     private func refreshLine(_ date: Date) -> String {
         let refreshed = L("Last refreshed \(date.appFormatted)")
         guard let sourceCount else { return refreshed }
-        let sources = sourceCount == 1 ? L("from 1 video") : L("from \(sourceCount) videos")
+        let sources = sourceCount == 1 ? L("from 1 source") : L("from \(sourceCount) sources")
         return refreshed + " · " + sources
     }
 

@@ -12,8 +12,9 @@ class MockUITestCase: XCTestCase {
         _ = try? api("PATCH", "/api/me", ["language": "en"])
     }
 
-    func launchSignedIn() -> XCUIApplication {
+    func launchSignedIn(environment: [String: String] = [:]) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchEnvironment.merge(environment) { $1 }
         app.launchArguments += ["-apiBaseURL", Self.mockBase]
         app.launch()
         let signIn = app.buttons["signInButton"]

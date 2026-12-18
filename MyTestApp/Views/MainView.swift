@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 
 /// "My Links" header with the tabs (Links | Projects | Podcast | Prompts | Profile), like the web app.
@@ -40,6 +41,14 @@ struct MainView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PlayerBar(player: model.player)
+        }
+        // A PDF from the library or a project, shown by the system viewer (Share › Save to Files works).
+        .quickLookPreview(Binding(
+            get: { model.library.documentPreview },
+            set: { model.library.documentPreview = $0 }
+        ))
+        .onChange(of: model.library.documentPreview) { _, preview in
+            if preview == nil { DocumentFiles.clear() }
         }
         .onChange(of: model.isAdmin) { _, isAdmin in
             if !isAdmin && page == .prompts { page = .links }

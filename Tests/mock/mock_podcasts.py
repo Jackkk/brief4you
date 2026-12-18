@@ -6,7 +6,7 @@ Test switches, from the project's name:
              accept_possible_recharge, then it completes.
 - "budget" → estimate: can_generate false, budget_exhausted; create: 402.
 - "thin"   → v1.3 length: the estimate warns thin_sources and the podcast comes out short.
-Videos without an analysis → estimate missing_sources, create 422. One active podcast per user (409).
+Sources that aren't usable (no analysis) → estimate missing_sources, create 422. One active podcast per user (409).
 v1.3 admin voice settings (/api/podcast-tts-settings, /api/podcast-voices) are kept in memory; the
 reported length is simulated (the mock audio itself is only a few seconds long).
 No real provider is ever called: the audio is a short MP3 made locally with `say` + `lame`.
@@ -135,12 +135,21 @@ def voices_snapshot(provider, language, style):
                        "label": conf["roles"][r]["label"], "direction": conf["roles"][r]["style"]} for r in roles]}
 
 
+def usable(link):
+    """Whether a source can feed the script (mock_documents also accepts PDFs with text)."""
+    return bool(link.get("analysis"))
+
+
+def source_kind(link):
+    return "video" if link.get("video_id") else "web"
+
+
 def length_plan(body, links):
     wpm = RATES[body["provider"]][body.get("language") or "en"][body["style"]]
     target_words = int(body["duration_minutes"]) * wpm
-    usable = [l for l in links if l.get("analysis")]
+    usable_links = [l for l in links if usable(l)]
     per_video = 250 if any("thin" in (p or "").lower() for p in [body.get("_project_name")]) else SOURCE_WORDS_PER_VIDEO
-    return wpm, target_words, per_video * len(usable)
+    return wpm, target_words, per_video * len(usable_links)
 
 
 def length_message(reasons, minutes, fr):
@@ -360,7 +369,7 @@ class Handler(projects_mock.Handler):
             project, links, problem = check_request(body)
             if problem:
                 return self._send(*problem)
-            missing = [l["id"] for l in links if not l.get("analysis")]
+            missing = [l["id"] for l in links if not usable(l)]
             body.setdefault("language", lang)
             body["_project_name"] = project["name"]
             wpm, target_words, source_words = length_plan(body, links)
@@ -374,7 +383,8 @@ class Handler(projects_mock.Handler):
                     "script_usd": 0.004, "audio_usd": estimated_max(body) - 0.004}
             out = {"can_generate": True, "code": None, "message": None, "cost": cost,
                    "sources": [{"link_id": l["id"], "title": l["title"], "has_analysis": bool(l.get("analysis")),
-                                "has_transcript": bool(l.get("analysis")), "usable": bool(l.get("analysis"))}
+                                "has_transcript": bool(l.get("analysis")),
+                                "has_text": usable(l), "usable": usable(l), "type": source_kind(l)}
                                for l in links],
                    "missing_link_ids": missing, "budget": budget_out(user), "length": length}
             if missing:
@@ -395,7 +405,7 @@ class Handler(projects_mock.Handler):
             project, links, problem = check_request(body)
             if problem:
                 return self._send(*problem)
-            missing = [l["id"] for l in links if not l.get("analysis")]
+            missing = [l["id"] for l in links if not usable(l)]
             if missing:
                 return self._send(422, {"detail": "Some videos have neither an analysis nor a transcript.",
                                         "code": "missing_sources", "missing_link_ids": missing})
@@ -423,7 +433,8 @@ class Handler(projects_mock.Handler):
                 "cost": {"currency": "USD", "price_known": True, "estimated_max_usd": estimated_max(body),
                          "usage_based_usd": None, "provider_reported_usd": None, "charged_to_budget_usd": 0.0,
                          "uncertain": False},
-                "sources": [{"link_id": l["id"], "title": l["title"], "url": l["url"], "used": ["analysis"],
+                "sources": [{"link_id": l["id"], "title": l["title"], "url": l["url"], "type": source_kind(l),
+                             "used": ["analysis" if l.get("analysis") else "document_text"],
                              "truncated": False} for l in links],
                 "missing_sources": [],
                 "length": {"target_seconds": body["duration_minutes"] * 60, "actual_seconds": None, "ratio": None,

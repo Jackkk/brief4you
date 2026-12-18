@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "Podcast" tab: pick a project, tick videos, choose voices and length, create the podcast
+/// The "Podcast" tab: pick a project, tick videos and documents, choose voices and length, create the podcast
 /// with Google or Fish Audio; below, the user's podcasts with a play button.
 struct PodcastView: View {
     @Environment(AppModel.self) private var model
@@ -45,7 +45,7 @@ struct PodcastView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(L("Create a podcast"))
                 .font(.headline)
-            Text(L("Choose a project, tick the videos to talk about, then pick the voices and the length."))
+            Text(L("Choose a project, tick the videos and documents to talk about, then pick the voices and the length."))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
         }
@@ -61,7 +61,7 @@ struct PodcastView: View {
             }
         } else if projects.projects.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(L("A podcast is made from the videos of a project. Create a project first."))
+                Text(L("A podcast is made from the videos and documents of a project. Create a project first."))
                     .foregroundStyle(Theme.muted)
                 Button(L("Go to Projects")) { model.page = .projects }
                     .buttonStyle(.web(.secondary, small: true))
@@ -110,7 +110,7 @@ struct PodcastView: View {
     private func podcastCount(_ project: Project) -> String {
         let count = podcasts.podcasts(of: project.id).count
         let made = count == 0 ? nil : (count == 1 ? L("1 podcast") : L("\(count) podcasts"))
-        return ([ProjectText.counts(project)] + [made].compactMap { $0 }).joined(separator: " · ")
+        return ([ProjectText.counts(project, links: library.links)] + [made].compactMap { $0 }).joined(separator: " · ")
     }
 }
 
@@ -126,7 +126,9 @@ private struct PodcastProjectView: View {
         library.links.filter { $0.projectIDs.contains(project.id) }
     }
 
-    /// Only videos with an AI analysis can be talked about.
+    private var hasDocuments: Bool { videos.contains(where: \.isPDF) }
+
+    /// Only videos with an AI analysis, and PDFs with a summary or readable text, can be talked about.
     private var usable: [SavedLink] {
         videos.filter(Self.isUsable)
     }
@@ -153,7 +155,7 @@ private struct PodcastProjectView: View {
             Text(project.name)
                 .font(.title3.bold())
                 .accessibilityIdentifier("podcastProjectTitle")
-            Text(ProjectText.counts(project))
+            Text(ProjectText.counts(project, links: library.links))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
         }
@@ -179,7 +181,7 @@ private struct PodcastProjectView: View {
     @ViewBuilder
     private var videoSection: some View {
         HStack {
-            Text(L("Videos"))
+            Text(hasDocuments ? L("Videos and documents") : L("Videos"))
                 .font(.headline)
             Spacer()
             if !usable.isEmpty {
@@ -195,7 +197,7 @@ private struct PodcastProjectView: View {
 
         if videos.isEmpty {
             Text(library.hasLoaded
-                 ? L("No videos in this project yet. Add some in the Projects tab, or when you share a video.")
+                 ? L("Nothing in this project yet. Add videos or PDFs in the Projects tab, or share a video.")
                  : L("Loading…"))
                 .foregroundStyle(Theme.muted)
         } else {
@@ -204,7 +206,9 @@ private struct PodcastProjectView: View {
     }
 
     private var optionsCard: some View {
-        let ticked = selection.wrappedValue.count
+        let tickedLinks = usable.filter { selection.wrappedValue.contains($0.id) }
+        let ticked = tickedLinks.count
+        let tickedDocuments = tickedLinks.filter(\.isPDF).count
         return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L("Voices"))
@@ -269,12 +273,14 @@ private struct PodcastProjectView: View {
                 EmptyView()
             } else if ticked == 0 {
                 Text(usable.isEmpty
-                     ? L("None of these videos has an AI analysis yet, so there is nothing to talk about.")
-                     : L("Tick at least one video."))
+                     ? (hasDocuments
+                        ? L("Nothing here can be used yet: videos need an AI analysis, and scanned PDFs need their summary.")
+                        : L("None of these videos has an AI analysis yet, so there is nothing to talk about."))
+                     : (hasDocuments ? L("Tick at least one video or document.") : L("Tick at least one video.")))
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
             } else {
-                Text(ticked == 1 ? L("1 video ticked.") : L("\(ticked) videos ticked."))
+                Text(SourceText.ticked(videos: ticked - tickedDocuments, documents: tickedDocuments))
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
             }
@@ -317,11 +323,12 @@ private struct PodcastProjectView: View {
     /// The estimate, shown before anything is spent: "Create podcast" or "Cancel".
     private func confirmation(_ pending: PodcastModel.Pending) -> some View {
         let provider = pending.request.provider
-        let count = pending.request.linkIDs.count
+        let ids = Set(pending.request.linkIDs)
+        let documents = library.links.filter { ids.contains($0.id) && $0.isPDF }.count
         return VStack(alignment: .leading, spacing: 10) {
             Text(provider == .google ? L("Podcast with Google") : L("Podcast with Fish Audio"))
                 .font(.subheadline.weight(.semibold))
-            Text([count == 1 ? L("1 video") : L("\(count) videos"), L("\(pending.request.minutes) min"),
+            Text([SourceText.items(videos: ids.count - documents, documents: documents), L("\(pending.request.minutes) min"),
                   pending.request.style.label].joined(separator: " · "))
                 .font(.caption)
                 .foregroundStyle(Theme.muted)
@@ -374,12 +381,10 @@ private struct PodcastProjectView: View {
         .accessibilityIdentifier("podcastConfirmation")
     }
 
-    static func isUsable(_ link: SavedLink) -> Bool {
-        link.analysisStatus == .done || (link.analysis.map { !$0.sections.isEmpty } ?? false)
-    }
+    static func isUsable(_ link: SavedLink) -> Bool { link.canFeedPodcast }
 }
 
-/// Tick boxes for the videos of a project. Videos without an analysis are shown but can't be ticked.
+/// Tick boxes for the videos and documents of a project. Those that can't be used are shown but can't be ticked.
 private struct VideoChecklist: View {
     let videos: [SavedLink]
     @Binding var selection: Set<String>
@@ -400,7 +405,7 @@ private struct VideoChecklist: View {
     private func row(_ video: SavedLink) -> some View {
         let usable = isUsable(video)
         let isOn = usable && selection.contains(video.id)
-        let name = video.title.flatMap { $0.isEmpty ? nil : $0 } ?? video.url ?? ""
+        let name = video.displayName
         return Button {
             if isOn { selection.remove(video.id) } else { selection.insert(video.id) }
         } label: {
@@ -409,12 +414,24 @@ private struct VideoChecklist: View {
                     .font(.title3)
                     .foregroundStyle(isOn ? Theme.accent : Theme.muted.opacity(usable ? 1 : 0.5))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
+                    if video.isPDF {
+                        Label {
+                            Text(name)
+                        } icon: {
+                            Image(systemName: "doc.text")
+                                .accessibilityLabel(L("PDF"))
+                        }
                         .foregroundStyle(usable ? Theme.text : Theme.muted)
                         .multilineTextAlignment(.leading)
                         .lineLimit(3)
-                    if !usable {
-                        Text(video.analysisStatus == .error ? L("Analysis failed: can't be used") : L("No AI analysis: can't be used"))
+                    } else {
+                        Text(name)
+                            .foregroundStyle(usable ? Theme.text : Theme.muted)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(3)
+                    }
+                    if let note = note(video, usable: usable) {
+                        Text(note)
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
@@ -429,6 +446,20 @@ private struct VideoChecklist: View {
         .disabled(!usable)
         .accessibilityIdentifier("podcastVideo-\(name)")
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private func note(_ link: SavedLink, usable: Bool) -> String? {
+        if link.isPDF {
+            if usable {
+                let summarised = link.analysisStatus == .done || !(link.analysis?.sections.isEmpty ?? true)
+                return summarised ? nil : L("No AI summary yet: its text will be used.")
+            }
+            return link.analysisStatus == .error
+                ? L("Summary failed: can't be used")
+                : L("Scanned PDF without a summary: summarise it first in the Links tab.")
+        }
+        guard !usable else { return nil }
+        return link.analysisStatus == .error ? L("Analysis failed: can't be used") : L("No AI analysis: can't be used")
     }
 }
 
