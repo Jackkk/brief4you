@@ -48,6 +48,18 @@ def add_podcast_columns() -> None:
                 conn.execute(text(f"ALTER TABLE podcasts ADD COLUMN {name} {json_type}"))
 
 
+def add_transcript_columns() -> None:
+    """Timestamped captions and video length on saved transcripts (NULL for the ones saved before)."""
+    if not inspect(engine).has_table("video_transcripts"):
+        return
+    columns = {c["name"] for c in inspect(engine).get_columns("video_transcripts")}
+    new = {"segments": JSON().compile(dialect=engine.dialect), "length_seconds": "INTEGER"}
+    with engine.begin() as conn:
+        for name, sql_type in new.items():
+            if name not in columns:
+                conn.execute(text(f"ALTER TABLE video_transcripts ADD COLUMN {name} {sql_type}"))
+
+
 FRENCH_WORDS = {"le", "la", "les", "des", "est", "et", "une", "un", "du", "pour", "dans", "que", "qui", "pas", "sur"}
 ENGLISH_WORDS = {"the", "and", "is", "of", "to", "a", "in", "that", "for", "it", "with", "on", "this", "are", "be"}
 

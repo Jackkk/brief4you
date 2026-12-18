@@ -24,25 +24,66 @@ def enabled_prompts(db: Session) -> list:
     return [PromptSpec(id=p.id, title=p.title, instruction=p.instruction) for p in rows]
 
 
+def _record_video_meta(db: Session, video_id: str, transcript: Transcript) -> None:
+    from . import video_meta  # thumbnail/author/length come free with the transcript
+
+    try:
+        video_meta.record(db, video_id, thumbnail_url=transcript.thumbnail_url, author_name=transcript.author_name,
+                          length_seconds=transcript.length_seconds)
+    except Exception:  # only display information: never fail the analysis for it
+        db.rollback()
+
+
 def get_transcript(db: Session, video_id: str) -> Transcript:
     """The stored transcript of this video, or download it from TranscriptAPI and store it."""
     saved = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == video_id))
     if saved is not None:
-        return Transcript(text=saved.text, language=saved.language, video_title=saved.video_title)
+        return Transcript(text=saved.text, language=saved.language, video_title=saved.video_title,
+                          length_seconds=saved.length_seconds)
     if not get_transcript_api_key():
-        raise AnalysisError("TRANSCRIPT_API_KEY is not set on the server (Render → Environment).")
+        raise AnalysisError("TRANSCRIPT_API_KEY is not set on the server (Render → Environment).",
+                            code="provider_not_configured")
     transcript = fetch_transcript(video_id)
     db.add(VideoTranscript(
         video_id=video_id,
         text=transcript.text,
         language=(transcript.language or None) and transcript.language[:20],
         video_title=(transcript.video_title or None) and transcript.video_title[:500],
+        segments=transcript.segments,
+        length_seconds=transcript.length_seconds,
     ))
     try:
         db.commit()  # saved right away: kept even if the Gemini step fails
     except IntegrityError:  # the same video was saved at the same moment by another request
         db.rollback()
+    _record_video_meta(db, video_id, transcript)
     return transcript
+
+
+def get_timestamped_transcript(db: Session, video_id: str) -> Transcript:
+    """Like get_transcript, but with timestamped segments.
+
+    Transcripts saved before timestamps were requested are downloaded once more (1 credit) to add the
+    segments; their saved text is kept unchanged. Raises AnalysisError (with a code).
+    """
+    saved = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == video_id))
+    if saved is not None and saved.segments:
+        return Transcript(text=saved.text, language=saved.language, video_title=saved.video_title,
+                          segments=saved.segments, length_seconds=saved.length_seconds)
+    if saved is None:
+        return get_transcript(db, video_id)
+    if not get_transcript_api_key():
+        raise AnalysisError("TRANSCRIPT_API_KEY is not set on the server (Render → Environment).",
+                            code="provider_not_configured")
+    fresh = fetch_transcript(video_id)
+    if fresh.segments:
+        saved.segments = fresh.segments
+    if fresh.length_seconds:
+        saved.length_seconds = fresh.length_seconds
+    db.commit()
+    _record_video_meta(db, video_id, fresh)
+    return Transcript(text=saved.text, language=saved.language, video_title=saved.video_title,
+                      segments=saved.segments, length_seconds=saved.length_seconds)
 
 
 def analyses_today(db: Session, user: User) -> int:

@@ -1,6 +1,6 @@
 import type {
   VersionInfo,
-  AppConfig, Link, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
+  AppConfig, Chapters, DisplaySettings, Link, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
   VoiceOption,
 } from "./types";
@@ -98,6 +98,18 @@ export const documentsApi = {
   },
   fromUrl: (url: string, projectIds: number[]) =>
     request<Link>("/api/documents/from-url", { method: "POST", body: JSON.stringify({ url, project_ids: projectIds }) }),
+  /** The PDF as an in-memory URL for the built-in viewer (revoke it when the viewer closes). */
+  blobUrl: async (link: Link) => {
+    const token = tokenStore.get();
+    const response = await fetch(`${BASE_URL}/api/links/${link.id}/document`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new ApiError(response.status, errorMessage(response.status, body));
+    }
+    return URL.createObjectURL(await response.blob());
+  },
   /** The PDF needs the token, so it is fetched, then opened or saved from memory. */
   open: async (link: Link, download: boolean) => {
     // Open the tab now: browsers block pop-ups opened after an await.
@@ -201,4 +213,27 @@ export const ttsSettingsApi = {
     request<{ voices: VoiceOption[]; note: string | null }>(
       `/api/podcast-voices?provider=${provider}&language=${language}&q=${encodeURIComponent(q)}&official=${official}`,
     ),
+};
+
+/** Video chapters. GET never costs anything; POST makes them the first time (paid once per video, up to ~1 min). */
+export const chaptersApi = {
+  get: (linkId: number) => request<Chapters>(`/api/links/${linkId}/chapters`),
+  build: async (linkId: number, force = false): Promise<Chapters> => {
+    // 202 = someone else is making them: the body is the "pending" status, poll get().
+    return request<Chapters>(`/api/links/${linkId}/chapters${force ? "?force=true" : ""}`, { method: "POST" });
+  },
+};
+
+export const displaySettingsApi = {
+  get: () => request<DisplaySettings>("/api/display-settings"),
+  save: (body: Partial<Pick<DisplaySettings, "default_library_view" | "list_thumbnail_width" | "gallery_card_min_width">>) =>
+    request<DisplaySettings>("/api/display-settings", { method: "PUT", body: JSON.stringify(body) }),
+  reset: () => request<DisplaySettings>("/api/display-settings", { method: "DELETE" }),
+};
+
+export const chapterPromptApi = {
+  get: () => request<PodcastPrompt>("/api/chapter-prompt"),
+  save: (instruction: string) =>
+    request<PodcastPrompt>("/api/chapter-prompt", { method: "PUT", body: JSON.stringify({ instruction }) }),
+  reset: () => request<PodcastPrompt>("/api/chapter-prompt", { method: "DELETE" }),
 };

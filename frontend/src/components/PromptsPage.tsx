@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { podcastPromptApi, promptsApi } from "../api";
-import type { PodcastPrompt, Prompt, PromptInput } from "../types";
+import { chapterPromptApi, displaySettingsApi, podcastPromptApi, promptsApi } from "../api";
+import type { DisplaySettings, LibraryView, PodcastPrompt, Prompt, PromptInput } from "../types";
+import { publishDisplaySettings } from "../displaySettings";
 import TtsSettingsEditor from "./TtsSettingsEditor";
 import { useI18n } from "../i18n";
 
@@ -180,28 +181,54 @@ export default function PromptsPage({ onError }: Props) {
           ))}
         </ul>
       )}
-      <PodcastPromptEditor onError={onError} />
+      <InstructionEditor
+        onError={onError}
+        api={podcastPromptApi}
+        title={t("podcastPromptTitle")}
+        intro={t("podcastPromptIntro")}
+        confirmReset={t("confirmResetPodcastPrompt")}
+      />
       <TtsSettingsEditor onError={onError} />
+      <InstructionEditor
+        onError={onError}
+        api={chapterPromptApi}
+        title={t("chapterPromptTitle")}
+        intro={t("chapterPromptIntro")}
+        confirmReset={t("confirmResetChapterPrompt")}
+      />
+      <DisplaySettingsEditor onError={onError} />
     </>
   );
 }
 
-/** Admin: the guidelines Gemini follows when it writes a podcast script (one prompt for all podcasts). */
-function PodcastPromptEditor({ onError }: Props) {
+interface InstructionApi {
+  get: () => Promise<PodcastPrompt>;
+  save: (instruction: string) => Promise<PodcastPrompt>;
+  reset: () => Promise<PodcastPrompt>;
+}
+
+/** Admin: one shared instruction for Gemini (podcast scripts, video chapters), with "restore default". */
+function InstructionEditor({
+  onError,
+  api,
+  title,
+  intro,
+  confirmReset,
+}: Props & { api: InstructionApi; title: string; intro: string; confirmReset: string }) {
   const { t, lang } = useI18n();
   const [prompt, setPrompt] = useState<PodcastPrompt | null>(null);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    podcastPromptApi
+    api
       .get()
       .then((p) => {
         setPrompt(p);
         setText(p.instruction);
       })
       .catch(onError);
-  }, [onError]);
+  }, [api, onError]);
 
   const save = async (action: () => Promise<PodcastPrompt>) => {
     setSaving(true);
@@ -218,13 +245,13 @@ function PodcastPromptEditor({ onError }: Props) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void save(() => podcastPromptApi.save(text.trim()));
+    void save(() => api.save(text.trim()));
   };
 
   return (
     <section className="podcast-prompt">
-      <h2 className="podcast-heading">{t("podcastPromptTitle")}</h2>
-      <p className="muted">{t("podcastPromptIntro")}</p>
+      <h2 className="podcast-heading">{title}</h2>
+      <p className="muted">{intro}</p>
       {prompt === null ? (
         <p className="muted">{t("loading")}</p>
       ) : (
@@ -235,7 +262,7 @@ function PodcastPromptEditor({ onError }: Props) {
             required
             maxLength={8000}
             rows={14}
-            aria-label={t("podcastPromptTitle")}
+            aria-label={title}
           />
           <div className="row">
             <button type="submit" disabled={saving || !text.trim() || text.trim() === prompt.instruction}>
@@ -246,7 +273,7 @@ function PodcastPromptEditor({ onError }: Props) {
               className="secondary"
               disabled={saving || prompt.is_default}
               onClick={() => {
-                if (confirm(t("confirmResetPodcastPrompt"))) void save(podcastPromptApi.reset);
+                if (confirm(confirmReset)) void save(api.reset);
               }}
             >
               {t("resetToDefault")}
@@ -255,6 +282,122 @@ function PodcastPromptEditor({ onError }: Props) {
               {prompt.is_default
                 ? t("podcastPromptDefault")
                 : prompt.updated_at && t("lastRefresh", { date: new Date(prompt.updated_at).toLocaleString(lang) })}
+            </span>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+/** Admin: how the library looks by default (everyone can still switch view in their own browser). */
+function DisplaySettingsEditor({ onError }: Props) {
+  const { t, lang } = useI18n();
+  const [settings, setSettings] = useState<DisplaySettings | null>(null);
+  const [view, setView] = useState<LibraryView>("thumbnails");
+  const [listWidth, setListWidth] = useState(120);
+  const [cardWidth, setCardWidth] = useState(280);
+  const [saving, setSaving] = useState(false);
+
+  const show = useCallback((s: DisplaySettings) => {
+    setSettings(s);
+    setView(s.default_library_view);
+    setListWidth(s.list_thumbnail_width);
+    setCardWidth(s.gallery_card_min_width);
+  }, []);
+
+  useEffect(() => {
+    displaySettingsApi.get().then(show).catch(onError);
+  }, [show, onError]);
+
+  const save = async (action: () => Promise<DisplaySettings>) => {
+    setSaving(true);
+    try {
+      const s = await action();
+      show(s);
+      publishDisplaySettings(s);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void save(() =>
+      displaySettingsApi.save({
+        default_library_view: view,
+        list_thumbnail_width: listWidth,
+        gallery_card_min_width: cardWidth,
+      }),
+    );
+  };
+
+  const changed =
+    settings !== null &&
+    (view !== settings.default_library_view ||
+      listWidth !== settings.list_thumbnail_width ||
+      cardWidth !== settings.gallery_card_min_width);
+  const views: [LibraryView, string][] = [
+    ["list", t("viewList")],
+    ["thumbnails", t("viewThumbnails")],
+    ["gallery", t("viewGallery")],
+  ];
+
+  return (
+    <section className="podcast-prompt">
+      <h2 className="podcast-heading">{t("displayTitle")}</h2>
+      <p className="muted">{t("displayIntro")}</p>
+      {settings === null ? (
+        <p className="muted">{t("loading")}</p>
+      ) : (
+        <form className="card display-form" onSubmit={submit}>
+          <div className="chip-picker" role="group" aria-label={t("displayDefaultView")}>
+            <span className="muted">{t("displayDefaultView")}</span>
+            {views.map(([value, label]) => (
+              <button
+                type="button"
+                key={value}
+                className={view === value ? "chip on" : "chip"}
+                aria-pressed={view === value}
+                onClick={() => setView(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="range-field">
+            <span>{t("displayListWidth")}</span>
+            <input type="range" min={60} max={200} step={4} value={listWidth} onChange={(e) => setListWidth(Number(e.target.value))} />
+            <output>{listWidth} px</output>
+          </label>
+          <label className="range-field">
+            <span>{t("displayCardWidth")}</span>
+            <input type="range" min={160} max={480} step={8} value={cardWidth} onChange={(e) => setCardWidth(Number(e.target.value))} />
+            <output>{cardWidth} px</output>
+          </label>
+          <div className="display-preview" aria-hidden="true">
+            <span style={{ width: listWidth }} />
+            <span style={{ width: Math.min(cardWidth, 320) }} />
+          </div>
+          <p className="muted small-text">{t("displayRatioNote")}</p>
+          <div className="row">
+            <button type="submit" disabled={saving || !changed}>
+              {saving ? t("saving") : t("save")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={saving || settings.is_default}
+              onClick={() => void save(displaySettingsApi.reset)}
+            >
+              {t("resetToDefault")}
+            </button>
+            <span className="muted small-text push-right">
+              {settings.is_default
+                ? t("displayDefault")
+                : settings.updated_at && t("lastRefresh", { date: new Date(settings.updated_at).toLocaleString(lang) })}
             </span>
           </div>
         </form>

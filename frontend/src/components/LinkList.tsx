@@ -1,10 +1,12 @@
-import { useState } from "react";
-import type { Link, LinkInput, Project } from "../types";
+import { useState, type CSSProperties } from "react";
+import type { LibraryView, Link, LinkInput, Project } from "../types";
 import LinkAnalysis from "./LinkAnalysis";
 import LinkForm from "./LinkForm";
 import ProjectPicker from "./ProjectPicker";
 import { useI18n } from "../i18n";
 import { documentsApi } from "../api";
+import MediaViewer, { formatTime } from "./MediaViewer";
+import { useDisplaySettings, useLibraryView } from "../displaySettings";
 
 interface Props {
   links: Link[];
@@ -23,6 +25,43 @@ interface Props {
 
 const formatSize = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+const PlayIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" />
+  </svg>
+);
+
+const DocIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+    <path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm6.5 1.5V9h4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+  </svg>
+);
+
+/** 16:9 picture (or placeholder) with the play button on top. */
+function Thumbnail({ link, onPlay, label }: { link: Link; onPlay?: () => void; label: string }) {
+  const [broken, setBroken] = useState(false);
+  const isPdf = link.source_type === "pdf";
+  const src = !broken ? link.thumbnail_url : null;
+  const picture = src ? (
+    <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+  ) : (
+    <span className={isPdf ? "thumb-placeholder thumb-pdf" : "thumb-placeholder"} aria-hidden="true">
+      {isPdf || link.video_id ? null : new URL(link.url, "https://x").hostname.replace(/^www\./, "").slice(0, 24)}
+    </span>
+  );
+  return (
+    <div className="thumb">
+      {picture}
+      {onPlay && (
+        <button className="thumb-play" onClick={onPlay} aria-label={label} title={label}>
+          {isPdf ? <DocIcon /> : <PlayIcon />}
+        </button>
+      )}
+      {link.duration_seconds ? <span className="thumb-duration">{formatTime(link.duration_seconds)}</span> : null}
+    </div>
+  );
+}
 
 export default function LinkList(props: Props) {
   const { links, openId, onUpdate, onDelete, onReanalyze, isAdmin, projects, onSetProjects, onRemoveFromProject } = props;
@@ -45,6 +84,15 @@ export default function LinkList(props: Props) {
     if (ok) setPickingId(null);
   };
   const [analyzingIds, setAnalyzingIds] = useState<Set<number>>(new Set());
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const display = useDisplaySettings();
+  const [view, setView] = useLibraryView(display.defaultView);
+  const canPlay = (link: Link) => !!link.video_id || link.source_type === "pdf";
+  const playLabel = (link: Link) =>
+    link.source_type === "pdf"
+      ? t("pdfViewerOpen", { title: link.title || link.document?.filename || "PDF" })
+      : t("playerPlay", { title: link.title || link.url });
+  const toggleViewer = (id: number) => setViewingId((current) => (current === id ? null : id));
 
   const reanalyze = async (id: number) => {
     setAnalyzingIds((ids) => new Set(ids).add(id));
@@ -60,10 +108,41 @@ export default function LinkList(props: Props) {
     return <p className="muted">{props.emptyText ?? t("noLinks")}</p>;
   }
 
+  const views: [LibraryView, string][] = [
+    ["list", t("viewList")],
+    ["thumbnails", t("viewThumbnails")],
+    ["gallery", t("viewGallery")],
+  ];
+  const style = {
+    "--thumb-w": `${display.listThumbWidth}px`,
+    "--card-min": `${display.galleryMinWidth}px`,
+  } as CSSProperties;
+
   return (
-    <ul className="link-list">
+    <>
+    <div className="view-switch" role="group" aria-label={t("viewLabel")}>
+      {views.map(([value, label]) => (
+        <button
+          key={value}
+          className={view === value ? "chip on" : "chip"}
+          aria-pressed={view === value}
+          onClick={() => setView(value)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+    <ul className={`link-list view-${view}`} style={style}>
       {links.map((link) => (
-        <li key={link.id} id={`link-${link.id}`} className={link.id === openId ? "link-item highlight" : "link-item"}>
+        <li
+          key={link.id}
+          id={`link-${link.id}`}
+          className={[
+            "link-item",
+            link.id === openId ? "highlight" : "",
+            viewingId === link.id ? "viewing" : "",
+          ].join(" ").trim()}
+        >
           {editingId === link.id && onUpdate ? (
             <LinkForm
               initial={{ url: link.url, title: link.title }}
@@ -79,6 +158,13 @@ export default function LinkList(props: Props) {
           ) : (
             <>
               <div className="link-main">
+                {view !== "list" && (
+                  <Thumbnail
+                    link={link}
+                    label={playLabel(link)}
+                    onPlay={canPlay(link) ? () => toggleViewer(link.id) : undefined}
+                  />
+                )}
                 <div className="link-info">
                   {link.document ? (
                     <>
@@ -116,6 +202,17 @@ export default function LinkList(props: Props) {
                   )}
                 </div>
                 <div className="link-actions">
+                  {view === "list" && canPlay(link) && (
+                    <button
+                      className="secondary play-button"
+                      onClick={() => toggleViewer(link.id)}
+                      aria-label={playLabel(link)}
+                      aria-expanded={viewingId === link.id}
+                      title={playLabel(link)}
+                    >
+                      {link.source_type === "pdf" ? <DocIcon /> : <PlayIcon />}
+                    </button>
+                  )}
                   {link.document && (
                     <button className="secondary" onClick={() => void openPdf(link, true)}>
                       {t("podcastDownload")}
@@ -155,6 +252,14 @@ export default function LinkList(props: Props) {
                   )}
                 </div>
               </div>
+              {viewingId === link.id && (
+                <MediaViewer
+                  link={link}
+                  isAdmin={isAdmin}
+                  onClose={() => setViewingId(null)}
+                  onError={(err) => (props.onError ? props.onError(err) : alert(String(err)))}
+                />
+              )}
               {pickingId === link.id && (
                 <div className="project-edit">
                   <ProjectPicker projects={projects} selected={picked} onChange={setPicked} label={t("chooseProjects")} />
@@ -180,5 +285,6 @@ export default function LinkList(props: Props) {
         </li>
       ))}
     </ul>
+    </>
   );
 }

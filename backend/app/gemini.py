@@ -88,6 +88,17 @@ def _api_error_message(exc: errors.APIError) -> str:
     return f"Google Gemini error (HTTP {code}): {getattr(exc, 'message', None) or text}"
 
 
+def _api_error_code(exc: errors.APIError) -> str:
+    code = exc.code
+    if (code == 400 and "API key" in str(exc)) or code in (401, 403, 404):
+        return "provider_rejected"
+    if code == 429:
+        return "provider_rate_limited"
+    if code == 504:
+        return "provider_timeout"
+    return "provider_unavailable"
+
+
 def call_gemini(request: str, system_instruction: str = SYSTEM_INSTRUCTION, schema: Optional[dict] = None,
                 pdf: Optional[bytes] = None) -> str:
     """Send the request and return the raw JSON text. Kept separate so tests can replace it.
@@ -119,16 +130,19 @@ def call_gemini(request: str, system_instruction: str = SYSTEM_INSTRUCTION, sche
 def _ask(request: str, **options) -> str:
     """call_gemini with clear error messages. Raises AnalysisError."""
     if not get_gemini_api_key():
-        raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).")
+        raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).",
+                            code="provider_not_configured")
     try:
         return call_gemini(request, **options)
     except errors.APIError as exc:
-        raise AnalysisError(_api_error_message(exc)) from None
+        raise AnalysisError(_api_error_message(exc), code=_api_error_code(exc)) from None
     except httpx.TimeoutException:
         seconds = PDF_TIMEOUT_SECONDS if options.get("pdf") else TIMEOUT_SECONDS
-        raise AnalysisError(f"Google Gemini did not answer within {seconds} s. Try again.") from None
+        raise AnalysisError(f"Google Gemini did not answer within {seconds} s. Try again.",
+                            code="provider_timeout") from None
     except httpx.HTTPError as exc:
-        raise AnalysisError(f"Could not reach Google Gemini ({type(exc).__name__}).") from None
+        raise AnalysisError(f"Could not reach Google Gemini ({type(exc).__name__}).",
+                            code="provider_unavailable") from None
 
 
 def generate_sections(

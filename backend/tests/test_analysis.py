@@ -229,9 +229,40 @@ def test_transcript_success_request_format():
         })
 
     t = fetch_with(handler)
-    assert (t.text, t.language, t.video_title) == ("Hello world", "en", "Rick")
+    assert (t.text, t.language, t.video_title, t.segments) == ("Hello world", "en", "Rick", None)
     assert seen["auth"] == "Bearer fake-transcript-key"
-    assert seen["params"]["video_url"] == "dQw4w9WgXcQ" and seen["params"]["format"] == "text"
+    assert seen["params"]["video_url"] == "dQw4w9WgXcQ" and seen["params"]["format"] == "json"
+    assert seen["params"]["include_timestamp"] == "true"
+
+
+def test_transcript_timestamped_segments_and_metadata():
+    def handler(request):
+        return httpx.Response(200, json={
+            "video_id": "dQw4w9WgXcQ", "language": "en", "length_seconds": 213,
+            "transcript": [{"text": "Never  gonna", "start": 4.12, "duration": 3.85},
+                           {"text": "Hello", "start": 0.0, "duration": 4.12},
+                           {"text": "no time"}, {"text": "", "start": 9}, "junk"],
+            "metadata": {"title": "Rick", "author_name": "RA", "thumbnail_url": "https://i.ytimg.com/vi/x/hqdefault.jpg"},
+        })
+
+    t = fetch_with(handler)
+    assert t.segments == [{"start_seconds": 0.0, "duration_seconds": 4.12, "text": "Hello"},
+                          {"start_seconds": 4.12, "duration_seconds": 3.85, "text": "Never gonna"}]
+    assert t.text == "Hello Never gonna"  # segments without a time are dropped, times are never invented
+    assert (t.length_seconds, t.author_name, t.thumbnail_url) == (213, "RA", "https://i.ytimg.com/vi/x/hqdefault.jpg")
+
+
+@pytest.mark.parametrize("status, body, code", [
+    (401, {"detail": "bad"}, "provider_rejected"),
+    (404, {"detail": "x", "code": "no_captions"}, "no_captions"),
+    (404, {"detail": "x", "code": "age_restricted"}, "video_unavailable"),
+    (429, {"detail": "slow"}, "provider_rate_limited"),
+    (503, {"detail": "down"}, "provider_unavailable"),
+])
+def test_transcript_error_codes(status, body, code):
+    with pytest.raises(AnalysisError) as info:
+        fetch_with(lambda request: httpx.Response(status, json=body))
+    assert info.value.code == code
 
 
 @pytest.mark.parametrize(

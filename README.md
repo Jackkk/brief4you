@@ -261,6 +261,24 @@ text layer, what the last analysis covered). All the link, project, summary and 
   `length_required`, `pdf_too_large`, `not_pdf`, `url_not_pdf`, `pdf_encrypted`, `pdf_malformed`, `pdf_empty`,
   `pdf_too_complex`, `download_failed`, `storage_not_configured`, `storage_failed`, `pdf_url_readonly`.
 
+### Player, chapters and thumbnails
+
+Every link also has `thumbnail_url` (YouTube picture, `null` for PDFs and web pages), `duration_seconds` and `embeddable`
+(`false` when YouTube says the owner blocked playback on other sites; it is only a hint).
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/api/links/{id}/chapters` | | the saved chapters (free, never calls a provider). `status`: `none`, `pending`, `done`, `unavailable`, `error` |
+| POST | `/api/links/{id}/chapters` (`?force=true` to redo, admins only) | | makes the chapters if needed (can take up to a minute) and returns them |
+| GET | `/api/display-settings` | | library view defaults: `default_library_view` (`list`, `thumbnails`, `gallery`), `list_thumbnail_width`, `gallery_card_min_width` |
+| PUT / DELETE | `/api/display-settings` | same fields | **admins only**: change / restore the defaults |
+| GET / PUT / DELETE | `/api/chapter-prompt` | `{"instruction": "…"}` | **admins only**: the instruction used for AI chapters |
+
+- Chapters come **from the creator** when the video description lists timestamps (`0:00 Intro`, …), otherwise **made by AI** from
+  the timed captions. Each AI chapter starts exactly where a caption starts; nothing is invented when there are no captions
+  (`status: "unavailable"`). YouTube's own automatic chapters are not available to apps, so they are never used.
+- Errors: `404`, `409 not_a_video` (PDF/web page), `429 daily_limit`, `503 provider_*` (temporary, with `retryable: true`).
+
 Interactive API docs are available at `/docs` (click **Authorize** and paste an app token to try the endpoints).
 
 ---
@@ -441,7 +459,8 @@ and `config email-password update --enabled=false` to keep sign-in Google-only).
 
 Render → your service → **Environment** → add `NEON_AUTH_URL` = the Auth URL → **Save, rebuild, and deploy**.
 Optional (they already have defaults, see `render.yaml`): `ADMIN_EMAILS` (who can edit prompts; comma-separated),
-`DAILY_ANALYSIS_LIMIT` (new analyses per user per day, `0` = no limit), `LEGACY_OWNER_EMAIL`, `MOBILE_REDIRECT_URIS`.
+`DAILY_ANALYSIS_LIMIT` (new analyses per user per day, `0` = no limit), `DAILY_CHAPTER_LIMIT` (new chapter lists per user per day,
+`0` = no limit), `LEGACY_OWNER_EMAIL`, `MOBILE_REDIRECT_URIS`.
 
 **E. First sign-in**
 
@@ -553,6 +572,26 @@ Good to know:
   keeps it** in your library; **Delete** removes it from the database and from the bucket.
 - **Safety:** imports from an address only reach public web servers (no private or local network addresses, at most 5 redirects,
   30 seconds), so the server can't be tricked into fetching internal resources.
+
+### Step 5e — Watch videos, read PDFs, jump to chapters
+
+On **Links**, press the round **▶** on a video (or the page icon on a PDF):
+
+1. A **video** plays right in the page, with its **chapters** beside it. Click a chapter to jump there; the current one is highlighted.
+   The first time you open an older video the site prepares its chapters (up to about a minute); after that they open instantly.
+   A badge says **From the creator** (timestamps written in the video description) or **Made by AI** (from the timed captions).
+   If the creator blocked playback outside YouTube, the site offers **Open on YouTube** instead, and chapters open YouTube at that moment.
+2. A **PDF** opens in a reader inside the page, with **Open in a new tab** and **Download**.
+3. Above the list, choose **List**, **Thumbnails** (small pictures) or **Gallery** (big cards). Your choice is remembered in this browser.
+
+Admins, on the **Prompts** page:
+- **Chapter instruction**: how AI chapters are written (number, title length…). **Restore default** puts the original back.
+- **Library display**: the default view for everyone and the picture sizes (small thumbnail width 60–200 px, gallery card
+  width 160–480 px). Pictures always keep the 16:9 YouTube shape.
+
+Cost: the first time chapters are made for a video, the site uses 1 TranscriptAPI credit to read the description; if the creator
+gave no chapters it uses 1 more for timed captions (older videos only) and one small Gemini call (about $0.001). Each user can make
+`DAILY_CHAPTER_LIMIT` new chapter lists per day (default 20; admins have no limit). Opening saved chapters is free.
 
 ### Step 6 — Test with curl (optional)
 

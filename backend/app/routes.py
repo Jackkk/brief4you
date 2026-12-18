@@ -1,11 +1,11 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .analysis import ensure_analysis
-from . import documents
+from . import documents, video_meta
 from .auth import current_user, require_admin
 from .auth_routes import me_out
 from .database import get_db
@@ -46,11 +46,20 @@ def _get_or_404(db: Session, user: User, link_id: int) -> Link:
     return link
 
 
+def _fill_thumbnails(background: BackgroundTasks, links) -> None:
+    """Videos saved without a thumbnail: look it up after the answer is sent (free YouTube oEmbed)."""
+    missing = video_meta.missing_video_ids(links)
+    if missing:
+        background.add_task(video_meta.fill_from_oembed, missing)
+
+
 @router.get("/links", response_model=List[LinkOut], tags=["links"])
-def list_links(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return db.scalars(
+def list_links(background: BackgroundTasks, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    links = db.scalars(
         select(Link).where(Link.user_id == user.id).order_by(Link.created_at.desc(), Link.id.desc())
     ).all()
+    _fill_thumbnails(background, links)
+    return links
 
 
 def _find_video(db: Session, user: User, video_id: str) -> Optional[Link]:
@@ -61,8 +70,8 @@ def _find_video(db: Session, user: User, video_id: str) -> Optional[Link]:
 
 
 @router.post("/links", response_model=LinkOut, status_code=status.HTTP_201_CREATED, tags=["links"])
-def create_link(payload: LinkCreate, response: Response, user: User = Depends(current_user),
-                db: Session = Depends(get_db)):
+def create_link(payload: LinkCreate, response: Response, background: BackgroundTasks,
+                user: User = Depends(current_user), db: Session = Depends(get_db)):
     projects = proj.owned_projects(db, user, payload.project_ids)  # checked first: 404 = nothing is saved
     video_id = youtube_video_id(payload.url)
     # Same YouTube video already in this library (even under another URL form)? Return it, no duplicate.
@@ -74,6 +83,8 @@ def create_link(payload: LinkCreate, response: Response, user: User = Depends(cu
             db.commit()
         proj.add_link_to_projects(db, existing, projects)  # added to its other projects, none removed
         ensure_analysis(db, existing, user)  # instant when the analysis already exists
+        db.expire(existing, ["video_meta"])  # the transcript step may have saved the thumbnail
+        _fill_thumbnails(background, [existing])
         return existing
 
     link = Link(user_id=user.id, url=payload.url, title=payload.title, language=user.language if video_id else None)
@@ -83,6 +94,9 @@ def create_link(payload: LinkCreate, response: Response, user: User = Depends(cu
     proj.add_link_to_projects(db, link, projects)
     # YouTube video: shared analysis if someone already has it, else transcript + Gemini now (~5-15 s).
     ensure_analysis(db, link, user)
+    if video_id:
+        db.expire(link, ["video_meta"])  # the transcript step may have saved the thumbnail
+        _fill_thumbnails(background, [link])
     return link
 
 

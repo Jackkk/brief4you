@@ -52,6 +52,11 @@ def get_daily_analysis_limit() -> int:
         return 20
 
 
+def get_daily_chapter_limit() -> int:
+    """Paid chapter runs per user per day (0 = unlimited). Cached chapters are free. Admins are never limited."""
+    return _int_env("DAILY_CHAPTER_LIMIT", 20)
+
+
 def get_mobile_redirect_uris() -> set:
     return {u.strip() for u in os.getenv("MOBILE_REDIRECT_URIS", "linksapp://auth").split(",") if u.strip()}
 

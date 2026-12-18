@@ -134,6 +134,11 @@ class LinkOut(BaseModel):
     project_ids: List[int]  # projects this entry belongs to
     source_type: Literal["web", "youtube", "pdf"]
     document: Optional[DocumentOut] = None  # only for source_type "pdf"
+    # YouTube only (null for pdf/web, or while unknown): thumbnail image URL from YouTube's image servers,
+    # video length, and whether YouTube allows playing it in an embedded player (None = unknown).
+    thumbnail_url: Optional[str] = None
+    duration_seconds: Optional[int] = None
+    embeddable: Optional[bool] = None
 
     @field_serializer("created_at", "updated_at")
     def _iso8601(self, value: datetime) -> str:
@@ -148,6 +153,9 @@ class TranscriptOut(BaseModel):
     video_title: Optional[str]
     text: str
     fetched_at: datetime
+    # Timestamped captions [{start_seconds, duration_seconds, text}]; null for transcripts saved before
+    # timestamps were requested (they are added the first time chapters are made).
+    segments: Optional[List[dict]] = None
 
     @field_serializer("fetched_at")
     def _iso8601(self, value: datetime) -> str:
@@ -304,3 +312,43 @@ class ProjectOut(BaseModel):
     @field_serializer("created_at", "updated_at")
     def _iso8601(self, value: datetime) -> str:
         return iso8601(value)
+
+
+# ---------- Player: chapters, display settings ----------
+
+
+class ChapterOut(BaseModel):
+    start_seconds: int
+    title: str
+
+
+class ChaptersOut(BaseModel):
+    link_id: int
+    video_id: str
+    status: Literal["none", "pending", "done", "unavailable", "error"]
+    source: Optional[Literal["creator", "ai"]]
+    language: Optional[str]
+    model: Optional[str]
+    generated_at: Optional[str]
+    video_duration_seconds: Optional[int]
+    chapters: List[ChapterOut]
+    message: Optional[str]
+    code: Optional[str]
+    retryable: bool
+
+
+class ChapterPromptIn(BaseModel):
+    instruction: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("instruction")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be empty")
+        return value
+
+
+class DisplaySettingsIn(BaseModel):
+    default_library_view: Optional[Literal["list", "thumbnails", "gallery"]] = None
+    list_thumbnail_width: Optional[int] = Field(default=None, ge=60, le=200)
+    gallery_card_min_width: Optional[int] = Field(default=None, ge=160, le=480)

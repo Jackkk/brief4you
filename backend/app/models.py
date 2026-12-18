@@ -91,6 +91,58 @@ class AnalysisRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class VideoMeta(Base):
+    """Public facts about one YouTube video, shared by all users: thumbnail, length, creator chapters.
+
+    Filled from TranscriptAPI (transcript metadata, video description) and YouTube's public oEmbed.
+    """
+
+    __tablename__ = "video_meta"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    video_id: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    thumbnail_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)  # https i.ytimg.com only
+    author_name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    length_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # From oEmbed: False = YouTube refuses to embed it (embedding disabled or private). None = unknown.
+    embeddable: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    oembed_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Creator chapters read from the description: None = description not read yet, [] = it has none.
+    creator_chapters: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True)
+    description_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class VideoChapters(Base):
+    """The chapters of one video for one language (AI titles are written in that language). Shared by all users."""
+
+    __tablename__ = "video_chapters"
+    __table_args__ = (UniqueConstraint("video_id", "language", name="uq_video_chapters"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    video_id: Mapped[str] = mapped_column(String(20), nullable=False)
+    language: Mapped[str] = mapped_column(String(5), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="none")  # none/pending/done/unavailable/error
+    source: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)  # "creator" or "ai"
+    chapters: Mapped[List[dict]] = mapped_column(JSON, default=list, nullable=False)  # [{start_seconds, title}]
+    model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    error_code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    error_provider: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)  # "transcriptapi"/"google"
+    generated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)  # while pending
+
+
+class ChapterRun(Base):
+    """One paid chapters run started by a user (for the daily limit)."""
+
+    __tablename__ = "chapter_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    video_id: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class Link(Base):
     """One entry of a user's library (a saved URL). YouTube analyses live in the shared VideoAnalysis table."""
 
@@ -139,6 +191,24 @@ class Link(Base):
         uselist=False,
         lazy="selectin",
     )
+
+    # Public facts about the video (thumbnail, length). Read-only from here.
+    video_meta: Mapped[Optional[VideoMeta]] = relationship(
+        primaryjoin=lambda: foreign(Link.video_id) == VideoMeta.video_id,
+        viewonly=True, uselist=False, lazy="selectin",
+    )
+
+    @property
+    def thumbnail_url(self) -> Optional[str]:
+        return self.video_meta.thumbnail_url if self.video_id and self.video_meta else None
+
+    @property
+    def duration_seconds(self) -> Optional[int]:
+        return self.video_meta.length_seconds if self.video_id and self.video_meta else None
+
+    @property
+    def embeddable(self) -> Optional[bool]:
+        return self.video_meta.embeddable if self.video_id and self.video_meta else None
 
     # Set (not saved) when this user's request could not run, e.g. the daily limit was reached.
     request_error = None  # type: Optional[str]
@@ -255,6 +325,10 @@ class VideoTranscript(Base):
     language: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     video_title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    # Timestamped captions [{start_seconds, duration_seconds, text}]. NULL for transcripts saved before
+    # timestamps were requested: their `text` is kept as it is; chapters add the segments on first use.
+    segments: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True, deferred=True)
+    length_seconds: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
 
 class AppMeta(Base):

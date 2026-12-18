@@ -262,3 +262,99 @@ button.podcast-project:hover { border-color: var(--accent); }
 .badge-pdf { background: #ffebe9; color: #a40e26; letter-spacing: 0.03em; vertical-align: 1px; }
 .pdf-notes { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 4px; max-width: 75ch; }
 .pdf-notes .notice { font-size: 0.9rem; background: #fff8c5; border-color: #d4a72c; }
+
+/* Library views: list, thumbnails, gallery */
+.view-switch { display: flex; gap: 6px; justify-content: flex-end; margin: 0 0 8px; }
+.thumb {
+  position: relative; flex: 0 0 var(--thumb-w, 120px); width: var(--thumb-w, 120px); aspect-ratio: 16 / 9;
+  border-radius: 6px; overflow: hidden; background: #eaeef2; align-self: flex-start;
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb-placeholder {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 4px; text-align: center;
+  font-size: 0.75rem; font-weight: 600; color: var(--muted); overflow-wrap: anywhere;
+}
+.thumb-pdf { background: repeating-linear-gradient(180deg, transparent 0 10px, rgb(164 14 38 / 0.05) 10px 11px), #fff5f4; }
+.thumb-play {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 40px; height: 40px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; border: 0;
+  background: rgb(31 35 40 / 0.78); color: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  transition: background 0.15s ease-out, scale 0.15s ease-out;
+}
+.thumb-play svg { margin-left: 2px; }
+.thumb:hover .thumb-play, .thumb-play:focus-visible { background: var(--accent); scale: 1.08; }
+.thumb-duration {
+  position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 4px;
+  background: rgb(31 35 40 / 0.82); color: #fff; font-size: 0.72rem; font-variant-numeric: tabular-nums;
+}
+button.play-button { display: inline-grid; place-items: center; padding: 6px 10px; color: var(--accent); }
+button.play-button[aria-expanded="true"] { border-color: var(--accent); background: #ddf4ff; }
+
+.link-list.view-gallery {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min, 280px)), 1fr));
+  gap: 12px; background: none; border: 0;
+}
+.view-gallery .link-item { border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 0 0 12px; overflow: hidden; }
+.view-gallery .link-item:first-child { border-top: 1px solid var(--border); }
+.view-gallery .link-item > :not(.link-main) { margin-left: 12px; margin-right: 12px; }
+.view-gallery .link-main { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; }
+.view-gallery .link-main > .link-info { flex: 0 0 auto; }
+.view-gallery .link-main > :not(.thumb) { padding: 0 12px; }
+.view-gallery .thumb { width: 100%; flex-basis: auto; border-radius: 0; }
+.view-gallery .thumb-play { width: 56px; height: 56px; }
+.view-gallery .thumb-play svg { width: 24px; height: 24px; }
+.view-gallery .link-actions { flex-wrap: wrap; }
+.view-gallery .link-item.viewing { grid-column: 1 / -1; }
+
+/* Video / PDF viewer (opens inside the item) */
+.viewer { display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--border); padding-top: 12px; }
+.viewer-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0d1117; border-radius: 8px; overflow: hidden; }
+.viewer-stage iframe, .viewer-holder, .viewer-holder iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.viewer-pdf { aspect-ratio: auto; height: min(80vh, 900px); background: #eaeef2; }
+.viewer-blocked {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; padding: 16px; text-align: center; color: #e6edf3; line-height: 1.5;
+}
+.viewer-pdf .viewer-blocked { color: inherit; }
+.viewer-blocked p { margin: 0; max-width: 46ch; }
+.button-link {
+  display: inline-block; padding: 8px 14px; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600;
+}
+.viewer-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.viewer-bar a { color: var(--accent); }
+
+.chapters { display: flex; flex-direction: column; gap: 6px; }
+.chapters-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chapters h3 { font-size: 1rem; margin: 0; }
+.badge-ai { background: #fbefff; color: #8250df; }
+.chapter-list { list-style: none; margin: 0; padding: 0; max-height: 20rem; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+.chapter-list li + li { border-top: 1px solid var(--border); }
+button.chapter {
+  width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border: 0; border-radius: 0;
+  background: #fff; color: #1f2328; text-align: left;
+}
+button.chapter:hover { background: #f6f8fa; }
+button.chapter time { flex: 0 0 4.2em; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+button.chapter span { min-width: 0; overflow-wrap: anywhere; }
+button.chapter.on { background: #ddf4ff; }
+button.chapter.on span { font-weight: 600; }
+button.chapter:focus-visible { outline-offset: -2px; }
+.chapter-note { margin: 0; }
+
+/* Admin: library display */
+.display-form { display: flex; flex-direction: column; gap: 12px; }
+.display-form .chip-picker { margin-top: 0; }
+.range-field { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: 12px; }
+.range-field input { padding: 0; }
+.range-field output { font-variant-numeric: tabular-nums; text-align: right; }
+.display-preview { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.display-preview span { display: block; aspect-ratio: 16 / 9; border-radius: 6px; background: linear-gradient(135deg, #ddf4ff, #b6e3ff); border: 1px solid #b6e3ff; transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+@media (max-width: 600px) {
+  .view-switch { justify-content: flex-start; }
+  .link-list.view-thumbnails .link-main > .link-info { flex-basis: auto; flex: 1 1 10rem; }
+  .view-thumbnails .thumb { width: min(var(--thumb-w, 120px), 38vw); flex-basis: min(var(--thumb-w, 120px), 38vw); }
+  .range-field { grid-template-columns: minmax(0, 1fr) 4.5rem; }
+  .range-field span { grid-column: 1 / -1; }
+  .viewer-pdf { height: 70vh; }
+}
+@media (prefers-reduced-motion: reduce) { .thumb-play, .display-preview span { transition: none; } }

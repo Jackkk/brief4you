@@ -31,10 +31,10 @@ import pytest  # noqa: E402
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import analysis, auth, gemini  # noqa: E402
+from app import analysis, auth, chapters, gemini, video_meta  # noqa: E402
 from app.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.transcript import Transcript  # noqa: E402
+from app.transcript import Transcript, VideoMetadata  # noqa: E402
 
 # The `client` fixture is already signed in as the admin; AUTH adds nothing (kept for readability).
 AUTH = {}
@@ -89,12 +89,35 @@ class FakeAI:
         self.transcript_calls = 0
         self.pdfs = []  # PDF files attached to Gemini requests (scanned documents)
         self.system_instructions = []
+        # Player: timestamped captions, video description, oEmbed and Gemini chapters
+        self.segments = None  # e.g. [{"start_seconds": 0, "duration_seconds": 5, "text": "..."}]
+        self.length_seconds = None
+        self.thumbnail_url = None
+        self.description = ""
+        self.metadata_error = None
+        self.metadata_calls = 0
+        self.oembed = None  # dict returned by fetch_oembed (None = YouTube not reachable)
+        self.oembed_calls = []
+        self.chapter_requests = []
+        self.chapters_raw = None
 
     def fetch_transcript(self, video_id):
         self.transcript_calls += 1
         if self.transcript_error:
             raise self.transcript_error
-        return Transcript(text=f"Transcript of {video_id}", language="en", video_title=self.video_title)
+        return Transcript(text=f"Transcript of {video_id}", language="en", video_title=self.video_title,
+                          segments=self.segments, length_seconds=self.length_seconds,
+                          thumbnail_url=self.thumbnail_url)
+
+    def fetch_video_metadata(self, video_id):
+        self.metadata_calls += 1
+        if self.metadata_error:
+            raise self.metadata_error
+        return VideoMetadata(description=self.description)
+
+    def fetch_oembed(self, video_id, client=None):
+        self.oembed_calls.append(video_id)
+        return self.oembed
 
     def call_gemini(self, request, system_instruction=None, schema=None, pdf=None):
         self.requests.append(request)
@@ -105,6 +128,9 @@ class FakeAI:
             raise self.gemini_error
         if self.gemini_raw is not None:
             return self.gemini_raw
+        if schema is chapters.RESPONSE_SCHEMA:
+            self.chapter_requests.append(request)
+            return self.chapters_raw or json.dumps({"chapters": []})
         if schema is gemini.PROJECT_SCHEMA:
             self.project_requests.append(request)
             return json.dumps({"summary": f"Combined summary #{len(self.project_requests)}"})
@@ -117,4 +143,6 @@ def fake_ai(monkeypatch):
     fake = FakeAI()
     monkeypatch.setattr(analysis, "fetch_transcript", fake.fetch_transcript)
     monkeypatch.setattr(gemini, "call_gemini", fake.call_gemini)
+    monkeypatch.setattr(chapters, "fetch_video_metadata", fake.fetch_video_metadata)
+    monkeypatch.setattr(video_meta, "fetch_oembed", fake.fetch_oembed)
     return fake

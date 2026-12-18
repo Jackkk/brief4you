@@ -10,6 +10,43 @@ MESSAGES = {
         "en": "This audio link is not valid.",
         "fr": "Ce lien audio n'est pas valide.",
     },
+    "admin_only": {
+        "en": "Only an admin can do this.",
+        "fr": "Seul un admin peut faire cela.",
+    },
+    # Chapters
+    "not_a_video": {
+        "en": "Chapters are only available for YouTube videos.",
+        "fr": "Les chapitres ne sont disponibles que pour les vidéos YouTube.",
+    },
+    "chapters_pending": {
+        "en": "Chapters are being prepared…",
+        "fr": "Chapitres en cours de préparation…",
+    },
+    "chapters_daily_limit": {
+        "en": "Daily limit of {limit} new chapter lists reached. Try again tomorrow.",
+        "fr": "Limite quotidienne de {limit} nouvelles listes de chapitres atteinte. Réessayez demain.",
+    },
+    "no_captions": {
+        "en": "This video has no captions, so chapters can't be made.",
+        "fr": "Cette vidéo n'a pas de sous-titres : impossible de créer des chapitres.",
+    },
+    "video_unavailable": {
+        "en": "This video is private, deleted or restricted, so chapters can't be made.",
+        "fr": "Cette vidéo est privée, supprimée ou restreinte : impossible de créer des chapitres.",
+    },
+    "too_short": {
+        "en": "This video is too short for chapters.",
+        "fr": "Cette vidéo est trop courte pour des chapitres.",
+    },
+    "chapters_failed": {
+        "en": "Something went wrong while making the chapters. Try again.",
+        "fr": "Un problème est survenu pendant la création des chapitres. Réessayez.",
+    },
+    "no_reliable_chapters": {
+        "en": "No reliable chapters could be found for this video.",
+        "fr": "Aucun chapitre fiable n'a pu être trouvé pour cette vidéo.",
+    },
     "link_expired": {
         "en": "This audio link has expired. Open the podcast again to get a new one.",
         "fr": "Ce lien audio a expiré. Rouvrez le podcast pour en obtenir un nouveau.",
@@ -242,7 +279,7 @@ MESSAGES = {
     },
 }
 
-PROVIDER_NAMES = {"google": "Google Gemini", "fish": "Fish Audio"}
+PROVIDER_NAMES = {"google": "Google Gemini", "fish": "Fish Audio", "transcriptapi": "TranscriptAPI"}
 
 
 def message(code: str, language: Optional[str] = "en", **params) -> str:

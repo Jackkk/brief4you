@@ -27,6 +27,44 @@ export interface Link {
   project_ids: number[]; // projects this link belongs to
   source_type: "web" | "youtube" | "pdf";
   document: PdfDocument | null; // only for PDFs
+  // YouTube only (null for PDFs, web pages, or while unknown). Older servers don't send them.
+  thumbnail_url?: string | null; // https image on YouTube's thumbnail servers
+  duration_seconds?: number | null;
+  embeddable?: boolean | null; // false: YouTube refuses the embedded player (open on YouTube instead)
+}
+
+export type LibraryView = "list" | "thumbnails" | "gallery";
+
+/** Admin defaults for the library (each person's own choice of view stays in their browser). */
+export interface DisplaySettings {
+  default_library_view: LibraryView;
+  list_thumbnail_width: number; // px, 60-200
+  gallery_card_min_width: number; // px, 160-480
+  thumbnail_aspect_ratio: "16:9";
+  defaults: { default_library_view: LibraryView; list_thumbnail_width: number; gallery_card_min_width: number };
+  is_default: boolean;
+  updated_at: string | null;
+}
+
+export interface Chapter {
+  start_seconds: number;
+  title: string;
+}
+
+/** GET/POST /api/links/{id}/chapters */
+export interface Chapters {
+  link_id: number;
+  video_id: string;
+  status: "none" | "pending" | "done" | "unavailable" | "error";
+  source: "creator" | "ai" | null; // creator = from the video description; ai = Gemini, from the captions
+  language: string | null;
+  model: string | null;
+  generated_at: string | null;
+  video_duration_seconds: number | null;
+  chapters: Chapter[];
+  message: string | null;
+  code: string | null;
+  retryable: boolean;
 }
 
 /** An imported PDF, stored privately. Its analysis is private to its owner. */
