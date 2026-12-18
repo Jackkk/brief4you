@@ -426,6 +426,21 @@ DEFAULT_PROMPTS = [
 # Money is stored in micro-dollars (1 USD = 1_000_000) as integers: no rounding surprises.
 
 
+class PodcastQueueItem(Base):
+    """An item the user wants in their next podcast ("Add to podcast list"); items may come from any project.
+
+    Pre-selected on the web Podcast page; removed when a podcast is created with it (the item itself stays).
+    """
+
+    __tablename__ = "podcast_queue_items"
+    __table_args__ = (UniqueConstraint("user_id", "link_id", name="uq_podcast_queue_item"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("links.id", ondelete="CASCADE"), nullable=False, index=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
 class Podcast(Base):
     """One generated (or being generated) audio episode: a durable background job owned by one user."""
 

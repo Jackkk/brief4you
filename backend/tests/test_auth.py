@@ -65,7 +65,20 @@ def test_logout_revokes_the_token(client):
 
 def test_public_config(client):
     assert client.get("/api/config", headers=ANON).json() == {"neon_auth_url": "https://auth.test/neondb/auth",
-                                                         "mobile_redirect_uris": ["linksapp://auth"]}
+                                                         "mobile_redirect_uris": [EXTENSION, "linksapp://auth"]}
+
+
+EXTENSION = "https://hfpfdchkdmadlckjlgebfddoongpblpp.chromiumapp.org/"
+
+
+def test_chrome_extension_can_sign_in_and_its_address_is_configurable(client, monkeypatch):
+    verifier, challenge = pkce()
+    r = authorize(client, challenge, redirect_uri=EXTENSION)
+    assert r.status_code == 200 and r.json()["redirect_url"].startswith(EXTENSION + "?code=")
+    monkeypatch.setenv("EXTENSION_REDIRECT_URIS", "https://other.chromiumapp.org/")
+    assert authorize(client, challenge, redirect_uri=EXTENSION).status_code == 400
+    assert authorize(client, challenge, redirect_uri="https://other.chromiumapp.org/").status_code == 200
+    assert authorize(client, challenge, redirect_uri="https://evil.example/").status_code == 400
 
 
 # ---------- iPhone sign-in (one-time code + PKCE) ----------

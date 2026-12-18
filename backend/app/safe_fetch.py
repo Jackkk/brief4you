@@ -155,6 +155,8 @@ def fetch_pdf(url: str, max_bytes: int, resolver: Resolver = default_resolver,
                     except (httpx.InvalidURL, ValueError):
                         raise FetchError("url_not_allowed") from None
                     continue
+                if response.status_code in (401, 403):  # the PDF needs the user's own sign-in on that site
+                    raise FetchError("url_requires_login")
                 if response.status_code != 200:
                     raise FetchError("download_failed")
                 if _bad_content_type(response.headers.get("content-type", "")):

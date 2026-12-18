@@ -28,6 +28,8 @@ services:
         value: "20"
       - key: MOBILE_REDIRECT_URIS # Where /mobile-login may send the iPhone app back to (comma-separated)
         value: linksapp://auth
+      - key: EXTENSION_REDIRECT_URIS # Where /mobile-login may send the Chrome extension back to (change if the extension ID changes)
+        value: https://hfpfdchkdmadlckjlgebfddoongpblpp.chromiumapp.org/
       - key: TRANSCRIPT_API_KEY # From https://transcriptapi.com/dashboard/api-keys (YouTube transcripts)
         sync: false
       - key: GEMINI_API_KEY # From https://aistudio.google.com/apikey (summaries with Google Gemini)

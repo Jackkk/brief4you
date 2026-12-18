@@ -12,7 +12,7 @@ from sqlalchemy import inspect
 from .database import Base, SessionLocal, engine
 from .auth_routes import public_router
 from .migrations import add_link_columns, add_podcast_columns, add_transcript_columns, copy_legacy_analyses
-from . import document_routes, player_routes, podcast_routes, podcast_worker
+from . import document_routes, player_routes, podcast_queue, podcast_routes, podcast_worker
 from .models import DEFAULT_PROMPTS, Prompt
 from .podcast_messages import ApiError
 from .routes import prompts_router, router
@@ -54,7 +54,7 @@ class _HideAudioSignatures(logging.Filter):
 
 logging.getLogger("uvicorn.access").addFilter(_HideAudioSignatures())
 
-app = FastAPI(title="Links API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Brief4you API", version=get_version_info()["version"], lifespan=lifespan)
 
 
 @app.exception_handler(ApiError)
@@ -87,6 +87,7 @@ app.include_router(router)
 app.include_router(prompts_router)
 app.include_router(document_routes.router)
 app.include_router(podcast_routes.router)
+app.include_router(podcast_queue.router)
 app.include_router(podcast_routes.admin_router)
 app.include_router(podcast_routes.public_router)
 app.include_router(player_routes.router)
@@ -111,4 +112,4 @@ else:
 
     @app.get("/", include_in_schema=False)
     def root():
-        return {"message": "Links API is running. UI not built yet - see README. API docs at /docs"}
+        return {"message": "Brief4you API is running. UI not built yet - see README. API docs at /docs"}

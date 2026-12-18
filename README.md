@@ -1,6 +1,6 @@
-# Links App
+# Brief4you
 
-A small app that stores the links (e.g. YouTube URLs) you share from your iPhone.
+**Brief4you** (formerly *Links App*) stores the YouTube videos, PDFs and links you share from your iPhone, the website or Chrome.
 For **YouTube videos**, it also gets the video's transcript and asks Google Gemini for a summary, the main insights
 and the conclusion (or whatever questions you choose on the **Prompts** page).
 
@@ -8,6 +8,8 @@ and the conclusion (or whatever questions you choose on the **Prompts** page).
 - **UI**: a simple [React](https://react.dev/) page (Vite + TypeScript) to view, add, edit and delete links, in **English or French**.
 - **Projects**: group your saved videos into projects (a video can be in several) and ask Gemini for one **combined summary** per project.
 - **Podcasts**: pick videos of a project and get an audio episode (one narrator or two hosts, 5–20 min, EN/FR) read by Google Gemini or Fish Audio.
+- **Chrome extension**: a side panel that saves the YouTube video or PDF you are looking at and shows its chapters, summary,
+  main insights and conclusion (see *Step 5f*).
 - **Sign-in**: everyone signs in with their **Google account** ([Neon Auth](https://neon.com/docs/auth/overview)). Each person has their own
   library of links; the AI analysis of a video is **shared**, so a video already analysed by someone else appears instantly.
 - **Hosting**: one free [Render](https://render.com) web service. The backend also serves the UI, so everything is at **one URL**.
@@ -15,7 +17,7 @@ and the conclusion (or whatever questions you choose on the **Prompts** page).
 
 ```
  iPhone Share Extension ──┐                                         ┌──►  Neon PostgreSQL
-                          ├──►  Render web service (FastAPI)  ──────┼──►  TranscriptAPI.com (transcript)
+ Chrome extension ────────┼──►  Render web service (FastAPI)  ──────┼──►  TranscriptAPI.com (transcript)
  Browser (React UI) ──────┘     https://links-app-xxxx.onrender.com └──►  Google Gemini (summary)
 ```
 
@@ -28,6 +30,8 @@ What happens when you share a YouTube video:
    then sends it to Gemini with the prompts, asking for an answer in your language (~5 s).
 4. Gemini's answers are saved (shared by everybody) and sent back in the same response (about **7–15 seconds** in total).
    Other links (not YouTube) are just saved, as before.
+5. Right after, the server prepares the video's **chapters** in your language (from the creator's timestamps, or made by AI from
+   the timed captions it just downloaded), so they are ready when you open the video.
 
 ## Folder structure
 
@@ -102,6 +106,7 @@ The token is an **app token** (starts with `lk_`, valid 1 year) that the server 
 | GET | `/api/links` | | **your** links, newest first |
 | POST | `/api/links` | `{"url": "https://…", "title": "optional", "project_ids"?: [1, 2]}` | **201** + the new link, with its analysis for YouTube videos. **200** + the existing link if this YouTube video is already in your library (see below). **422** if the URL is not http/https |
 | GET | `/api/links/{id}` | | the link (**404** if not found or not yours) |
+| GET | `/api/links/lookup?url=…` | | your saved link for this page (any YouTube URL form, or the exact URL of an imported PDF); **404** if not saved yet |
 | PUT | `/api/links/{id}` | `{"url"?: "…", "title"?: "…"}` (only the fields you send change) | the updated link |
 | DELETE | `/api/links/{id}` | | **204** (removes it from your library; the shared analysis stays) |
 | POST | `/api/links/{id}/analyze` | | runs the analysis → the link. Everyone can retry a missing or failed analysis; only **admins** can redo a good one (**403** otherwise), except for your own PDFs, which you can always re-analyse. **400** if it is neither a YouTube video nor a PDF |
@@ -220,6 +225,13 @@ poll it. All fields, errors and costs are also in the interactive docs at `/docs
 | GET / PUT / DELETE | `/api/podcast-tts-settings` | `{"fish": {"fr": {"roles": {"narrator": {"voice_id": "…", "label": "…", "style": "calm"}}, "speed": 1.0}}}` | admins only: voices, delivery direction and speed per provider and language, plus a preview of exactly what is sent (`?provider=fish&language=fr` on DELETE = back to the defaults) |
 | GET | `/api/podcast-voices?provider=fish&language=fr&q=&official=true` | | admins only: voices to choose from (Fish Audio's library or Google's list) |
 
+| GET | `/api/podcast-queue` | | your **podcast list** `{link_ids, items: [{link_id, added_at, link}], max_items}` (items from any project) |
+| POST | `/api/podcast-queue` | `{"link_ids": [3, 9]}` | adds your own items → the whole list (**422** `podcast_queue_full`) |
+| DELETE | `/api/podcast-queue/{link_id}` / `/api/podcast-queue` | | removes one item → the list / empties it → **204** |
+
+- **Podcast list:** items added with **Add to podcast list** (Chrome extension) are ticked automatically when you open **Podcast**
+  in the website, even if they come from different projects. To make a podcast from several projects, send `"project_id": null`
+  (or leave it out) with `link_ids`; the old single-project form keeps working. Items are removed from the list once they are in a podcast.
 - **Choices:** `provider` `google` or `fish`; `style` `narrator` (one voice) or `two_hosts`; `duration_minutes` 5, 10, 15 or 20;
   `language` `en` or `fr` (optional: your profile language).
 - **Sources:** the saved analyses of the chosen videos, plus their stored transcripts when there is room. A chosen video with no
@@ -252,6 +264,7 @@ text layer, what the last analysis covered). All the link, project, summary and 
 | Method | Path | Body | Result |
 |---|---|---|---|
 | POST | `/api/documents?filename=a.pdf&project_ids=3` | the raw PDF bytes, `Content-Type: application/pdf` (not multipart) | **201** + the link (**200** + your existing link if you already imported the same file) |
+| POST | `/api/documents?filename=a.pdf&source_url=https://…/a.pdf` | the raw PDF bytes | same as above; used by the Chrome extension for a PDF behind a login: it downloads it with your browser and keeps its web address |
 | POST | `/api/documents/from-url` | `{"url": "https://…/file.pdf", "title"?: "…", "project_ids"?: [3]}` | same as above; the server downloads the PDF |
 | GET | `/api/links/{id}/document` | | the PDF (`?download=1` to save it). Needs your token; supports `Range` |
 
@@ -259,7 +272,8 @@ text layer, what the last analysis covered). All the link, project, summary and 
 - A PDF and its analysis are **private** to its owner (unlike video analyses, they are never shared between users).
 - Errors are `{"detail": "message in your language", "code": "pdf_encrypted"}`; codes: `url_not_allowed`, `too_many_redirects`,
   `length_required`, `pdf_too_large`, `not_pdf`, `url_not_pdf`, `pdf_encrypted`, `pdf_malformed`, `pdf_empty`,
-  `pdf_too_complex`, `download_failed`, `storage_not_configured`, `storage_failed`, `pdf_url_readonly`.
+  `pdf_too_complex`, `download_failed`, `storage_not_configured`, `storage_failed`, `pdf_url_readonly`,
+  `url_requires_login` (**422**: the site asked for a login; the Chrome extension then offers to download it with your browser).
 
 ### Player, chapters and thumbnails
 
@@ -273,7 +287,11 @@ Every link also has `thumbnail_url` (YouTube picture, `null` for PDFs and web pa
 | GET | `/api/display-settings` | | library view defaults: `default_library_view` (`list`, `thumbnails`, `gallery`), `list_thumbnail_width`, `gallery_card_min_width` |
 | PUT / DELETE | `/api/display-settings` | same fields | **admins only**: change / restore the defaults |
 | GET / PUT / DELETE | `/api/chapter-prompt` | `{"instruction": "…"}` | **admins only**: the instruction used for AI chapters |
+| GET | `/api/extension-settings` | | texts shown by the Chrome extension: `podcast_started_text` and `open_link_label`, each `{"en": "…", "fr": "…"}` |
+| PUT / DELETE | `/api/extension-settings` | same fields | **admins only**: change / restore the texts |
 
+- New videos get their chapters **during the first analysis**, in the user's profile language (creator titles are translated
+  by a small Gemini call when needed; `translated: true`). Older videos still get them the first time they are opened.
 - Chapters come **from the creator** when the video description lists timestamps (`0:00 Intro`, …), otherwise **made by AI** from
   the timed captions. Each AI chapter starts exactly where a caption starts; nothing is invented when there are no captions
   (`status: "unavailable"`). YouTube's own automatic chapters are not available to apps, so they are never used.
@@ -593,6 +611,35 @@ Cost: the first time chapters are made for a video, the site uses 1 TranscriptAP
 gave no chapters it uses 1 more for timed captions (older videos only) and one small Gemini call (about $0.001). Each user can make
 `DAILY_CHAPTER_LIMIT` new chapter lists per day (default 20; admins have no limit). Opening saved chapters is free.
 
+### Step 5f — Install the Brief4you Chrome extension
+
+The extension lives in `frontend/extension`. Chrome needs the *built* version:
+
+1. In the Terminal: `cd frontend && npm install && npm run build:extension`. This creates the folder `frontend/dist-extension`.
+2. In Chrome, open `chrome://extensions` and switch on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the folder `frontend/dist-extension`.
+4. Click the puzzle icon in the toolbar and **pin** Brief4you. Click its icon: the side panel opens.
+5. Click **Sign in to Brief4you** and choose your Google account (same account as the website).
+
+What it does:
+- On a **YouTube video** or a **PDF**, the panel saves it to your library (if it isn't there yet) and starts the analysis:
+  a spinner, then a green check, then *Open in Brief4you*. Below: the projects (tick to add, **+ Project** to create one),
+  **Add to podcast list**, **Create podcast** (opens the podcast settings), the **chapters** (click one to jump in the video),
+  then the summary, main insights and conclusion.
+- On YouTube there is also an **Add to Brief4you** button under the player, and on any link a right-click
+  **Add to Brief4you** (a notification and a green badge confirm it).
+- On another page: **Import a PDF from my computer**. The bottom of the panel lists your last 3 items (analysing / ready).
+- A PDF that needs a login: the panel asks **each time** before downloading it with your browser and sending it to Brief4you.
+
+Good to know:
+- Saving a new video or PDF starts a paid analysis (the daily limit applies), just like sharing it from the iPhone.
+- Admins can change the sentence shown after **Create podcast** and the link label on **Prompts → Chrome extension texts**.
+- The extension talks to `https://links-app-m5g7.onrender.com`. To try it against your own computer, build it with
+  `VITE_EXTENSION_BACKEND=http://127.0.0.1:8000 npm run build:extension`.
+- Sign-in returns to `https://hfpfdchkdmadlckjlgebfddoongpblpp.chromiumapp.org/` (the ID fixed by the `key` in the manifest).
+  If you publish on the Chrome Web Store, the ID changes: put the new address in `EXTENSION_REDIRECT_URIS` on Render.
+- After pulling new code, run `npm run build:extension` again and click the reload arrow on `chrome://extensions`.
+
 ### Step 6 — Test with curl (optional)
 
 Get an app token: sign in on the web page, open the browser's developer tools → **Console** and type
@@ -702,7 +749,7 @@ To work on the UI with live reload, keep the backend running and in a second ter
 | 422 when adding a link | The URL must start with `http://` or `https://`. |
 | First request is very slow | Normal on the free plan: the server was asleep (see above). |
 | Deploy fails with a database error | Check `DATABASE_URL` is the full Neon string (starting with `postgresql://` and ending with `?sslmode=require`). |
-| Page shows `{"message": "Links API is running. UI not built yet…"}` | The UI build step did not run; check the Build Command in Render. |
+| Page shows `{"message": "Brief4you API is running. UI not built yet…"}` | The UI build step did not run; check the Build Command in Render. |
 | Analysis error *TRANSCRIPT_API_KEY / GEMINI_API_KEY is not set* | Add the key in Render → Environment (see Step 4), then **Retry**. |
 | *TranscriptAPI rejected the API key* / *Gemini rejected the API key* | The key was mistyped or revoked: copy it again from the dashboard (Step 2b). |
 | *TranscriptAPI: no credits left* | Buy credits or a plan on <https://transcriptapi.com/billing>. |

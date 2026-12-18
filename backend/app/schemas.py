@@ -335,6 +335,7 @@ class ChaptersOut(BaseModel):
     message: Optional[str]
     code: Optional[str]
     retryable: bool
+    translated: bool = False  # creator titles translated into the user's language (times unchanged)
 
 
 class ChapterPromptIn(BaseModel):
@@ -346,6 +347,22 @@ class ChapterPromptIn(BaseModel):
         if not value.strip():
             raise ValueError("must not be empty")
         return value
+
+
+class LocalizedText(BaseModel):
+    en: Optional[str] = Field(default=None, max_length=300)
+    fr: Optional[str] = Field(default=None, max_length=300)
+
+
+class ShortLocalizedText(BaseModel):
+    en: Optional[str] = Field(default=None, max_length=60)
+    fr: Optional[str] = Field(default=None, max_length=60)
+
+
+class ExtensionSettingsIn(BaseModel):
+    """An empty text means "back to the default text"."""
+    podcast_started_text: Optional[LocalizedText] = None
+    open_link_label: Optional[ShortLocalizedText] = None
 
 
 class DisplaySettingsIn(BaseModel):

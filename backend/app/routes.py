@@ -1,19 +1,19 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .analysis import ensure_analysis
-from . import documents, video_meta
+from . import chapters, documents, video_meta
 from .auth import current_user, require_admin
 from .auth_routes import me_out
 from .database import get_db
 from . import projects as proj
 from .podcast_messages import ApiError
 from .models import Link, Podcast, Project, Prompt, User, VideoTranscript, utcnow
-from .schemas import (LinkCreate, LinkOut, LinkProjectsIn, LinkUpdate, MeOut, MeUpdate, ProjectIn, ProjectLinksIn,
-                      ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut)
+from .schemas import (MAX_URL_LENGTH, LinkCreate, LinkOut, LinkProjectsIn, LinkUpdate, MeOut, MeUpdate, ProjectIn,
+                      ProjectLinksIn, ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut)
 from .users import is_admin
 from .youtube import youtube_video_id
 
@@ -53,11 +53,20 @@ def _fill_thumbnails(background: BackgroundTasks, links) -> None:
         background.add_task(video_meta.fill_from_oembed, missing)
 
 
+def _chapters_after_analysis(background: BackgroundTasks, db: Session, link: Link, user: User) -> None:
+    """First analysis ready: make the chapters (profile language) right after the answer is sent."""
+    if chapters.wanted_after_analysis(db, link, user):
+        background.add_task(chapters.build_in_background, link.id, user.id)
+
+
 @router.get("/links", response_model=List[LinkOut], tags=["links"])
-def list_links(background: BackgroundTasks, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    links = db.scalars(
-        select(Link).where(Link.user_id == user.id).order_by(Link.created_at.desc(), Link.id.desc())
-    ).all()
+def list_links(background: BackgroundTasks, limit: Optional[int] = Query(default=None, ge=1, le=500),
+               user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """The user's library, newest first (`limit`: only the N newest, e.g. the extension's footer)."""
+    query = select(Link).where(Link.user_id == user.id).order_by(Link.created_at.desc(), Link.id.desc())
+    if limit is not None:
+        query = query.limit(limit)
+    links = db.scalars(query).all()
     _fill_thumbnails(background, links)
     return links
 
@@ -67,6 +76,24 @@ def _find_video(db: Session, user: User, video_id: str) -> Optional[Link]:
     return db.scalars(
         select(Link).where(Link.user_id == user.id, Link.video_id == video_id).order_by(Link.id.desc()).limit(1)
     ).first()
+
+
+@router.get("/links/lookup", response_model=LinkOut, tags=["links"])
+def lookup_link(url: str = Query(min_length=1, max_length=MAX_URL_LENGTH),
+                user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Is this page already in my library? (the Chrome extension asks before saving). 404 = not saved yet.
+
+    A YouTube video matches under any URL form; anything else (e.g. a PDF imported from a URL) by its exact URL.
+    """
+    video_id = youtube_video_id(url.strip())
+    if video_id:
+        link = _find_video(db, user, video_id)
+    else:
+        link = db.scalars(select(Link).where(Link.user_id == user.id, Link.url == url.strip())
+                          .order_by(Link.id.desc()).limit(1)).first()
+    if link is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Link not found")
+    return link
 
 
 @router.post("/links", response_model=LinkOut, status_code=status.HTTP_201_CREATED, tags=["links"])
@@ -85,6 +112,7 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
         ensure_analysis(db, existing, user)  # instant when the analysis already exists
         db.expire(existing, ["video_meta"])  # the transcript step may have saved the thumbnail
         _fill_thumbnails(background, [existing])
+        _chapters_after_analysis(background, db, existing, user)
         return existing
 
     link = Link(user_id=user.id, url=payload.url, title=payload.title, language=user.language if video_id else None)
@@ -97,6 +125,7 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
     if video_id:
         db.expire(link, ["video_meta"])  # the transcript step may have saved the thumbnail
         _fill_thumbnails(background, [link])
+        _chapters_after_analysis(background, db, link, user)
     return link
 
 
@@ -140,7 +169,8 @@ def delete_link(link_id: int, user: User = Depends(current_user), db: Session = 
 
 
 @router.post("/links/{link_id}/analyze", response_model=LinkOut, tags=["links"])
-def reanalyze_link(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def reanalyze_link(link_id: int, background: BackgroundTasks, user: User = Depends(current_user),
+                   db: Session = Depends(get_db)):
     """Videos - admins: run the analysis again with the current prompts; others: retry only after an error.
     PDFs: the owner may (re)run the analysis of their own document at any time (daily limit applies)."""
     link = _get_or_404(db, user, link_id)
@@ -154,6 +184,7 @@ def reanalyze_link(link_id: int, user: User = Depends(current_user), db: Session
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
                             detail="This video is already analysed. Only an admin can re-run the analysis.")
     ensure_analysis(db, link, user, force=admin)
+    _chapters_after_analysis(background, db, link, user)
     return link
 
 

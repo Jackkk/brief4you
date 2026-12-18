@@ -1,0 +1,59 @@
+{
+  "extName": {
+    "message": "Brief4you"
+  },
+  "extDescription": {
+    "message": "Enregistrez vidéos YouTube et PDF dans Brief4you : résumé, idées clés, conclusion, chapitres et podcasts."
+  },
+  "contextAdd": {
+    "message": "Ajouter à Brief4you"
+  },
+  "notifySignInTitle": {
+    "message": "Connectez-vous à Brief4you"
+  },
+  "notifySignInText": {
+    "message": "Cliquez sur l'icône Brief4you et connectez-vous, puis réessayez."
+  },
+  "notifySavedTitle": {
+    "message": "Ajouté à Brief4you"
+  },
+  "notifySavedText": {
+    "message": "« $NAME$ » est dans votre bibliothèque. Cliquez pour l'ouvrir.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "My video"
+      }
+    }
+  },
+  "notifySavedWithError": {
+    "message": "« $NAME$ » est enregistré, mais l'analyse a échoué. Cliquez pour l'ouvrir.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "My video"
+      }
+    }
+  },
+  "notifyErrorTitle": {
+    "message": "Brief4you n'a pas pu ajouter ceci"
+  },
+  "notifyLoginPdf": {
+    "message": "Ce PDF demande une connexion. Ouvrez-le dans un onglet, puis importez-le depuis le panneau Brief4you."
+  },
+  "buttonAdd": {
+    "message": "Ajouter à Brief4you"
+  },
+  "buttonAdding": {
+    "message": "Ajout…"
+  },
+  "buttonSaved": {
+    "message": "Dans Brief4you"
+  },
+  "buttonError": {
+    "message": "Échec — réessayer"
+  },
+  "buttonTooltip": {
+    "message": "Enregistrer cette vidéo et obtenir son résumé, ses idées clés et ses chapitres"
+  }
+}

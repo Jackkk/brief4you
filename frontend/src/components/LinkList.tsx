@@ -21,6 +21,9 @@ interface Props {
   onRemoveFromProject?: (id: number) => Promise<boolean>;
   onError?: (err: unknown) => void;
   emptyText?: string;
+  // "Add to podcast list": items picked for the next podcast, from any project.
+  queueIds?: number[];
+  onToggleQueue?: (id: number, inQueue: boolean) => void;
 }
 
 const formatSize = (bytes: number) =>
@@ -211,6 +214,15 @@ export default function LinkList(props: Props) {
                       title={playLabel(link)}
                     >
                       {link.source_type === "pdf" ? <DocIcon /> : <PlayIcon />}
+                    </button>
+                  )}
+                  {props.onToggleQueue && canPlay(link) && (
+                    <button
+                      className={props.queueIds?.includes(link.id) ? "secondary queue-on" : "secondary"}
+                      aria-pressed={props.queueIds?.includes(link.id) ?? false}
+                      onClick={() => props.onToggleQueue?.(link.id, props.queueIds?.includes(link.id) ?? false)}
+                    >
+                      {props.queueIds?.includes(link.id) ? `✓ ${t("queueAdded")}` : t("queueAdd")}
                     </button>
                   )}
                   {link.document && (

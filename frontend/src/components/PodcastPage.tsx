@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiUrl, podcastsApi, projectsApi } from "../api";
+import { apiUrl, podcastQueueApi, podcastsApi, projectsApi } from "../api";
 import { useI18n, type Language, type Translate } from "../i18n";
 import type {
-  Link, Podcast, PodcastEstimate, PodcastOptions, PodcastProvider, PodcastRequest, PodcastStyle, PodcastVoices,
-  Project,
+  Link, Podcast, PodcastEstimate, PodcastOptions, PodcastProvider, PodcastQueue, PodcastRequest, PodcastStyle,
+  PodcastVoices, Project,
 } from "../types";
 
 interface Props {
   projects: Project[];
   defaultLanguage: Language;
+  onQueueChange?: (linkIds: number[]) => void;
   onError: (err: unknown) => void;
 }
 
@@ -41,12 +42,13 @@ async function download(id: number) {
   a.remove();
 }
 
-/** Projects → pick videos → create; plus the list of the user's podcasts (followed until ready). */
-export default function PodcastPage({ projects, defaultLanguage, onError }: Props) {
+/** My podcast list or a project → pick videos → create; plus the user's podcasts (followed until ready). */
+export default function PodcastPage({ projects, defaultLanguage, onQueueChange, onError }: Props) {
   const { t } = useI18n();
   const [options, setOptions] = useState<PodcastOptions | null>(null);
   const [podcasts, setPodcasts] = useState<Podcast[] | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [openId, setOpenId] = useState<number | "queue" | null>(null);
+  const [queue, setQueue] = useState<PodcastQueue | null>(null);
   const [ready, setReady] = useState<Podcast | null>(null); // fallback when the browser blocks the auto-download
   const waiting = useRef(new Set<number>()); // created here: download them when they are done
 
@@ -69,10 +71,35 @@ export default function PodcastPage({ projects, defaultLanguage, onError }: Prop
 
   const loadOptions = useCallback(() => podcastsApi.options().then(setOptions).catch(onError), [onError]);
 
+  const showQueue = useCallback(
+    (q: PodcastQueue) => {
+      setQueue(q);
+      onQueueChange?.(q.link_ids);
+    },
+    [onQueueChange],
+  );
+
   useEffect(() => {
     void loadOptions();
     void loadList();
+    // Items added to "my podcast list" are ticked as soon as the page opens.
+    podcastQueueApi
+      .get()
+      .then((q) => {
+        showQueue(q);
+        if (q.items.length > 0) setOpenId((current) => current ?? "queue");
+      })
+      .catch(() => setQueue(null)); // an older server has no podcast list
+    // Runs once when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadOptions, loadList]);
+
+  const removeFromQueue = (linkId: number) => podcastQueueApi.remove(linkId).then(showQueue).catch(onError);
+  const clearQueue = () =>
+    podcastQueueApi
+      .clear()
+      .then(() => showQueue({ link_ids: [], items: [], max_items: queue?.max_items ?? 20 }))
+      .catch(onError);
 
   // Follow running podcasts. Generation continues on the server even if this page is closed.
   const anyActive = podcasts?.some((p) => ACTIVE.has(p.status)) ?? false;
@@ -92,9 +119,11 @@ export default function PodcastPage({ projects, defaultLanguage, onError }: Prop
     waiting.current.add(p.id);
     setPodcasts((all) => [p, ...(all ?? []).filter((x) => x.id !== p.id)]);
     void loadOptions();
+    podcastQueueApi.get().then(showQueue).catch(() => undefined); // its items left the list
   };
 
-  const project = projects.find((p) => p.id === openId);
+  const project = openId === "queue" ? undefined : projects.find((p) => p.id === openId);
+  const queueOpen = openId === "queue" && queue !== null;
   const shown = (podcasts ?? []).filter((p) => !project || p.project_id === project.id);
 
   return (
@@ -111,7 +140,18 @@ export default function PodcastPage({ projects, defaultLanguage, onError }: Prop
         </p>
       )}
 
-      {project ? (
+      {queueOpen ? (
+        <PodcastBuilder
+          key="queue"
+          queue={queue}
+          onRemoveFromQueue={removeFromQueue}
+          options={options}
+          defaultLanguage={defaultLanguage}
+          onBack={() => setOpenId(null)}
+          onCreated={created}
+          onError={onError}
+        />
+      ) : project ? (
         <PodcastBuilder
           key={project.id}
           project={project}
@@ -127,6 +167,27 @@ export default function PodcastPage({ projects, defaultLanguage, onError }: Prop
           {options && !options.can_generate && (
             <p className="error small-text">{t("podcastNotReady")}</p>
           )}
+          {queue && (
+            <div className="queue-card">
+              <div>
+                <div className="podcast-project-name">{t("queueTitle")}</div>
+                <span className="muted small-text">
+                  {queue.items.length > 0 ? t("queueCount", { count: queue.items.length }) : t("queueEmpty")}
+                </span>
+              </div>
+              {queue.items.length > 0 && (
+                <div className="row push-right">
+                  <button className="small" onClick={() => setOpenId("queue")}>
+                    {t("queueOpen")}
+                  </button>
+                  <button className="secondary small" onClick={() => void clearQueue()}>
+                    {t("queueClear")}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {queue && projects.length > 0 && <p className="muted small-text">{t("queueFromProjects")}</p>}
           {projects.length === 0 ? (
             <p className="muted">{t("podcastNoProjects")}</p>
           ) : (
@@ -171,18 +232,26 @@ function BudgetLine({ options, t }: { options: PodcastOptions; t: Translate }) {
 }
 
 interface BuilderProps {
-  project: Project;
+  project?: Project; // a project's items...
+  queue?: PodcastQueue; // ...or "my podcast list" (items from several projects, all ticked at first)
+  onRemoveFromQueue?: (linkId: number) => void;
   options: PodcastOptions | null;
   defaultLanguage: Language;
-  onBack: () => void;
+  onBack?: () => void;
   onCreated: (p: Podcast) => void;
   onError: (err: unknown) => void;
+  compact?: boolean; // the Chrome extension's side panel: no page heading
 }
 
-function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, onError }: BuilderProps) {
+/** Choose items, style, length and language, see the estimates and start a podcast (web page and extension). */
+export function PodcastBuilder({
+  project, queue, onRemoveFromQueue, options, defaultLanguage, onBack, onCreated, onError, compact = false,
+}: BuilderProps) {
   const { t } = useI18n();
-  const [videos, setVideos] = useState<Link[] | null>(null);
-  const [selected, setSelected] = useState<number[]>([]);
+  const [projectVideos, setProjectVideos] = useState<Link[] | null>(null);
+  const videos = queue ? queue.items.map((i) => i.link) : projectVideos;
+  const [selected, setSelected] = useState<number[]>(() => queue?.link_ids ?? []);
+  const projectId = project?.id ?? null;
   const [style, setStyle] = useState<PodcastStyle>("two_hosts");
   const [duration, setDuration] = useState(10);
   const [language, setLanguage] = useState<Language>(defaultLanguage);
@@ -190,15 +259,23 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
   const [creating, setCreating] = useState<PodcastProvider | null>(null);
 
   useEffect(() => {
-    projectsApi.links(project.id).then(setVideos).catch(onError);
-  }, [project.id, onError]);
+    if (projectId !== null) projectsApi.links(projectId).then(setProjectVideos).catch(onError);
+  }, [projectId, onError]);
+
+  // An item removed from the list is unticked too.
+  const queueIds = queue?.link_ids.join(",");
+  useEffect(() => {
+    if (queueIds === undefined) return;
+    const ids = queueIds ? queueIds.split(",").map(Number) : [];
+    setSelected((current) => current.filter((id) => ids.includes(id)));
+  }, [queueIds]);
 
   // Re-estimate both providers when the choice changes (nothing is reserved by an estimate).
   const request = useCallback(
     (provider: PodcastProvider): PodcastRequest => ({
-      project_id: project.id, link_ids: selected, provider, style, duration_minutes: duration, language,
+      project_id: projectId, link_ids: selected, provider, style, duration_minutes: duration, language,
     }),
-    [project.id, selected, style, duration, language],
+    [projectId, selected, style, duration, language],
   );
   useEffect(() => {
     setEstimates({});
@@ -257,14 +334,16 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
 
   return (
     <>
-      <div className="project-head">
-        <button className="secondary small" onClick={onBack}>
-          {t("allProjects")}
-        </button>
-        <h2 className="project-name">{project.name}</h2>
-      </div>
+      {!compact && (
+        <div className="project-head">
+          <button className="secondary small" onClick={onBack}>
+            {t("allProjects")}
+          </button>
+          <h2 className="project-name">{project ? project.name : t("queueTitle")}</h2>
+        </div>
+      )}
 
-      <section className="card podcast-builder">
+      <section className={compact ? "podcast-builder compact" : "card podcast-builder"}>
         <div className="analysis-row">
           <h3 className="summary-heading">{t("podcastPickVideos")}</h3>
           {allIds.length > 0 && (
@@ -280,7 +359,7 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
         {videos === null ? (
           <p className="muted">{t("loading")}</p>
         ) : videos.length === 0 ? (
-          <p className="muted">{t("podcastEmptyProject")}</p>
+          <p className="muted">{queue ? t("queueEmpty") : t("podcastEmptyProject")}</p>
         ) : (
           <ul className="pick-list">
             {videos.map((v) => (
@@ -296,6 +375,17 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
                     )}
                   </span>
                 </label>
+                {onRemoveFromQueue && (
+                  <button
+                    type="button"
+                    className="secondary small push-right"
+                    onClick={() => onRemoveFromQueue(v.id)}
+                    aria-label={t("queueRemoveItem", { title: v.title || v.document?.filename || v.url })}
+                    title={t("queueRemoveItem", { title: v.title || v.document?.filename || v.url })}
+                  >
+                    ×
+                  </button>
+                )}
               </li>
             ))}
           </ul>

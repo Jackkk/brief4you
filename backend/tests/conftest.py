@@ -18,7 +18,8 @@ os.environ["FISH_API_KEY"] = "fake-fish-key"
 for name in ("S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "PODCAST_DAILY_LIMIT",
              "PODCAST_MONTHLY_BUDGET_USD", "PODCAST_URL_SECRET"):
     os.environ.pop(name, None)
-for name in ("ADMIN_EMAILS", "LEGACY_OWNER_EMAIL", "DAILY_ANALYSIS_LIMIT", "MOBILE_REDIRECT_URIS"):
+for name in ("ADMIN_EMAILS", "LEGACY_OWNER_EMAIL", "DAILY_ANALYSIS_LIMIT", "MOBILE_REDIRECT_URIS",
+             "EXTENSION_REDIRECT_URIS"):
     os.environ.pop(name, None)
 
 import hashlib  # noqa: E402
@@ -100,12 +101,15 @@ class FakeAI:
         self.oembed_calls = []
         self.chapter_requests = []
         self.chapters_raw = None
+        self.translate_requests = []
+        self.transcript_language = "en"
 
     def fetch_transcript(self, video_id):
         self.transcript_calls += 1
         if self.transcript_error:
             raise self.transcript_error
-        return Transcript(text=f"Transcript of {video_id}", language="en", video_title=self.video_title,
+        return Transcript(text=f"Transcript of {video_id}", language=self.transcript_language,
+                          video_title=self.video_title,
                           segments=self.segments, length_seconds=self.length_seconds,
                           thumbnail_url=self.thumbnail_url)
 
@@ -131,6 +135,10 @@ class FakeAI:
         if schema is chapters.RESPONSE_SCHEMA:
             self.chapter_requests.append(request)
             return self.chapters_raw or json.dumps({"chapters": []})
+        if schema is chapters.TRANSLATE_SCHEMA:
+            self.translate_requests.append(request)
+            titles = json.loads(request.split("<titles>\n")[1].split("\n</titles>")[0])
+            return json.dumps({"titles": [f"FR {t}" for t in titles]})
         if schema is gemini.PROJECT_SCHEMA:
             self.project_requests.append(request)
             return json.dumps({"summary": f"Combined summary #{len(self.project_requests)}"})

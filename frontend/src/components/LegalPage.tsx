@@ -230,7 +230,7 @@ export function LegalFooter() {
 // Two lines, so the website and the server can be compared with each other, with GitHub and with
 // `git rev-parse HEAD`: "Website 1.0.0 · d3ba5ff" (what this page was built from) and "Server 1.0.0 · d3ba5ff"
 // (what the backend runs, reported by Render). Anything not known is shown as such, never guessed.
-function VersionLine() {
+export function VersionLine({ clientLabel, showReload = true }: { clientLabel?: string; showReload?: boolean }) {
   const { t } = useI18n();
   const [server, setServer] = useState<VersionInfo | null | "unavailable">(null);
   useEffect(() => {
@@ -252,7 +252,7 @@ function VersionLine() {
   return (
     <span className="version-line">
       <span>
-        {t("versionWebsite")} {__APP_VERSION__} · {commitLink(__BUILD_COMMIT__, short(__BUILD_COMMIT__))}
+        {clientLabel ?? t("versionWebsite")} {__APP_VERSION__} · {commitLink(__BUILD_COMMIT__, short(__BUILD_COMMIT__))}
       </span>
       <span>
         {t("versionServer")}{" "}
@@ -267,7 +267,7 @@ function VersionLine() {
           </>
         )}
       </span>
-      {pageOutdated && (
+      {showReload && pageOutdated && (
         <button type="button" className="link-button" onClick={() => window.location.reload()}>
           {t("versionReload")}
         </button>

@@ -1,0 +1,275 @@
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, authApi, extensionSettingsApi, linksApi, podcastQueueApi, projectsApi } from "../../src/api";
+import { useI18n } from "../../src/i18n";
+import type { ExtensionSettings, Link, Me, PodcastQueue, Project } from "../../src/types";
+import { VersionLine } from "../../src/components/LegalPage";
+import ItemView, { PdfImport } from "./ItemView";
+import { signIn, signOut } from "./auth";
+import { type ExtMessage, busyIds, errorText, isBusyChange, isSignedIn, pageKind, webAppUrl, youtubeVideoId } from "./session";
+
+interface TabInfo {
+  id: number;
+  url?: string;
+  title?: string;
+}
+
+/** The side panel: follows the tab shown in this window and adapts (signed out, video, PDF, other page). */
+export default function SidePanel() {
+  const { t, setLang } = useI18n();
+  const [signedIn, setSignedIn] = useState(isSignedIn());
+  const [me, setMe] = useState<Me | null>(null);
+  const [tab, setTab] = useState<TabInfo | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [queue, setQueue] = useState<PodcastQueue | null>(null);
+  const [settings, setSettings] = useState<ExtensionSettings | null>(null);
+  const [recentKey, setRecentKey] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+
+  // Follow the active tab of the window this panel belongs to.
+  useEffect(() => {
+    let windowId: number | undefined;
+    const read = async () => {
+      windowId ??= (await chrome.windows.getCurrent()).id;
+      const [active] = await chrome.tabs.query({ active: true, windowId });
+      if (active?.id === undefined) return;
+      const id = active.id;
+      setTab((current) => (current?.id === id && current.url === active.url ? current : { id, url: active.url, title: active.title }));
+    };
+    const onActivated = (info: chrome.tabs.OnActivatedInfo) => {
+      if (info.windowId === windowId) void read();
+    };
+    const onUpdated = (_id: number, change: chrome.tabs.OnUpdatedInfo, updated: chrome.tabs.Tab) => {
+      if (updated.active && updated.windowId === windowId && (change.url || change.status === "complete")) void read();
+    };
+    void read();
+    chrome.tabs.onActivated.addListener(onActivated);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    return () => {
+      chrome.tabs.onActivated.removeListener(onActivated);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+    };
+  }, []);
+
+  // Signed in or out in another extension page (or the token was revoked).
+  useEffect(() => {
+    const onChange = () => setSignedIn(isSignedIn());
+    chrome.storage.onChanged.addListener(onChange);
+    return () => chrome.storage.onChanged.removeListener(onChange);
+  }, []);
+
+  // Something was added from the right-click menu or the button under a YouTube video.
+  useEffect(() => {
+    const onMessage = (message: ExtMessage) => {
+      if (message.type === "brief4you:saved") setRecentKey((k) => k + 1);
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+    return () => chrome.runtime.onMessage.removeListener(onMessage);
+  }, []);
+
+  useEffect(() => {
+    if (!signedIn) {
+      setMe(null);
+      return;
+    }
+    authApi
+      .me()
+      .then((user) => {
+        setMe(user);
+        setLang(user.language); // the profile language, like the web app and the analyses
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) void signOut().then(() => setSignedIn(false));
+        else setError(errorText(err));
+      });
+    projectsApi.list().then(setProjects).catch(() => undefined);
+    podcastQueueApi.get().then(setQueue).catch(() => undefined);
+    extensionSettingsApi.get().then(setSettings).catch(() => undefined);
+  }, [signedIn, setLang]);
+
+  const startSignIn = async () => {
+    setSigningIn(true);
+    setError(null);
+    try {
+      await signIn();
+      setSignedIn(true);
+    } catch {
+      setError(t("extSignInFailed"));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const refreshRecent = useCallback(() => setRecentKey((k) => k + 1), []);
+
+  return (
+    <div className="ext">
+      <header className="ext-header">
+        <img src="icons/icon48.png" alt="" width={28} height={28} />
+        <h1>Brief4you</h1>
+        {signedIn && (
+          <button className="secondary small push-right" title={me?.email} onClick={() => void signOut().then(() => setSignedIn(false))}>
+            {t("signOut")}
+          </button>
+        )}
+      </header>
+
+      {!signedIn ? (
+        <main className="ext-main ext-signed-out">
+          <img src="icons/icon128.png" alt="" width={88} height={88} />
+          <p className="ext-tagline">{t("extTagline")}</p>
+          <button onClick={() => void startSignIn()} disabled={signingIn}>
+            {signingIn ? t("signingIn") : t("extSignIn")}
+          </button>
+          {error && <p className="error" role="alert">{error}</p>}
+        </main>
+      ) : !me || !tab ? (
+        <main className="ext-main">
+          {error ? <p className="error" role="alert">{error}</p> : <p className="muted">{t("extLoadingPage")}</p>}
+        </main>
+      ) : (
+        <main className="ext-main">
+          <Page
+            key={pageKey(tab.url)}
+            tab={tab}
+            me={me}
+            projects={projects}
+            onProjectsChange={setProjects}
+            queue={queue}
+            onQueueChange={setQueue}
+            settings={settings}
+            onSaved={refreshRecent}
+          />
+        </main>
+      )}
+
+      {signedIn && me && <Recent refreshKey={recentKey} />}
+      <footer className="ext-version">
+        <VersionLine clientLabel={t("extVersion")} showReload={false} />
+      </footer>
+    </div>
+  );
+}
+
+// The same video under another URL (time, playlist…) is the same page; anything else is a new one.
+const pageKey = (url?: string) => (url && youtubeVideoId(url)) || url || "none";
+
+interface PageProps {
+  tab: TabInfo;
+  me: Me;
+  projects: Project[];
+  onProjectsChange: (projects: Project[]) => void;
+  queue: PodcastQueue | null;
+  onQueueChange: (queue: PodcastQueue) => void;
+  settings: ExtensionSettings | null;
+  onSaved: () => void;
+}
+
+function Page({ tab, ...props }: PageProps) {
+  const { t } = useI18n();
+  const [imported, setImported] = useState<Link | null>(null);
+  const kind = pageKind(tab.url);
+
+  if (kind === "youtube" || kind === "pdf") return <ItemView {...props} tabId={tab.id} url={tab.url} />;
+  if (imported) return <ItemView {...props} tabId={tab.id} initial={imported} />;
+  return (
+    <section className="ext-other">
+      <p className="muted">
+        {kind === "local-pdf" ? t("extLocalPdf") : kind === "browser" ? t("extChromePage") : t("extOtherPage")}
+      </p>
+      <PdfImport
+        onImported={(link) => {
+          setImported(link);
+          props.onSaved();
+        }}
+      />
+    </section>
+  );
+}
+
+// A YouTube video is analysed by the server while it is being saved (about 10 s).
+const SAVING_VIDEO_MS = 60 * 1000;
+
+// Analysing: started by this extension and not finished, or a video still being saved.
+const isAnalysing = (link: Link, busy: number[]) =>
+  link.analysis_status === "none" &&
+  (busy.includes(link.id) || (!!link.video_id && Date.now() - new Date(link.created_at).getTime() < SAVING_VIDEO_MS));
+
+/** The 3 latest items with a live status, and a link to the library. */
+function Recent({ refreshKey }: { refreshKey: number }) {
+  const { t } = useI18n();
+  const [items, setItems] = useState<Link[] | null>(null);
+  const [busy, setBusy] = useState<number[]>([]);
+  const [busyKey, setBusyKey] = useState(0);
+
+  // An analysis started or finished (here or from the right-click menu): read the list again.
+  useEffect(() => {
+    const onChange = (changes: Record<string, unknown>, area: string) => {
+      if (isBusyChange(changes, area)) setBusyKey((k) => k + 1);
+    };
+    chrome.storage.onChanged.addListener(onChange);
+    return () => chrome.storage.onChanged.removeListener(onChange);
+  }, []);
+
+  useEffect(() => {
+    let stop = false;
+    let timer: number | undefined;
+    const load = async () => {
+      try {
+        const [links, ids] = await Promise.all([linksApi.list(3), busyIds()]);
+        if (stop) return;
+        setItems(links);
+        setBusy(ids);
+        // Look again while something is still being analysed.
+        if (links.some((link) => isAnalysing(link, ids))) timer = window.setTimeout(() => void load(), 5000);
+      } catch {
+        // keep the last list
+      }
+    };
+    void load();
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+    };
+  }, [refreshKey, busyKey]);
+
+  if (!items) return null;
+  return (
+    <nav className="ext-recent" aria-labelledby="ext-recent-title">
+      <div className="ext-recent-head">
+        <h2 id="ext-recent-title">{t("extRecent")}</h2>
+        <a href={webAppUrl()} target="_blank" rel="noreferrer">
+          {t("extLibrary")}
+        </a>
+      </div>
+      {items.length === 0 ? (
+        <p className="muted small-text">—</p>
+      ) : (
+        <ul>
+          {items.map((link) => {
+            const working = isAnalysing(link, busy);
+            const [label, cls] =
+              link.analysis_status === "done"
+                ? [t("extStatusReady"), "ext-pill ready"]
+                : link.analysis_status === "error"
+                  ? [t("extStatusError"), "ext-pill error"]
+                  : working
+                    ? [t("extStatusAnalysing"), "ext-pill busy"]
+                    : [t("extStatusSaved"), "ext-pill"];
+            return (
+              <li key={link.id}>
+                <a href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">
+                  {link.title || link.document?.filename || link.url}
+                </a>
+                <span className={cls}>
+                  {working && <span className="spinner" aria-hidden />}
+                  {label}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </nav>
+  );
+}

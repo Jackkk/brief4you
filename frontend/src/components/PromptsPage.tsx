@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { chapterPromptApi, displaySettingsApi, podcastPromptApi, promptsApi } from "../api";
-import type { DisplaySettings, LibraryView, PodcastPrompt, Prompt, PromptInput } from "../types";
+import { chapterPromptApi, displaySettingsApi, extensionSettingsApi, podcastPromptApi, promptsApi } from "../api";
+import type { DisplaySettings, ExtensionSettings, LibraryView, PodcastPrompt, Prompt, PromptInput } from "../types";
 import { publishDisplaySettings } from "../displaySettings";
 import TtsSettingsEditor from "./TtsSettingsEditor";
 import { useI18n } from "../i18n";
@@ -197,6 +197,7 @@ export default function PromptsPage({ onError }: Props) {
         confirmReset={t("confirmResetChapterPrompt")}
       />
       <DisplaySettingsEditor onError={onError} />
+      <ExtensionTextsEditor onError={onError} />
     </>
   );
 }
@@ -397,6 +398,114 @@ function DisplaySettingsEditor({ onError }: Props) {
             <span className="muted small-text push-right">
               {settings.is_default
                 ? t("displayDefault")
+                : settings.updated_at && t("lastRefresh", { date: new Date(settings.updated_at).toLocaleString(lang) })}
+            </span>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+type ExtensionTexts = Pick<ExtensionSettings, "podcast_started_text" | "open_link_label">;
+
+/** Admin: the sentence the Chrome extension shows once a podcast is launched, and its link text (EN + FR). */
+function ExtensionTextsEditor({ onError }: Props) {
+  const { t, lang } = useI18n();
+  const [settings, setSettings] = useState<ExtensionSettings | null>(null);
+  const [texts, setTexts] = useState<ExtensionTexts | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const show = useCallback((s: ExtensionSettings) => {
+    setSettings(s);
+    setTexts({ podcast_started_text: { ...s.podcast_started_text }, open_link_label: { ...s.open_link_label } });
+  }, []);
+
+  useEffect(() => {
+    extensionSettingsApi.get().then(show).catch(onError);
+  }, [show, onError]);
+
+  const save = async (action: () => Promise<ExtensionSettings>) => {
+    setSaving(true);
+    try {
+      show(await action());
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const edit = (key: keyof ExtensionTexts, language: "en" | "fr", value: string) =>
+    setTexts((current) => current && { ...current, [key]: { ...current[key], [language]: value } });
+
+  const changed = settings && texts && JSON.stringify(texts) !== JSON.stringify({
+    podcast_started_text: settings.podcast_started_text,
+    open_link_label: settings.open_link_label,
+  });
+
+  return (
+    <section className="podcast-prompt">
+      <h2 className="podcast-heading">{t("extTextsTitle")}</h2>
+      <p className="muted">{t("extTextsIntro")}</p>
+      {settings === null || texts === null ? (
+        <p className="muted">{t("loading")}</p>
+      ) : (
+        <form
+          className="card prompt-form ext-texts"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            void save(() => extensionSettingsApi.save(texts));
+          }}
+        >
+          {(["en", "fr"] as const).map((language) => (
+            <fieldset key={language} className="ext-texts-lang">
+              <legend>{language === "en" ? "English" : "Français"}</legend>
+              <label>
+                <span>{t("extStartedText")}</span>
+                <textarea
+                  rows={2}
+                  maxLength={settings.limits.podcast_started_text}
+                  value={texts.podcast_started_text[language]}
+                  placeholder={settings.defaults.podcast_started_text[language]}
+                  onChange={(e) => edit("podcast_started_text", language, e.target.value)}
+                />
+              </label>
+              <label>
+                <span>{t("extLinkLabel")}</span>
+                <input
+                  maxLength={settings.limits.open_link_label}
+                  value={texts.open_link_label[language]}
+                  placeholder={settings.defaults.open_link_label[language]}
+                  onChange={(e) => edit("open_link_label", language, e.target.value)}
+                />
+              </label>
+              <p className="ext-preview small-text" aria-label={t("extPreview")}>
+                {texts.podcast_started_text[language] || settings.defaults.podcast_started_text[language]}{" "}
+                <span className="link-button">
+                  {texts.open_link_label[language] || settings.defaults.open_link_label[language]} →
+                </span>
+              </p>
+            </fieldset>
+          ))}
+          <p className="muted small-text">{t("extEmptyNote")}</p>
+          <div className="row">
+            <button type="submit" disabled={saving || !changed}>
+              {saving ? t("saving") : t("save")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={saving || settings.is_default}
+              onClick={() => {
+                if (confirm(t("confirmResetExtTexts"))) void save(extensionSettingsApi.reset);
+              }}
+            >
+              {t("resetToDefault")}
+            </button>
+            <span className="muted small-text push-right">
+              {settings.is_default
+                ? t("podcastPromptDefault")
                 : settings.updated_at && t("lastRefresh", { date: new Date(settings.updated_at).toLocaleString(lang) })}
             </span>
           </div>

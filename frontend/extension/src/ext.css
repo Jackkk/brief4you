@@ -1,0 +1,117 @@
+/* Brief4you side panel: the web app's styles, fitted to a narrow (~320–480 px) Chrome side panel. */
+
+body.ext-body { background: #f6f8fa; }
+
+.ext { display: flex; flex-direction: column; min-height: 100vh; }
+
+.ext-header {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--border);
+}
+.ext-header h1 { font-size: 1.1rem; margin: 0; letter-spacing: -0.01em; }
+.ext-header img { border-radius: 6px; }
+
+.ext-main { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.ext-main .card { margin-bottom: 0; padding: 12px; }
+
+/* Signed out */
+.ext-signed-out { align-items: center; justify-content: center; text-align: center; gap: 16px; padding: 40px 24px; }
+.ext-signed-out img { border-radius: 18px; box-shadow: 0 6px 24px rgb(9 105 218 / 0.18); }
+.ext-tagline { font-size: 1rem; line-height: 1.5; max-width: 28ch; margin: 0; }
+.ext-signed-out button { padding: 10px 22px; font-weight: 600; }
+
+/* Saving: spinner, then a green check for 3 s, then a note with the link */
+.ext-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+.ext-status p { flex-basis: 100%; margin: 0; font-weight: 400; }
+.ext-check { color: #1a7f37; animation: ext-pop 240ms ease-out; }
+.ext-check span {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: #1a7f37; color: #fff; font-size: 0.8rem;
+}
+@keyframes ext-pop { from { transform: scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.ext-toast {
+  position: relative; margin: 0; padding: 10px 34px 10px 12px; border-radius: 8px;
+  background: #dafbe1; border: 1px solid #aceebb; color: #1a4d2b; line-height: 1.45; font-size: 0.9rem;
+}
+.ext-toast a { color: #0a5c24; font-weight: 600; }
+.ext-toast-close {
+  position: absolute; top: 4px; right: 4px; padding: 2px 8px; border: none;
+  background: transparent; color: inherit; font-size: 1.1rem; line-height: 1;
+}
+.ext-toast-podcast { background: #ddf4ff; border-color: #b6e3ff; color: #0a3069; padding-right: 12px; }
+.ext-toast-podcast a { color: #0550ae; }
+
+.ext-item-title { font-size: 1.05rem; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+.ext-item-title a { color: inherit; text-decoration: none; }
+.ext-item-title a:hover { color: var(--accent); text-decoration: underline; }
+
+/* Actions: projects, podcast list, create podcast */
+.ext-actions { display: flex; flex-direction: column; gap: 10px; }
+.ext-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ext-projects .chip-picker { margin-top: 0; }
+.ext-new-project { display: flex; gap: 6px; flex: 1 1 100%; }
+.ext-new-project input { flex: 1; min-width: 0; padding: 4px 8px; }
+.ext-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ext-buttons button { padding: 8px 10px; font-size: 0.9rem; }
+.ext-podcast .podcast-builder.compact { margin: 0; }
+
+/* Chapters fold away; the one playing is highlighted by the shared component */
+.chapters-collapsible { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 0; }
+.chapters-collapsible > summary {
+  list-style: none; cursor: pointer; padding: 10px 12px; display: flex; align-items: center; gap: 8px;
+}
+.chapters-collapsible > summary::-webkit-details-marker { display: none; }
+.chapters-collapsible > summary::before { content: "▸"; color: var(--muted); transition: transform 150ms ease; }
+.chapters-collapsible[open] > summary::before { transform: rotate(90deg); }
+.chapters-collapsible[open] > summary { border-bottom: 1px solid var(--border); }
+.chapters-collapsible > :not(summary) { padding: 0 12px; }
+.chapters-collapsible > :last-child { padding-bottom: 10px; }
+.chapters-collapsible .chapter-list { border: none; border-radius: 0; margin: 0; padding: 0; }
+.chapters-collapsible .chapter-note { padding-top: 6px; }
+
+/* Login-protected PDF */
+.ext-login-pdf h2 { font-size: 1rem; margin: 0 0 6px; }
+.ext-login-pdf p { line-height: 1.5; margin: 0 0 10px; }
+
+/* Any other page: import a PDF from the computer */
+.ext-other { display: flex; flex-direction: column; gap: 12px; }
+.ext-other p { margin: 0; line-height: 1.5; }
+.ext-file {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 18px 12px; border: 1.5px dashed #8c959f; border-radius: 10px; background: #fff;
+  color: var(--accent); font-weight: 600; cursor: pointer; text-align: center;
+}
+.ext-file:hover, .ext-file:focus-within { border-color: var(--accent); background: #f3f8ff; }
+.ext-file.busy { color: var(--muted); cursor: progress; }
+.ext-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+/* Footer: the 3 latest items */
+.ext-recent { padding: 10px 14px; border-top: 1px solid var(--border); background: #fff; }
+.ext-recent-head { display: flex; align-items: baseline; gap: 8px; }
+.ext-recent-head h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0; }
+.ext-recent-head a { margin-left: auto; font-size: 0.85rem; color: var(--accent); }
+.ext-recent ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.ext-recent li { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.ext-recent li + li { border-top: 1px solid #eaeef2; }
+.ext-recent li a {
+  flex: 1; min-width: 0; color: inherit; text-decoration: none; font-size: 0.88rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ext-recent li a:hover { color: var(--accent); }
+.ext-pill {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eaeef2; color: var(--muted);
+}
+.ext-pill.ready { background: #dafbe1; color: #1a7f37; }
+.ext-pill.error { background: #ffebe9; color: var(--danger); }
+.ext-pill.busy { background: #ddf4ff; color: #0550ae; }
+.ext-pill .spinner { width: 10px; height: 10px; border-width: 2px; }
+
+.ext-version { padding: 4px 14px 10px; background: #fff; color: var(--muted); }
+.ext-version .version-line { margin-top: 0; justify-content: flex-start; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ext-check, .chapters-collapsible > summary::before { animation: none; transition: none; }
+}

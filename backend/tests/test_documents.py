@@ -142,6 +142,20 @@ def test_upload_dedup_is_per_user(client):
     assert len(stored_files()) == 2
 
 
+
+def test_upload_from_the_extension_keeps_its_web_address(client):
+    """A login-protected PDF downloaded by the Chrome extension: recognised when the page is opened again."""
+    source = "https://intranet.example.com/reports/q3.pdf"
+    r = upload(client, make_pdf([LONG]), source_url=source)
+    assert r.status_code == 201, r.text
+    assert r.json()["url"] == source and r.json()["source_type"] == "pdf"
+    assert client.get("/api/links/lookup", params={"url": source}).json()["id"] == r.json()["id"]
+    assert upload(client, make_pdf([LONG]), source_url="file:///etc/passwd").status_code == 422
+    assert upload(client, b"<html>login</html>", source_url=source).json()["code"] == "not_pdf"
+    other = login(client, "someone@example.com")
+    assert client.get("/api/links/lookup", params={"url": source}, headers=other).status_code == 404
+
+
 @pytest.mark.parametrize("data,status,code", [
     (b"<html>not a pdf</html>", 415, "not_pdf"),
     (encrypted_pdf("open-sesame"), 422, "pdf_encrypted"),
@@ -482,6 +496,8 @@ def test_redirects_are_checked_and_capped():
     (lambda: httpx.Response(200, headers={"Content-Type": "application/pdf"}, content=b"%PDF-" + b"0" * 5000),
      "pdf_too_large"),
     (lambda: httpx.Response(404), "download_failed"),
+    (lambda: httpx.Response(401), "url_requires_login"),
+    (lambda: httpx.Response(403), "url_requires_login"),
 ])
 def test_bad_downloads(response, code):
     dns = public_dns({"a.example.org": ["93.184.215.14"]})

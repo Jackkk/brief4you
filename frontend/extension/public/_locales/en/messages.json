@@ -1,0 +1,59 @@
+{
+  "extName": {
+    "message": "Brief4you"
+  },
+  "extDescription": {
+    "message": "Save YouTube videos and PDFs to Brief4you: summary, main insights, conclusion, chapters and podcasts."
+  },
+  "contextAdd": {
+    "message": "Add to Brief4you"
+  },
+  "notifySignInTitle": {
+    "message": "Sign in to Brief4you"
+  },
+  "notifySignInText": {
+    "message": "Click the Brief4you icon and sign in, then try again."
+  },
+  "notifySavedTitle": {
+    "message": "Added to Brief4you"
+  },
+  "notifySavedText": {
+    "message": "“$NAME$” is in your library. Click to open it.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "My video"
+      }
+    }
+  },
+  "notifySavedWithError": {
+    "message": "“$NAME$” was saved, but the analysis failed. Click to open it.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "My video"
+      }
+    }
+  },
+  "notifyErrorTitle": {
+    "message": "Brief4you couldn't add this"
+  },
+  "notifyLoginPdf": {
+    "message": "This PDF needs a login. Open it in a tab, then use the Brief4you side panel to import it."
+  },
+  "buttonAdd": {
+    "message": "Add to Brief4you"
+  },
+  "buttonAdding": {
+    "message": "Adding…"
+  },
+  "buttonSaved": {
+    "message": "In Brief4you"
+  },
+  "buttonError": {
+    "message": "Couldn't add — retry"
+  },
+  "buttonTooltip": {
+    "message": "Save this video and get its summary, insights and chapters"
+  }
+}

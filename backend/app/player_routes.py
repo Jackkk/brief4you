@@ -3,12 +3,12 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import chapters, display_settings
+from . import chapters, display_settings, extension_settings
 from .auth import current_user, require_admin
 from .database import get_db
 from .models import Link, User
 from .podcast_messages import ApiError
-from .schemas import ChapterPromptIn, ChaptersOut, DisplaySettingsIn
+from .schemas import ChapterPromptIn, ChaptersOut, DisplaySettingsIn, ExtensionSettingsIn
 from .users import is_admin
 
 router = APIRouter(prefix="/api", tags=["player"])
@@ -83,3 +83,19 @@ def put_chapter_prompt(body: ChapterPromptIn, db: Session = Depends(get_db)):
 @admin_router.delete("/chapter-prompt")
 def reset_chapter_prompt(db: Session = Depends(get_db)):
     return chapters.set_prompt(db, None)
+
+
+@router.get("/extension-settings")
+def get_extension_settings(db: Session = Depends(get_db), _user: User = Depends(current_user)):
+    """Texts shown by the Chrome extension (an admin can change them)."""
+    return extension_settings.get_settings(db)
+
+
+@admin_router.put("/extension-settings")
+def put_extension_settings(body: ExtensionSettingsIn, db: Session = Depends(get_db)):
+    return extension_settings.set_settings(db, body.model_dump(exclude_none=True))
+
+
+@admin_router.delete("/extension-settings")
+def reset_extension_settings(db: Session = Depends(get_db)):
+    return extension_settings.set_settings(db, None)

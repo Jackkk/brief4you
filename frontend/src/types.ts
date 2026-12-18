@@ -65,6 +65,7 @@ export interface Chapters {
   message: string | null;
   code: string | null;
   retryable: boolean;
+  translated?: boolean; // creator chapter titles translated into the profile language
 }
 
 /** An imported PDF, stored privately. Its analysis is private to its owner. */
@@ -182,7 +183,7 @@ export interface PodcastOptions {
 }
 
 export interface PodcastRequest {
-  project_id: number;
+  project_id: number | null; // null: the user's own items from several projects ("My selection")
   link_ids: number[];
   provider: PodcastProvider;
   style: PodcastStyle;
@@ -328,4 +329,21 @@ export interface VersionInfo {
   dirty: boolean | null;
   repository: string | null;
   commit_url: string | null;
+}
+
+export interface PodcastQueue {
+  link_ids: number[];
+  items: { link_id: number; added_at: string; link: Link }[];
+  max_items: number;
+}
+
+type Localized = Record<"en" | "fr", string>;
+
+export interface ExtensionSettings {
+  podcast_started_text: Localized;
+  open_link_label: Localized;
+  defaults: { podcast_started_text: Localized; open_link_label: Localized };
+  limits: { podcast_started_text: number; open_link_label: number };
+  is_default: boolean;
+  updated_at: string | null;
 }

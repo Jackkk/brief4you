@@ -17,18 +17,18 @@ from . import storage
 from .auth import current_user
 from .config import get_pdf_max_bytes
 from .database import get_db
-from .documents import import_pdf
+from .documents import import_pdf, looks_like_pdf
 from .file_response import ranged_file_response
 from .models import Link, User
 from .podcast_messages import ApiError
 from .safe_fetch import FetchError, fetch_pdf
-from .schemas import MAX_TITLE_LENGTH, DocumentFromUrlIn, LinkOut, clean_title
+from .schemas import MAX_TITLE_LENGTH, MAX_URL_LENGTH, DocumentFromUrlIn, LinkOut, clean_title, validate_http_url
 
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)], tags=["documents"])
 
 UPLOAD_TYPES = {"application/pdf", "application/x-pdf", "application/octet-stream"}
 FETCH_STATUS = {"url_not_allowed": 400, "too_many_redirects": 400, "pdf_too_large": 413, "url_not_pdf": 422,
-                "download_failed": 502}
+                "url_requires_login": 422, "download_failed": 502}
 
 
 def _max_mb() -> int:
@@ -48,10 +48,20 @@ async def upload_document(
     filename: Optional[str] = Query(default=None, max_length=500),
     title: Optional[str] = Query(default=None, max_length=MAX_TITLE_LENGTH),
     project_ids: List[int] = Query(default=[]),
+    source_url: Optional[str] = Query(default=None, max_length=MAX_URL_LENGTH),
     user: User = Depends(current_user), db: Session = Depends(get_db),
 ):
-    """The raw PDF file is the request body (Content-Type: application/pdf, Content-Length required)."""
+    """The raw PDF file is the request body (Content-Type: application/pdf, Content-Length required).
+
+    `source_url`: the web address the file came from (the Chrome extension downloads login-protected PDFs
+    with the user's browser session), so the same page is recognised later. It is never downloaded here.
+    """
     lang = user.language
+    if source_url is not None:
+        try:
+            source_url = validate_http_url(source_url)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
     mime = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if mime not in UPLOAD_TYPES:
         raise ApiError(415, "not_pdf", lang)
@@ -68,8 +78,10 @@ async def upload_document(
         data.extend(chunk)
         if len(data) > max_bytes:
             raise ApiError(413, "pdf_too_large", lang, {"max_mb": _max_mb()})
+    if source_url and not looks_like_pdf(bytes(data)):
+        raise ApiError(415, "not_pdf", lang)
     link, created = await run_in_threadpool(
-        import_pdf, db, user, bytes(data), filename, clean_title(title), None, projects)
+        import_pdf, db, user, bytes(data), filename, clean_title(title), source_url, projects)
     if not created:
         response.status_code = status.HTTP_200_OK
     return link

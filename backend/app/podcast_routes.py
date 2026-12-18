@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import budget, podcast_costs, podcast_script, podcast_voice, podcast_worker, storage, tts
+from . import budget, podcast_costs, podcast_queue, podcast_script, podcast_voice, podcast_worker, storage, tts
 from .auth import current_user, require_admin
 from .config import (get_fish_api_key, get_fish_model, get_gemini_api_key, get_gemini_tts_model,
                      get_podcast_daily_limit, get_podcast_max_queued, get_podcast_script_model,
@@ -39,7 +39,8 @@ URL_SECRET_KEY = "podcast_url_secret"
 
 
 class PodcastIn(BaseModel):
-    project_id: int
+    # A project: every item must be in it. None: the user's own items from any projects ("My selection").
+    project_id: Optional[int] = None
     link_ids: List[int] = Field(min_length=1, max_length=podcast_script.MAX_LINKS)
     provider: Literal["google", "fish"]
     style: Literal["narrator", "two_hosts"]
@@ -216,8 +217,9 @@ def _get_owned(db: Session, user: User, podcast_id: int, lang: str, lock: bool =
 
 class Plan:
     def __init__(self, project, links, sources, material, script_max, audio_max, voices, wpm, target_words,
-                 source_words):
-        self.project = project
+                 source_words, name=""):
+        self.project = project  # None for a selection from several projects
+        self.name = name  # the project's name, or "My selection"
         self.links = links
         self.sources = sources
         self.material = material
@@ -256,29 +258,33 @@ def plan_voices(db: Session, provider: str, language: str, style: str) -> tuple:
 def _plan(db: Session, user: User, body: PodcastIn, language: str, guidelines: str) -> Plan:
     """Ownership and membership are checked here (404 / 422). Prices may be None (unknown)."""
     lang = user.language
-    project = db.get(Project, body.project_id)
-    if project is None or project.user_id != user.id:
-        raise ApiError(404, "not_found", lang)
+    project = None
+    if body.project_id is not None:
+        project = db.get(Project, body.project_id)
+        if project is None or project.user_id != user.id:
+            raise ApiError(404, "not_found", lang)
     links = db.scalars(select(Link).where(Link.id.in_(body.link_ids), Link.user_id == user.id)).all()
     if len(links) != len(body.link_ids):
         raise ApiError(404, "not_found", lang)
-    members = set(db.scalars(select(ProjectLink.link_id).where(
-        ProjectLink.project_id == project.id, ProjectLink.link_id.in_(body.link_ids))))
-    outside = [i for i in body.link_ids if i not in members]
-    if outside:
-        raise ApiError(422, "not_in_project", lang, link_ids=outside)
+    if project is not None:
+        members = set(db.scalars(select(ProjectLink.link_id).where(
+            ProjectLink.project_id == project.id, ProjectLink.link_id.in_(body.link_ids))))
+        outside = [i for i in body.link_ids if i not in members]
+        if outside:
+            raise ApiError(422, "not_in_project", lang, link_ids=outside)
+    name = project.name if project is not None else message("selection_name", language)
     by_id = {link.id: link for link in links}
     ordered = [by_id[i] for i in body.link_ids]
     sources = podcast_script.collect_sources(db, ordered, language)
     material = podcast_script.build_material([s for s in sources if s.usable])
     voices, wpm = plan_voices(db, body.provider, language, body.style)
-    request = podcast_script.build_request(project.name, body.style, body.duration_minutes, language, guidelines,
+    request = podcast_script.build_request(name, body.style, body.duration_minutes, language, guidelines,
                                            material, wpm)
     script_max = script_reservation(get_podcast_script_model(), request, body.duration_minutes, wpm)
     audio_max = podcast_costs.audio_pre_max(body.provider, tts_model(body.provider), body.style,
                                             body.duration_minutes, wpm, voices)
     return Plan(project, ordered, sources, material, script_max, audio_max, voices, wpm,
-                podcast_script.target_words(body.duration_minutes, wpm), podcast_script.source_words(material))
+                podcast_script.target_words(body.duration_minutes, wpm), podcast_script.source_words(material), name)
 
 
 def _sources_out(plan: Plan) -> List[dict]:
@@ -400,8 +406,8 @@ def create_podcast(body: PodcastIn, user: User = Depends(current_user), db: Sess
 
     now = utcnow()
     p = Podcast(
-        user_id=user.id, project_id=plan.project.id, project_name=plan.project.name,
-        title=f"Podcast – {plan.project.name}", provider=body.provider, model=tts_model(body.provider),
+        user_id=user.id, project_id=plan.project.id if plan.project else None, project_name=plan.name,
+        title=f"Podcast – {plan.name}", provider=body.provider, model=tts_model(body.provider),
         script_model=get_podcast_script_model(), style=body.style, duration_minutes=body.duration_minutes,
         language=language, status="queued", stage="queued",
         sources=podcast_script.snapshot(plan.sources), source_material=plan.material, prompt_snapshot=guidelines,
@@ -412,6 +418,7 @@ def create_podcast(body: PodcastIn, user: User = Depends(current_user), db: Sess
     )
     db.add(p)
     db.add(PodcastRun(user_id=user.id))
+    podcast_queue.remove_items(db, user, body.link_ids)  # these items are now in a podcast
     db.commit()
     podcast_worker.submit(p.id)
     db.refresh(p)

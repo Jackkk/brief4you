@@ -57,8 +57,18 @@ def get_daily_chapter_limit() -> int:
     return _int_env("DAILY_CHAPTER_LIMIT", 20)
 
 
+def _uris(name: str, default: str) -> set:
+    return {u.strip() for u in os.getenv(name, default).split(",") if u.strip()}
+
+
+# The Chrome extension's fixed ID comes from the public key in extension/manifest.json.
+DEFAULT_EXTENSION_REDIRECT = "https://hfpfdchkdmadlckjlgebfddoongpblpp.chromiumapp.org/"
+
+
 def get_mobile_redirect_uris() -> set:
-    return {u.strip() for u in os.getenv("MOBILE_REDIRECT_URIS", "linksapp://auth").split(",") if u.strip()}
+    """Where the sign-in page may send the one-time code: the iPhone app and the Chrome extension."""
+    return _uris("MOBILE_REDIRECT_URIS", "linksapp://auth") | _uris("EXTENSION_REDIRECT_URIS",
+                                                                    DEFAULT_EXTENSION_REDIRECT)
 
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"

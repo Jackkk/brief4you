@@ -88,6 +88,14 @@ MESSAGES = {
         "fr": "Certaines sources choisies n'ont pas encore d'analyse, de transcription ni de texte lisible : "
               "analysez-les d'abord ou décochez-les.",
     },
+    "podcast_queue_full": {
+        "en": "Your podcast list is full ({max} items). Create a podcast or remove some items first.",
+        "fr": "Votre liste pour podcast est pleine ({max} éléments). Créez un podcast ou retirez-en d'abord.",
+    },
+    "selection_name": {
+        "en": "My selection",
+        "fr": "Ma sélection",
+    },
     "not_in_project": {
         "en": "Some selected items are not in this project.",
         "fr": "Certains éléments choisis ne sont pas dans ce projet.",
@@ -239,6 +247,12 @@ MESSAGES = {
     "pdf_too_complex": {
         "en": "This PDF is too complex to read (it took too long or used too much memory).",
         "fr": "Ce PDF est trop complexe à lire (trop long ou trop de mémoire).",
+    },
+    "url_requires_login": {
+        "en": "This PDF is only available after signing in on its website, so the server can't download it. "
+              "Download it yourself and import the file.",
+        "fr": "Ce PDF n'est accessible qu'après connexion sur son site : le serveur ne peut pas le télécharger. "
+              "Téléchargez-le vous-même puis importez le fichier.",
     },
     "download_failed": {
         "en": "The PDF could not be downloaded from this address (the server refused, did not answer or "

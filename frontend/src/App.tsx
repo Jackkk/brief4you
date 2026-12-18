@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, authApi, linksApi, projectsApi, tokenStore } from "./api";
+import { ApiError, authApi, linksApi, podcastQueueApi, projectsApi, tokenStore } from "./api";
 import { getNeonJwt, neonSignOut } from "./auth";
 import { useI18n, type Language } from "./i18n";
 import type { Link, LinkInput, Me, Project } from "./types";
@@ -26,6 +26,14 @@ export default function App() {
   return <LinksApp />;
 }
 
+type Page = "links" | "projects" | "podcasts" | "prompts" | "profile";
+const PAGES: Page[] = ["links", "projects", "podcasts", "prompts", "profile"];
+
+// Links from the Chrome extension: /?page=podcasts or /?link=42 (opens that item's analysis).
+const startParams = new URLSearchParams(window.location.search);
+const startPage = PAGES.find((p) => p === startParams.get("page")) ?? "links";
+const startLink = Number(startParams.get("link")) || null;
+
 function LinksApp() {
   const { t, setLang } = useI18n();
   const [token, setToken] = useState<string | null>(tokenStore.get());
@@ -36,11 +44,12 @@ function LinksApp() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState<"links" | "projects" | "podcasts" | "prompts" | "profile">("links");
+  const [page, setPage] = useState<Page>(startPage);
   const [analyzingNew, setAnalyzingNew] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [openId, setOpenId] = useState<number | null>(startLink);
   const [notice, setNotice] = useState<string | null>(null);
-  const [scrollToId, setScrollToId] = useState<number | null>(null);
+  const [scrollToId, setScrollToId] = useState<number | null>(startLink);
+  const [queueIds, setQueueIds] = useState<number[]>([]);
 
   const signedOut = useCallback((message: string | null) => {
     tokenStore.clear();
@@ -48,6 +57,7 @@ function LinksApp() {
     setMe(null);
     setLinks([]);
     setProjects([]);
+    setQueueIds([]);
     setPage("links");
     setAuthMessage(message);
   }, []);
@@ -103,9 +113,14 @@ function LinksApp() {
     setLoading(true);
     setError(null);
     try {
-      const [allLinks, allProjects] = await Promise.all([linksApi.list(), projectsApi.list()]);
+      const [allLinks, allProjects, queue] = await Promise.all([
+        linksApi.list(),
+        projectsApi.list(),
+        podcastQueueApi.get().catch(() => null), // an older server has no podcast list
+      ]);
       setLinks(allLinks);
       setProjects(allProjects);
+      if (queue) setQueueIds(queue.link_ids);
     } catch (err) {
       handleError(err);
     } finally {
@@ -180,6 +195,13 @@ function LinksApp() {
     }
   }, [scrollToId, links]);
 
+  const toggleQueue = (id: number, inQueue: boolean) => {
+    setError(null);
+    (inQueue ? podcastQueueApi.remove(id) : podcastQueueApi.add([id]))
+      .then((queue) => setQueueIds(queue.link_ids))
+      .catch(handleError);
+  };
+
   const reanalyze = async (id: number) => {
     setError(null);
     try {
@@ -217,7 +239,10 @@ function LinksApp() {
   return (
     <main className="container">
       <header className="header">
-        <h1>{t("appTitle")}</h1>
+        <h1 className="brand">
+          <img src="/logo.png" alt="" width={32} height={32} />
+          {t("appTitle")}
+        </h1>
         <nav className="tabs">
           {tab("links", t("tabLinks"))}
           {tab("projects", t("tabProjects"))}
@@ -247,7 +272,12 @@ function LinksApp() {
           onError={handleError}
         />
       ) : page === "podcasts" ? (
-        <PodcastPage projects={projects} defaultLanguage={me?.language ?? "en"} onError={handleError} />
+        <PodcastPage
+          projects={projects}
+          defaultLanguage={me?.language ?? "en"}
+          onQueueChange={setQueueIds}
+          onError={handleError}
+        />
       ) : page === "prompts" && me?.is_admin ? (
         <PromptsPage onError={handleError} />
       ) : page === "profile" && me ? (
@@ -279,6 +309,8 @@ function LinksApp() {
               onUpdate={(id, input) => run(() => linksApi.update(id, input))}
               onDelete={(id) => run(() => linksApi.remove(id))}
               onReanalyze={reanalyze}
+              queueIds={queueIds}
+              onToggleQueue={toggleQueue}
               onError={handleError}
             />
           )}

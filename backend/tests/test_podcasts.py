@@ -738,3 +738,59 @@ def test_startup_adds_the_new_podcast_columns(client, pod):
     migrations.add_podcast_columns()  # second run: no-op
     again = client.get(f"/api/podcasts/{p['id']}").json()
     assert again["title"] == p["title"] and again["voices"] is None and again["length"]["target_words"] == 750
+
+
+# ---------- Podcast list (queue) and podcasts from several projects ----------
+
+
+def test_podcast_queue_is_private_and_spans_projects(client, pod):
+    first_project, first_ids = setup_project(client, urls=(YT1,))
+    other = client.post("/api/projects", json={"name": "Other"}).json()["id"]
+    second = client.post("/api/links", json={"url": YT2, "project_ids": [other]}).json()["id"]
+    assert client.get("/api/podcast-queue").json() == {"link_ids": [], "items": [], "max_items": 20}
+
+    queue = client.post("/api/podcast-queue", json={"link_ids": [first_ids[0], second, second]}).json()
+    assert queue["link_ids"] == [first_ids[0], second]
+    assert queue["items"][1]["link"]["project_ids"] == [other] and ISO_Z.match(queue["items"][0]["added_at"])
+    assert client.post("/api/podcast-queue", json={"link_ids": [second]}).json()["link_ids"] == [first_ids[0], second]
+
+    bob = login(client, "bob@example.com")
+    assert client.get("/api/podcast-queue", headers=bob).json()["link_ids"] == []
+    r = client.post("/api/podcast-queue", json={"link_ids": [second]}, headers=bob)
+    assert r.status_code == 404 and r.json()["code"] == "not_found"  # someone else's item
+    assert client.get("/api/podcast-queue", headers=ANON).status_code == 401
+
+    # A podcast from two projects: no project, named "My selection"; its items leave the list.
+    r = client.post("/api/podcasts", json=body(None, [first_ids[0], second]))
+    assert r.status_code == 202, r.text
+    p = r.json()
+    assert p["project_id"] is None and p["project_name"] == "My selection"
+    assert "Project: My selection" in pod.script_requests[0]
+    assert client.get("/api/podcast-queue").json()["link_ids"] == []
+    assert len(client.get("/api/links").json()) == 2  # the items themselves stay
+
+    # Someone else's item can't be slipped into a selection.
+    bob_link = client.post("/api/links", json={"url": YT1}, headers=bob).json()["id"]
+    r = client.post("/api/podcasts/estimate", json=body(None, [bob_link]))
+    assert r.status_code == 404
+
+    # Removing one item / clearing the list; a deleted item disappears from it.
+    client.post("/api/podcast-queue", json={"link_ids": [first_ids[0], second]})
+    assert client.delete(f"/api/podcast-queue/{second}").json()["link_ids"] == [first_ids[0]]
+    client.delete(f"/api/links/{first_ids[0]}")
+    assert client.get("/api/podcast-queue").json()["link_ids"] == []
+    client.post("/api/podcast-queue", json={"link_ids": [second]})
+    assert client.delete("/api/podcast-queue").status_code == 204
+    assert client.get("/api/podcast-queue").json()["link_ids"] == []
+    assert first_project
+
+
+def test_podcast_queue_size_is_limited(client, monkeypatch):
+    from app import podcast_queue
+
+    monkeypatch.setattr(podcast_queue, "MAX_ITEMS", 1)
+    a = client.post("/api/links", json={"url": "https://example.com/a"}).json()["id"]
+    b = client.post("/api/links", json={"url": "https://example.com/b"}).json()["id"]
+    client.post("/api/podcast-queue", json={"link_ids": [a]})
+    r = client.post("/api/podcast-queue", json={"link_ids": [b]})
+    assert r.status_code == 422 and r.json()["code"] == "podcast_queue_full"

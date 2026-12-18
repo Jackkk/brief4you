@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, chaptersApi, documentsApi } from "../api";
-import type { Chapters, Link } from "../types";
+import { documentsApi } from "../api";
+import type { Link } from "../types";
 import { useI18n } from "../i18n";
+import ChapterPanel from "./ChapterPanel";
+
+export { formatTime } from "./ChapterPanel";
 
 /* Minimal typing of YouTube's official IFrame Player API (https://developers.google.com/youtube/iframe_api_reference). */
 interface YTPlayer {
@@ -53,19 +56,8 @@ function loadYouTubeApi(): Promise<YTNamespace> {
   return youtubeApi;
 }
 
-export const formatTime = (total: number) => {
-  const s = Math.max(0, Math.floor(total));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
-};
-
 const watchUrl = (videoId: string, start = 0) =>
   `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}${start > 0 ? `&t=${Math.floor(start)}s` : ""}`;
-
-const POLL_MS = 3000;
-const MAX_POLLS = 70; // a run older than 3 minutes is reported as interrupted by the server
 
 interface Props {
   link: Link;
@@ -168,131 +160,6 @@ function VideoPlayer({ link, isAdmin, onClose }: Props) {
         </button>
       </div>
     </div>
-  );
-}
-
-function ChapterPanel({ link, isAdmin, now, onSeek }: { link: Link; isAdmin: boolean; now: number; onSeek: (s: number) => void }) {
-  const { t, lang } = useI18n();
-  const [data, setData] = useState<Chapters | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const alive = useRef(true);
-
-  const poll = useCallback(async () => {
-    for (let i = 0; i < MAX_POLLS && alive.current; i++) {
-      await new Promise((r) => setTimeout(r, POLL_MS));
-      if (!alive.current) return;
-      const next = await chaptersApi.get(link.id);
-      setData(next);
-      if (next.status !== "pending") return;
-    }
-  }, [link.id]);
-
-  const build = useCallback(
-    async (force = false) => {
-      setBusy(true);
-      setFailure(null);
-      try {
-        const result = await chaptersApi.build(link.id, force);
-        if (!alive.current) return;
-        setData(result);
-        if (result.status === "pending") await poll();
-      } catch (err) {
-        if (!alive.current) return;
-        setFailure(err instanceof Error ? err.message : String(err));
-        if (err instanceof ApiError && err.status >= 500) {
-          chaptersApi.get(link.id).then((d) => alive.current && setData(d)).catch(() => undefined);
-        }
-      } finally {
-        if (alive.current) setBusy(false);
-      }
-    },
-    [link.id, poll],
-  );
-
-  useEffect(() => {
-    alive.current = true;
-    chaptersApi
-      .get(link.id)
-      .then((d) => {
-        if (!alive.current) return;
-        setData(d);
-        // First view of this video: make the chapters now (saved and shared, so only paid once).
-        if (d.status === "none") void build();
-        else if (d.status === "pending") {
-          setBusy(true);
-          void poll().finally(() => alive.current && setBusy(false));
-        }
-      })
-      .catch((err) => alive.current && setFailure(err instanceof Error ? err.message : String(err)));
-    return () => {
-      alive.current = false;
-    };
-  }, [link.id, build, poll]);
-
-  const chapters = data?.status === "done" ? data.chapters : [];
-  const active = chapters.reduce((found, c, i) => (c.start_seconds <= now + 0.5 ? i : found), -1);
-  const working = busy || data?.status === "pending";
-
-  return (
-    <section className="chapters" aria-labelledby={`chapters-${link.id}`} aria-busy={working}>
-      <div className="chapters-head">
-        <h3 id={`chapters-${link.id}`}>{t("chaptersTitle")}</h3>
-        {data?.status === "done" && (
-          <span className={data.source === "creator" ? "badge badge-done" : "badge badge-ai"}>
-            {data.source === "creator" ? t("chaptersByCreator") : t("chaptersByAi")}
-          </span>
-        )}
-        {isAdmin && (data?.status === "done" || data?.status === "unavailable") && (
-          <button
-            className="secondary small push-right"
-            disabled={working}
-            onClick={() => {
-              if (confirm(t("chaptersRebuildConfirm"))) void build(true);
-            }}
-          >
-            {t("chaptersRebuild")}
-          </button>
-        )}
-      </div>
-      {working ? (
-        <p className="muted analysis-loading">
-          <span className="spinner" aria-hidden /> {t("chaptersWorking")}
-        </p>
-      ) : failure || data?.status === "error" ? (
-        <div className="analysis-row">
-          <span className="error analysis-error" role="alert">{failure ?? data?.message}</span>
-          <button className="secondary small" onClick={() => void build()}>
-            {t("retry")}
-          </button>
-        </div>
-      ) : data?.status === "unavailable" ? (
-        <p className="muted">{data.message}</p>
-      ) : chapters.length > 0 ? (
-        <>
-          <ol className="chapter-list">
-            {chapters.map((c, i) => (
-              <li key={c.start_seconds}>
-                <button
-                  className={i === active ? "chapter on" : "chapter"}
-                  aria-current={i === active ? "true" : undefined}
-                  onClick={() => onSeek(c.start_seconds)}
-                >
-                  <time>{formatTime(c.start_seconds)}</time>
-                  <span>{c.title}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-          <p className="muted small-text chapter-note">
-            {data?.source === "creator" ? t("chaptersCreatorNote") : t("chaptersAiNote")}
-            {data?.generated_at && ` · ${new Date(data.generated_at).toLocaleDateString(lang)}`}
-          </p>
-        </>
-      ) : (
-        <p className="muted">{t("loading")}</p>
-      )}
-    </section>
   );
 }
 

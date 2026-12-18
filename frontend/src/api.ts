@@ -1,20 +1,38 @@
 import type {
   VersionInfo,
-  AppConfig, Chapters, DisplaySettings, Link, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
+  AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
   VoiceOption,
 } from "./types";
 import type { Language } from "./i18n";
 
 // Same origin by default (FastAPI serves this UI). Set VITE_API_BASE_URL to call another server.
-const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "";
+let BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "";
 const TOKEN_STORAGE = "linksToken";
 
-/** The app token given by the backend after Google sign-in (valid 365 days, revoked on sign-out). */
-export const tokenStore = {
-  get: (): string | null => localStorage.getItem(TOKEN_STORAGE),
-  set: (token: string) => localStorage.setItem(TOKEN_STORAGE, token),
+interface TokenStorage {
+  get: () => string | null;
+  set: (token: string) => void;
+  clear: () => void;
+}
+
+let tokens: TokenStorage = {
+  get: () => localStorage.getItem(TOKEN_STORAGE),
+  set: (token) => localStorage.setItem(TOKEN_STORAGE, token),
   clear: () => localStorage.removeItem(TOKEN_STORAGE),
+};
+
+/** The Chrome extension calls the Render server and keeps its token in chrome.storage. */
+export function configureApi(options: { baseUrl?: string; tokens?: TokenStorage }) {
+  if (options.baseUrl !== undefined) BASE_URL = options.baseUrl.replace(/\/+$/, "");
+  if (options.tokens) tokens = options.tokens;
+}
+
+/** The app token given by the backend after Google sign-in (valid 365 days, revoked on sign-out). */
+export const tokenStore: TokenStorage = {
+  get: () => tokens.get(),
+  set: (token) => tokens.set(token),
+  clear: () => tokens.clear(),
 };
 
 export class ApiError extends Error {
@@ -70,13 +88,30 @@ export const authApi = {
   /** iPhone sign-in page: get the URL that sends the one-time code back to the app. */
   mobileAuthorize: (neonJwt: string, body: Record<string, string>) =>
     request<{ redirect_url: string }>("/api/auth/mobile/authorize", { method: "POST", body: JSON.stringify(body) }, neonJwt),
+  /** Chrome extension: exchange the one-time code (+ PKCE verifier) for an app token. */
+  mobileToken: (code: string, codeVerifier: string) =>
+    request<TokenResponse>("/api/auth/mobile/token", {
+      method: "POST",
+      body: JSON.stringify({ code, code_verifier: codeVerifier }),
+    }),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
   me: () => request<Me>("/api/me"),
   updateMe: (language: Language) => request<Me>("/api/me", { method: "PATCH", body: JSON.stringify({ language }) }),
 };
 
 export const linksApi = {
-  list: () => request<Link[]>("/api/links"),
+  /** Newest first; `limit` keeps only the latest ones. */
+  list: (limit?: number) => request<Link[]>(`/api/links${limit ? `?limit=${limit}` : ""}`),
+  get: (id: number) => request<Link>(`/api/links/${id}`),
+  /** This page in my library (any YouTube URL form, else the exact URL), or null when not saved yet. */
+  lookup: async (url: string) => {
+    try {
+      return await request<Link>(`/api/links/lookup?${new URLSearchParams({ url })}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  },
   create: (input: LinkInput) => request<Link>("/api/links", { method: "POST", body: JSON.stringify(input) }),
   update: (id: number, input: Partial<LinkInput>) =>
     request<Link>(`/api/links/${id}`, { method: "PUT", body: JSON.stringify(input) }),
@@ -91,8 +126,10 @@ export const linksApi = {
 /** PDF documents: imported once, then used like any other library item (projects, summaries, podcasts). */
 export const documentsApi = {
   /** Sends the raw file (not a form); the server keeps it privately. The analysis is a separate call. */
-  upload: (file: File, projectIds: number[]) => {
+  /** `sourceUrl`: where the file came from (the extension, for a PDF behind a login); never downloaded by the server. */
+  upload: (file: File, projectIds: number[], sourceUrl?: string) => {
     const query = new URLSearchParams({ filename: file.name });
+    if (sourceUrl) query.set("source_url", sourceUrl);
     projectIds.forEach((id) => query.append("project_ids", String(id)));
     return request<Link>(`/api/documents?${query}`, { method: "POST", body: file, headers: { "Content-Type": "application/pdf" } });
   },
@@ -183,6 +220,23 @@ export const podcastsApi = {
     request<{ url: string; expires_at: string }>(`/api/podcasts/${id}/audio-url?download=${download ? 1 : 0}`, {
       method: "POST",
     }),
+};
+
+/** Items picked for the next podcast, from any project (shown ticked on the Podcast page). */
+export const podcastQueueApi = {
+  get: () => request<PodcastQueue>("/api/podcast-queue"),
+  add: (linkIds: number[]) =>
+    request<PodcastQueue>("/api/podcast-queue", { method: "POST", body: JSON.stringify({ link_ids: linkIds }) }),
+  remove: (linkId: number) => request<PodcastQueue>(`/api/podcast-queue/${linkId}`, { method: "DELETE" }),
+  clear: () => request<void>("/api/podcast-queue", { method: "DELETE" }),
+};
+
+/** Texts shown by the Chrome extension; admins can change them. */
+export const extensionSettingsApi = {
+  get: () => request<ExtensionSettings>("/api/extension-settings"),
+  save: (body: Partial<Record<"podcast_started_text" | "open_link_label", Partial<Record<Language, string>>>>) =>
+    request<ExtensionSettings>("/api/extension-settings", { method: "PUT", body: JSON.stringify(body) }),
+  reset: () => request<ExtensionSettings>("/api/extension-settings", { method: "DELETE" }),
 };
 
 /** Signed audio links are relative to the API server. */
