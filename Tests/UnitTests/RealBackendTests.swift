@@ -259,4 +259,104 @@ final class RealBackendTests: XCTestCase {
         XCTAssertTrue(reset.isDefault)
         XCTAssertEqual(reset.instruction, prompt.defaultInstruction)
     }
+
+    /// Thumbnails, chapters (creator, AI, provider error then retry, not a video), display settings and the
+    /// chapter prompt. oEmbed, the description, the transcript and Gemini's chapters are local fakes.
+    func testMediaAgainstRealBackend() async throws {
+        let saved = try await LinksAPI.save(videoA)
+        let intro = try XCTUnwrap(saved.link)
+        XCTAssertEqual(intro.videoID, "zjkBMFhNj_g")
+        let failedURL = "https://www.youtube.com/watch?v=wjZofJX0v4M"
+
+        // The thumbnail and the embedding check are filled in the background, after the list is read.
+        var library: [SavedLink] = []
+        for _ in 0..<20 {
+            library = try await LinksAPI.links()
+            if library.first(where: { $0.id == intro.id })?.thumbnailURL != nil,
+               library.first(where: { $0.url == failedURL })?.embeddable != nil { break }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        let filled = try XCTUnwrap(library.first { $0.id == intro.id })
+        XCTAssertEqual(filled.thumbnailURL?.absoluteString, "https://i.ytimg.com/vi/zjkBMFhNj_g/hqdefault.jpg")
+        XCTAssertEqual(filled.embeddable, true)
+        let failed = try XCTUnwrap(library.first { $0.url == failedURL })
+        XCTAssertEqual(failed.embeddable, false)
+        XCTAssertNil(failed.thumbnailURL)
+
+        // Creator chapters: GET is free and empty at first, POST makes them.
+        let before = try await LinksAPI.chapters(linkID: intro.id)
+        XCTAssertEqual(before.status, .none)
+        let creator = try await LinksAPI.makeChapters(linkID: intro.id)
+        XCTAssertEqual(creator.status, .done)
+        XCTAssertEqual(creator.source, .creator)
+        XCTAssertEqual(creator.chapters.map(\.start), [0, 102, 304])
+        XCTAssertEqual(creator.chapters.map(\.title), ["Intro", "What is an LLM", "Training"])
+        let again = try await LinksAPI.chapters(linkID: intro.id)
+        XCTAssertEqual(again, creator)
+
+        // AI chapters only at real transcript times (the invented 333 is dropped).
+        let savedB = try await LinksAPI.save(videoB)
+        let other = try XCTUnwrap(savedB.link)
+        let ai = try await LinksAPI.makeChapters(linkID: other.id)
+        XCTAssertEqual(ai.status, .done)
+        XCTAssertEqual(ai.source, .ai)
+        XCTAssertEqual(ai.chapters.map(\.start), [0, 180, 400, 700])
+
+        // A provider failure: a 503 the app can retry, then GET shows a retryable error, then a retry works.
+        do {
+            _ = try await LinksAPI.makeChapters(linkID: failed.id)
+            XCTFail("Expected a provider error")
+        } catch let error as LinksAPI.ChaptersError {
+            guard case .failed(let message) = error else { return XCTFail("Unexpected \(error)") }
+            XCTAssertFalse(message.isEmpty)
+        }
+        let errored = try await LinksAPI.chapters(linkID: failed.id)
+        XCTAssertEqual(errored.status, .error)
+        XCTAssertTrue(errored.retryable)
+        let retried = try await LinksAPI.makeChapters(linkID: failed.id)
+        XCTAssertEqual(retried.status, .done)
+        XCTAssertEqual(retried.source, .ai)
+
+        // A web page has no chapters, and asking again won't help.
+        let savedPage = try await LinksAPI.save("https://example.org/article")
+        let page = try XCTUnwrap(savedPage.link)
+        do {
+            _ = try await LinksAPI.makeChapters(linkID: page.id)
+            XCTFail("Expected not_a_video")
+        } catch LinksAPI.ChaptersError.refused {
+        }
+
+        // Display settings: anyone reads them, the admin changes and resets them; out of range is refused.
+        let standard = await LinksAPI.displaySettings()
+        XCTAssertEqual(standard.defaultLayout, .thumbnails)
+        XCTAssertEqual(standard.listThumbnailWidth, 120)
+        XCTAssertEqual(standard.galleryCardMinWidth, 280)
+        XCTAssertTrue(standard.isDefault)
+        let changed = try await LinksAPI.saveDisplaySettings(.init(defaultLayout: .gallery, listThumbnailWidth: 90,
+                                                                   galleryCardMinWidth: 320))
+        XCTAssertEqual(changed.defaultLayout, .gallery)
+        XCTAssertEqual(changed.listThumbnailWidth, 90)
+        XCTAssertFalse(changed.isDefault)
+        let read = await LinksAPI.displaySettings()
+        XCTAssertEqual(read.galleryCardMinWidth, 320)
+        do {
+            _ = try await LinksAPI.saveDisplaySettings(.init(defaultLayout: .list, listThumbnailWidth: 500,
+                                                             galleryCardMinWidth: 280))
+            XCTFail("Expected out of range to be refused")
+        } catch {}
+        let reset = try await LinksAPI.resetDisplaySettings()
+        XCTAssertTrue(reset.isDefault)
+        XCTAssertEqual(reset.defaultLayout, .thumbnails)
+
+        // Chapter prompt (admin).
+        let maybePrompt = try await LinksAPI.chapterPrompt()
+        let prompt = try XCTUnwrap(maybePrompt)
+        XCTAssertTrue(prompt.isDefault)
+        let updated = try await LinksAPI.updateChapterPrompt("Short chapter titles, please.")
+        XCTAssertEqual(updated.instruction, "Short chapter titles, please.")
+        let back = try await LinksAPI.resetChapterPrompt()
+        XCTAssertTrue(back.isDefault)
+
+        for id in [intro.id, other.id, page.id] { try await LinksAPI.deleteLink(id: id) }
+    }
 }

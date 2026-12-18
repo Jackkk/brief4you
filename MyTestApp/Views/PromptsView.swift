@@ -57,7 +57,33 @@ struct PromptsView: View {
         }
 
         if let podcastPrompt = prompts.podcastPrompt {
-            PodcastPromptCard(prompt: podcastPrompt, prompts: prompts)
+            InstructionCard(
+                kind: "podcastPrompt",
+                title: L("Podcast script"),
+                summary: L("Gemini follows this instruction to write the script of every new podcast, from the analyses of the ticked videos."),
+                fieldLabel: L("Instruction for the podcast script"),
+                maxLength: 8000,
+                prompt: podcastPrompt,
+                isSaving: prompts.isSavingPodcastPrompt,
+                error: prompts.podcastPromptError
+            ) { await prompts.savePodcastPrompt($0, model) }
+        }
+
+        if let chapterPrompt = prompts.chapterPrompt {
+            InstructionCard(
+                kind: "chapterPrompt",
+                title: L("Video chapters"),
+                summary: L("When a creator has not added chapters to a video, Gemini follows this instruction to write them from the transcript. Chapters already made are kept."),
+                fieldLabel: L("Instruction for the chapters"),
+                maxLength: 4000,
+                prompt: chapterPrompt,
+                isSaving: prompts.isSavingChapterPrompt,
+                error: prompts.chapterPromptError
+            ) { await prompts.saveChapterPrompt($0, model) }
+        }
+
+        if let display = prompts.display {
+            DisplaySettingsCard(settings: display, prompts: prompts)
         }
 
         if prompts.voices.saved != nil {
@@ -123,53 +149,68 @@ struct PromptsView: View {
     }
 }
 
-/// How Gemini writes podcast scripts: one instruction for every podcast (admins only).
-private struct PodcastPromptCard: View {
-    @Environment(AppModel.self) private var model
+/// One instruction for Gemini that the admin can change or put back to the default:
+/// the podcast script, or the chapters.
+private struct InstructionCard: View {
+    /// Prefix of the accessibility identifiers, e.g. "podcastPrompt" → "podcastPromptField".
+    let kind: String
+    let title: String
+    let summary: String
+    let fieldLabel: String
+    let maxLength: Int
     let prompt: PodcastPrompt
-    let prompts: PromptsModel
+    let isSaving: Bool
+    let error: String?
+    /// Saves the text, or puts the default back when it receives nil.
+    let save: (String?) async -> Bool
 
     @State private var text = ""
     @State private var confirmReset = false
 
     private var clean: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var saveID: String { "save" + kind.prefix(1).uppercased() + kind.dropFirst() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(L("Podcast script"))
+                Text(title)
                     .font(.headline)
-                Text(L("Gemini follows this instruction to write the script of every new podcast, from the analyses of the ticked videos."))
+                Text(summary)
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
                 Text(prompt.isDefault ? L("Using the default instruction.") : L("Customised instruction."))
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
-                    .accessibilityIdentifier("podcastPromptState")
+                    .accessibilityIdentifier(kind + "State")
             }
-            TextField(L("Instruction for the podcast script"), text: $text, axis: .vertical)
+            TextField(fieldLabel, text: $text, axis: .vertical)
                 .lineLimit(4...12)
                 .webField()
-                .accessibilityIdentifier("podcastPromptField")
-            if let error = prompts.podcastPromptError {
+                .accessibilityIdentifier(kind + "Field")
+            if clean.count > maxLength {
+                Text(L("Too long: \(clean.count) characters, at most \(maxLength)."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.danger)
+            }
+            if let error {
                 Text(error)
                     .font(.subheadline)
                     .foregroundStyle(Theme.danger)
             }
             HStack(spacing: 8) {
-                Button(prompts.isSavingPodcastPrompt ? L("Saving…") : L("Save")) {
-                    Task { await prompts.savePodcastPrompt(clean, model) }
+                Button(isSaving ? L("Saving…") : L("Save")) {
+                    Task { await save(clean) }
                 }
                 .buttonStyle(.primary)
-                .disabled(prompts.isSavingPodcastPrompt || clean.isEmpty || clean.count > 8000 || clean == prompt.instruction)
-                .accessibilityIdentifier("savePodcastPrompt")
+                .disabled(isSaving || clean.isEmpty || clean.count > maxLength || clean == prompt.instruction)
+                .accessibilityIdentifier(saveID)
                 if !prompt.isDefault {
                     Button(L("Reset to default")) { confirmReset = true }
                         .buttonStyle(.secondary)
-                        .disabled(prompts.isSavingPodcastPrompt)
+                        .disabled(isSaving)
                         .confirmationDialog(L("Put the default instruction back?"), isPresented: $confirmReset, titleVisibility: .visible) {
                             Button(L("Reset to default"), role: .destructive) {
-                                Task { await prompts.savePodcastPrompt(nil, model) }
+                                Task { await save(nil) }
                             }
                             Button(L("Cancel"), role: .cancel) {}
                         }
@@ -179,6 +220,102 @@ private struct PodcastPromptCard: View {
         .card()
         .onAppear { text = prompt.instruction }
         .onChange(of: prompt) { _, saved in text = saved.instruction }
+    }
+}
+
+/// The library's default view and picture sizes for everyone (admins only).
+/// Each person can still pick another view; that choice stays on their device.
+private struct DisplaySettingsCard: View {
+    @Environment(AppModel.self) private var model
+    let settings: DisplaySettings
+    let prompts: PromptsModel
+
+    @State private var draft = DisplaySettings.standard.changes
+    @State private var confirmReset = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Library display"))
+                    .font(.headline)
+                Text(L("The view everyone sees first, and the size of the pictures. Each person can still choose another view for themselves."))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.muted)
+                Text(settings.isDefault ? L("Using the default settings.") : L("Customised settings."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("displaySettingsState")
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Default view"))
+                    .font(.subheadline.weight(.semibold))
+                Picker(L("Default view"), selection: $draft.defaultLayout) {
+                    Text(L("List")).tag(LibraryLayout.list)
+                    Text(L("Thumbnails")).tag(LibraryLayout.thumbnails)
+                    Text(L("Gallery")).tag(LibraryLayout.gallery)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("defaultLayoutPicker")
+            }
+
+            sizeStepper(
+                L("Thumbnail width in the list"),
+                value: $draft.listThumbnailWidth,
+                range: DisplaySettings.listRange,
+                id: "listThumbnailWidth"
+            )
+            sizeStepper(
+                L("Smallest card width in the gallery"),
+                value: $draft.galleryCardMinWidth,
+                range: DisplaySettings.galleryRange,
+                id: "galleryCardMinWidth"
+            )
+            Text(L("On a narrow iPhone the gallery shows one card per row, and small pictures are kept narrow enough for the title."))
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+
+            if let error = prompts.displayError {
+                Text(error)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.danger)
+            }
+            HStack(spacing: 8) {
+                Button(prompts.isSavingDisplay ? L("Saving…") : L("Save")) {
+                    Task { await prompts.saveDisplay(draft, model) }
+                }
+                .buttonStyle(.primary)
+                .disabled(prompts.isSavingDisplay || draft == settings.changes)
+                .accessibilityIdentifier("saveDisplaySettings")
+                if !settings.isDefault {
+                    Button(L("Reset to default")) { confirmReset = true }
+                        .buttonStyle(.secondary)
+                        .disabled(prompts.isSavingDisplay)
+                        .confirmationDialog(L("Put the default display settings back?"), isPresented: $confirmReset, titleVisibility: .visible) {
+                            Button(L("Reset to default"), role: .destructive) {
+                                Task { await prompts.saveDisplay(nil, model) }
+                            }
+                            Button(L("Cancel"), role: .cancel) {}
+                        }
+                }
+            }
+        }
+        .card()
+        .onAppear { draft = settings.changes }
+        .onChange(of: settings) { _, saved in draft = saved.changes }
+    }
+
+    private func sizeStepper(_ label: String, value: Binding<Int>, range: ClosedRange<Int>, id: String) -> some View {
+        Stepper(value: value, in: range, step: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(.subheadline.weight(.semibold))
+                Text(L("\(value.wrappedValue) points (\(range.lowerBound)–\(range.upperBound))"))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .accessibilityIdentifier(id)
     }
 }
 

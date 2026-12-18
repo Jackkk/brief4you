@@ -45,12 +45,16 @@ struct LibraryView: View {
             Text(L("No links yet. Share a video from your phone, or add a link or a PDF above."))
                 .foregroundStyle(Theme.muted)
         } else {
-            linkList
+            LinkCollection(links: library.links, library: library)
         }
 
         Color.clear.frame(height: 0)
             .task {
-                if !library.hasLoaded { await library.load(model) }
+                if !library.hasLoaded {
+                    async let display: Void = library.loadDisplay(model)
+                    await library.load(model)
+                    await display
+                }
                 if !model.projects.hasLoaded { await model.projects.load(model) }
             }
     }
@@ -91,20 +95,6 @@ struct LibraryView: View {
         }
     }
 
-    private var linkList: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(library.links.enumerated()), id: \.element.id) { index, link in
-                if index > 0 {
-                    Divider().overlay(Theme.border)
-                }
-                LinkRow(link: link, library: library)
-            }
-        }
-        .background(.white, in: RoundedRectangle(cornerRadius: 8))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
-    }
-
     private func add() {
         let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !library.isAdding else { return }
@@ -118,13 +108,97 @@ struct LibraryView: View {
     }
 }
 
-/// One saved link: title (opens the video), address, date, its projects, Delete, and the
+/// The links of the library or of a project, as a plain list, a list with small previews, or a gallery.
+/// The person picks the view; the administrator sets the default and the sizes.
+struct LinkCollection: View {
+    let links: [SavedLink]
+    let library: LibraryModel
+    var project: Project?
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var width: CGFloat = 0
+
+    private var settings: DisplaySettings { library.display }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            layoutPicker
+            switch library.layout {
+            case .list, .thumbnails:
+                list
+            case .gallery:
+                gallery
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var layoutPicker: some View {
+        Picker(L("View"), selection: Binding(get: { library.layout }, set: { library.setLayout($0) })) {
+            Text(L("List")).tag(LibraryLayout.list)
+            Text(L("Thumbnails")).tag(LibraryLayout.thumbnails)
+            Text(L("Gallery")).tag(LibraryLayout.gallery)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("layoutPicker")
+    }
+
+    private var list: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(links.enumerated()), id: \.element.id) { index, link in
+                if index > 0 {
+                    Divider().overlay(Theme.border)
+                }
+                LinkRow(link: link, library: library, project: project,
+                        style: library.layout == .thumbnails ? .thumbnails(thumbnailWidth) : .list)
+            }
+        }
+        .background(.white, in: RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+    }
+
+    /// As many columns as fit (each at least the administrator's card width), at least one.
+    private var gallery: some View {
+        let spacing: CGFloat = 12
+        let minimum = CGFloat(settings.galleryCardMinWidth)
+        let count = width > 0 ? max(1, Int((width + spacing) / (minimum + spacing))) : 1
+        let columns = Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: count)
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
+            ForEach(links) { link in
+                LinkRow(link: link, library: library, project: project, style: .gallery)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+            }
+        }
+        .accessibilityIdentifier("gallery")
+    }
+
+    /// The administrator's width, kept to about 40% of a narrow iPhone row so the title stays readable.
+    private var thumbnailWidth: CGFloat {
+        let wanted = CGFloat(settings.listThumbnailWidth)
+        guard width > 0 else { return min(wanted, 120) }
+        return min(wanted, max(60, (width - 32) * 0.4))
+    }
+}
+
+/// One saved link: its preview or play button, title, address, date, projects, Delete, and the
 /// analysis below. Inside a project page, "Remove" takes it out of that project instead.
 struct LinkRow: View {
+    enum Style: Equatable {
+        /// No pictures: a small play button next to the title.
+        case list
+        /// A small preview on the left, with the play button on it.
+        case thumbnails(CGFloat)
+        /// A card with a large preview on top.
+        case gallery
+    }
+
     @Environment(AppModel.self) private var model
     let link: SavedLink
     let library: LibraryModel
     var project: Project?
+    var style: Style = .list
 
     @State private var confirmDelete = false
     @State private var highlight = false
@@ -132,40 +206,39 @@ struct LinkRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if style == .gallery {
+                MediaThumbnail(link: link, size: .large) { library.open(link) }
+            }
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    titleView
-                    if let document = link.document, link.isPDF {
-                        documentInfo(document)
-                    } else if let title = link.title, !title.isEmpty, let url = link.url {
-                        Text(url)
-                            .font(.footnote)
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(2)
-                    }
-                    if let date = link.createdAt {
-                        Text(L("Added \(date.appFormatted)"))
-                            .font(.caption)
-                            .foregroundStyle(Theme.muted)
-                    }
+                if case .thumbnails(let width) = style {
+                    MediaThumbnail(link: link, size: .small) { library.open(link) }
+                        .frame(width: width)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                if let project {
-                    Button(L("Remove")) {
-                        Task { await model.projects.remove(link, from: project, model) }
-                    }
-                    .buttonStyle(.web(.secondary, small: true))
-                    .disabled(model.projects.isBusy)
-                    .accessibilityIdentifier("removeFromProject")
-                } else {
-                    Button(L("Delete")) { confirmDelete = true }
-                        .buttonStyle(.web(.danger, small: true))
+                if style == .list, link.isVideo || link.isPDF {
+                    PlayButton(link: link) { library.open(link) }
+                }
+                details
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if style == .list {
+                    actionButton
                 }
             }
 
-            if project == nil {
-                projectTags
+            if style == .list {
+                if project == nil {
+                    projectTags
+                }
+            } else if project == nil {
+                HStack(alignment: .top, spacing: 8) {
+                    projectTags
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    actionButton
+                }
+            } else {
+                HStack {
+                    Spacer()
+                    actionButton
+                }
             }
 
             AnalysisBlock(
@@ -182,8 +255,9 @@ struct LinkRow: View {
                 onAnalyze: { Task { await library.analyze(link, model) } }
             )
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, style == .gallery ? 12 : 16)
         .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(highlight ? Theme.highlight : .white)
         .confirmationDialog(link.isPDF ? L("Delete this PDF?") : L("Delete this link?"),
                             isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -203,6 +277,41 @@ struct LinkRow: View {
         }
         .onAppear(perform: flashIfNew)
         .onChange(of: library.highlightedID) { _, _ in flashIfNew() }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            titleView
+            if let document = link.document, link.isPDF {
+                documentInfo(document)
+            } else if let title = link.title, !title.isEmpty, let url = link.url {
+                Text(url)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(style == .list ? 2 : 1)
+                    .truncationMode(.middle)
+            }
+            if let date = link.createdAt {
+                Text(L("Added \(date.appFormatted)"))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var actionButton: some View {
+        if let project {
+            Button(L("Remove")) {
+                Task { await model.projects.remove(link, from: project, model) }
+            }
+            .buttonStyle(.web(.secondary, small: true))
+            .disabled(model.projects.isBusy)
+            .accessibilityIdentifier("removeFromProject")
+        } else {
+            Button(L("Delete")) { confirmDelete = true }
+                .buttonStyle(.web(.danger, small: true))
+        }
     }
 
     /// The link's projects as small tags, and a button to change them.
@@ -231,22 +340,16 @@ struct LinkRow: View {
         let text = Text(link.displayName)
             .fontWeight(.semibold)
             .foregroundStyle(Theme.accent)
-        if link.isPDF {
-            // The stored file is private: it is downloaded with the sign-in token, then shown.
+        if link.isPDF || link.isVideo {
+            // Videos open in the app's player, PDFs in its viewer (downloaded with the sign-in token).
             Button {
-                Task { await library.openDocument(link, model) }
+                library.open(link)
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    text.multilineTextAlignment(.leading)
-                    if library.openingDocumentID == link.id {
-                        ProgressView().controlSize(.small)
-                    }
-                }
+                text.multilineTextAlignment(.leading)
             }
             .buttonStyle(.plain)
-            .disabled(library.openingDocumentID != nil)
-            .accessibilityHint(L("Opens the PDF"))
-            .accessibilityIdentifier("openDocument")
+            .accessibilityHint(link.isPDF ? L("Opens the PDF") : L("Plays the video"))
+            .accessibilityIdentifier(link.isPDF ? "openDocument" : "openVideo")
         } else if let address = link.url, let url = URL(string: address) {
             Link(destination: url) { text.multilineTextAlignment(.leading) }
         } else {

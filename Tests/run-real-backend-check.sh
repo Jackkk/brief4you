@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs RealBackendTests (the app's LinksAPI) against the real links-app backend, started locally on SQLite.
 #   Tests/run-real-backend-check.sh [path-to-links-app] [simulator-udid]
+# Optional: REAL_ONLY_TESTING="-only-testing:UnitTests/RealBackendTests/testMediaAgainstRealBackend" runs one test.
 # Safe by design: the backend runs from a copy in $WORK with its own SQLite file, no DATABASE_URL, no Neon,
 # no TranscriptAPI/Gemini keys (cached analyses are seeded; the summary exercises the LLM-failure path),
 # and a random throwaway API_KEY that only exists for this run. Config.swift in the repo is never touched.
@@ -8,7 +9,7 @@
 # no Google/Fish key, and every outgoing connection that isn't to this computer is refused.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BACKEND_REPO="${1:-$ROOT/../links-app}"
+BACKEND_REPO="$(cd "${1:-$ROOT/../links-app}" && pwd)"
 WORK="${WORK:-/tmp/mytestapp-real}"
 PORT="${REAL_PORT:-8767}"
 DEVICE="${2:-$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r))')}"
@@ -64,7 +65,7 @@ xcrun simctl keychain "$DEVICE" reset
 STATUS=0
 TEST_RUNNER_REAL_BACKEND_URL="http://127.0.0.1:$PORT" xcodebuild test \
   -project "$WORK/app/MyTestAppTests.xcodeproj" -scheme MyTestAppTests -destination "id=$DEVICE" \
-  -only-testing:UnitTests/RealBackendTests -derivedDataPath "$WORK/dd" >"$WORK/test.log" 2>&1 || STATUS=$?
+  ${REAL_ONLY_TESTING:--only-testing:UnitTests/RealBackendTests} -derivedDataPath "$WORK/dd" >"$WORK/test.log" 2>&1 || STATUS=$?
 grep -E "Test Case .*(passed|failed|skipped)|error:|TEST (SUCCEEDED|FAILED)" "$WORK/test.log" | sort -u || true
 echo "Analysis runs started during the check (expected 0): $(cd "$WORK" && "${ENV[@]}" "$PYTHON" -c 'import sys; sys.path.insert(0, "backend"); from app.database import SessionLocal; from app.models import AnalysisRun; print(SessionLocal().query(AnalysisRun).count())')"
 echo "Outgoing connections refused (expected 0): $(grep -c "outgoing connection" "$WORK/backend.log" || true)"

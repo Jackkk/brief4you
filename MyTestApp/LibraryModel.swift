@@ -80,9 +80,6 @@ final class LibraryModel {
     }
 
     private(set) var importStep: ImportStep?
-    /// The PDF being downloaded to be shown, and the copy shown in the viewer.
-    private(set) var openingDocumentID: String?
-    var documentPreview: URL?
 
     /// Imports a PDF picked on the iPhone (already copied to a private temporary file, deleted here).
     func importPDF(file: URL, filename: String, projectIDs: [String], _ app: AppModel) async throws {
@@ -124,17 +121,60 @@ final class LibraryModel {
         }
     }
 
-    /// Downloads the stored PDF (with the sign-in token) and shows it in the system viewer.
-    func openDocument(_ link: SavedLink, _ app: AppModel) async {
-        guard openingDocumentID == nil else { return }
-        openingDocumentID = link.id
-        defer { openingDocumentID = nil }
-        do {
-            documentPreview = try await LinksAPI.downloadDocument(link)
-        } catch {
-            self.error = app.handle(error)
+    // MARK: - Watching and reading
+
+    /// What is open full screen: a video in the YouTube player, or a PDF in the viewer.
+    enum Viewer: Identifiable {
+        case video(SavedLink)
+        case pdf(SavedLink)
+
+        var id: String {
+            switch self {
+            case .video(let link): "video-" + link.id
+            case .pdf(let link): "pdf-" + link.id
+            }
         }
     }
+
+    var viewer: Viewer?
+
+    /// Opens the player for a video, or the viewer for a PDF (other pages have neither).
+    func open(_ link: SavedLink) {
+        if link.isPDF {
+            viewer = .pdf(link)
+        } else if link.isVideo {
+            viewer = .video(link)
+        }
+    }
+
+    // MARK: - Display
+
+    /// The administrator's defaults (sizes, and the view used until the person picks one).
+    private(set) var display = DisplaySettings.standard
+    private var chosenLayout: LibraryLayout?
+    private var userID: String?
+
+    /// The view this person picked on this iPhone, else the administrator's default.
+    var layout: LibraryLayout { chosenLayout ?? display.defaultLayout }
+
+    func setLayout(_ layout: LibraryLayout) {
+        chosenLayout = layout
+        if let userID { UserDefaults.standard.set(layout.rawValue, forKey: Self.layoutKey(userID)) }
+    }
+
+    func loadDisplay(_ app: AppModel) async {
+        userID = app.me?.id
+        chosenLayout = userID.flatMap { UserDefaults.standard.string(forKey: Self.layoutKey($0)) }
+            .flatMap(LibraryLayout.init(rawValue:))
+        display = await LinksAPI.displaySettings()
+    }
+
+    /// After an administrator saved new defaults.
+    func use(_ settings: DisplaySettings) {
+        display = settings
+    }
+
+    private static func layoutKey(_ userID: String) -> String { "libraryLayout." + userID }
 
     func analyze(_ link: SavedLink, _ app: AppModel) async {
         analyzingIDs.insert(link.id)

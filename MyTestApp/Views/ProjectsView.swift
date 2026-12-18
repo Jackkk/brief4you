@@ -196,17 +196,7 @@ private struct ProjectDetailView: View {
                  : L("Loading…"))
                 .foregroundStyle(Theme.muted)
         } else {
-            VStack(spacing: 0) {
-                ForEach(Array(links.enumerated()), id: \.element.id) { index, link in
-                    if index > 0 {
-                        Divider().overlay(Theme.border)
-                    }
-                    LinkRow(link: link, library: library, project: project)
-                }
-            }
-            .background(.white, in: RoundedRectangle(cornerRadius: 8))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+            LinkCollection(links: links, library: library, project: project)
         }
 
         Color.clear.frame(height: 0)

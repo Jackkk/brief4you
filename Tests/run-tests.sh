@@ -20,7 +20,7 @@ cp "$WORK/Tests/project.yml" "$WORK/project.yml"
 sed -i '' "s#http://127.0.0.1:8766#http://127.0.0.1:$PORT#" "$WORK"/Tests/UITests/*.swift
 (cd "$WORK" && xcodegen generate --quiet)
 
-python3 "$WORK/Tests/mock/mock_documents.py" "$PORT" 2>"$WORK/mock.log" &
+python3 "$WORK/Tests/mock/mock_media.py" "$PORT" 2>"$WORK/mock.log" &
 MOCK=$!
 trap 'kill $MOCK 2>/dev/null' EXIT
 for _ in $(seq 30); do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.5; done

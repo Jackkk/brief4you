@@ -15,9 +15,19 @@ final class PromptsModel {
     var podcastPromptError: String?
     /// The voices sent to Google and Fish Audio with podcast scripts.
     let voices = PodcastVoicesModel()
+    /// How Gemini writes chapters for videos without creator chapters (nil on an older server).
+    private(set) var chapterPrompt: PodcastPrompt?
+    private(set) var isSavingChapterPrompt = false
+    var chapterPromptError: String?
+    /// The library's default view and picture sizes (nil on an older server).
+    private(set) var display: DisplaySettings?
+    private(set) var isSavingDisplay = false
+    var displayError: String?
 
     func load(_ app: AppModel) async {
         async let podcast = try? LinksAPI.podcastPrompt()
+        async let chapters = try? LinksAPI.chapterPrompt()
+        async let display = try? LinksAPI.adminDisplaySettings()
         do {
             prompts = try await LinksAPI.prompts().sorted { $0.position < $1.position }
             hasLoaded = true
@@ -26,7 +36,49 @@ final class PromptsModel {
             self.error = app.handle(error)
         }
         if let loaded = await podcast { podcastPrompt = loaded }
+        if let loaded = await chapters { chapterPrompt = loaded }
+        if let loaded = await display { self.display = loaded }
         await voices.load(app)
+    }
+
+    /// Saves the chapter instruction, or puts the default back when `reset` is true.
+    @discardableResult
+    func saveChapterPrompt(_ instruction: String?, _ app: AppModel) async -> Bool {
+        isSavingChapterPrompt = true
+        chapterPromptError = nil
+        defer { isSavingChapterPrompt = false }
+        do {
+            if let instruction {
+                chapterPrompt = try await LinksAPI.updateChapterPrompt(instruction)
+            } else {
+                chapterPrompt = try await LinksAPI.resetChapterPrompt()
+            }
+            return true
+        } catch {
+            chapterPromptError = app.handle(error)
+            return false
+        }
+    }
+
+    /// Saves the library display settings (nil puts the defaults back) and applies them at once.
+    @discardableResult
+    func saveDisplay(_ changes: DisplaySettings.Changes?, _ app: AppModel) async -> Bool {
+        isSavingDisplay = true
+        displayError = nil
+        defer { isSavingDisplay = false }
+        do {
+            let saved = if let changes {
+                try await LinksAPI.saveDisplaySettings(changes)
+            } else {
+                try await LinksAPI.resetDisplaySettings()
+            }
+            display = saved
+            app.library.use(saved)
+            return true
+        } catch {
+            displayError = app.handle(error)
+            return false
+        }
     }
 
     /// Saves the podcast script instruction, or puts the default back when `reset` is true.

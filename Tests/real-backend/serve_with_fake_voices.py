@@ -8,6 +8,11 @@ As a second safety net, any outgoing connection that isn't to this computer is r
 
 Fakes: the script writer returns a short two-voice script; the voices return a tone. The first Fish Audio
 request fails with no answer (an "unknown outcome"), so the retry that may bill again can be checked.
+
+Player and chapters: YouTube oEmbed, the video description (TranscriptAPI metadata), the timestamped transcript
+used for chapters and Gemini's chapter answer are fakes too. zjkBMFhNj_g has creator chapters; wjZofJX0v4M can't
+be embedded and its first description request fails (a retryable provider error); other videos get AI chapters.
+Analyses and project summaries are unchanged (no Gemini key: their failure path stays as before).
 """
 import ipaddress
 import json
@@ -35,7 +40,9 @@ def _local_only(self, address):
 
 socket.socket.connect = _local_only
 
-from app import podcast_routes, podcast_script, tts  # noqa: E402
+from app import chapters, gemini, podcast_routes, podcast_script, tts, video_meta  # noqa: E402
+from app.errors import AnalysisError  # noqa: E402
+from app.transcript import Transcript, VideoMetadata  # noqa: E402
 
 RATE = 24000
 _fish_failures_left = 1
@@ -48,7 +55,7 @@ def _tone(seconds: float, freq: float) -> bytes:
                     for i in range(samples))
 
 
-def fake_script(model, request, max_output_tokens):
+def fake_script(model, request, max_output_tokens, min_segments=0):
     time.sleep(1)
     lines = [("A", "Welcome. Today we compare what these videos say."),
              ("B", "Let's start with the main idea of the first one."),
@@ -64,7 +71,7 @@ def fake_gemini(model, segments, style, language, names):
     return tts.SpeechResult(pcm=_tone(2.0, 440), rate=RATE, input_tokens=150, output_tokens=50)
 
 
-def fake_fish(model, segments, style, language):
+def fake_fish(model, segments, style, language, voices=None):
     global _fish_failures_left
     time.sleep(1)
     with _lock:
@@ -73,6 +80,51 @@ def fake_fish(model, segments, style, language):
             raise TimeoutError("fake: no answer")
     return tts.SpeechResult(pcm=_tone(2.0, 330), rate=RATE)
 
+
+_description_failures = {"wjZofJX0v4M": 1}
+
+
+def fake_oembed(video_id, client=None):
+    if video_id == "wjZofJX0v4M":
+        return {"thumbnail_url": None, "author_name": None, "embeddable": False}
+    return {"thumbnail_url": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg", "author_name": "Fake channel",
+            "embeddable": True}
+
+
+def fake_metadata(video_id):
+    with _lock:
+        if _description_failures.get(video_id, 0) > 0:
+            _description_failures[video_id] -= 1
+            raise AnalysisError("TranscriptAPI is temporarily unavailable. Try again in a moment.",
+                                code="provider_unavailable")
+    if video_id == "zjkBMFhNj_g":
+        return VideoMetadata(description="Chapters:\n0:00 Intro\n1:42 What is an LLM\n5:04 Training\n\nThanks!")
+    return VideoMetadata(description="No chapters in this description.")
+
+
+def fake_timestamped_transcript(db, video_id):
+    segments = [{"start_seconds": 20.0 * i + 0.4, "duration_seconds": 19.0, "text": f"Caption {i} of {video_id}."}
+                for i in range(45)]
+    return Transcript(text=" ".join(s["text"] for s in segments), language="en", video_title=f"Fake {video_id}",
+                      segments=segments, length_seconds=900)
+
+
+_real_ask = gemini._ask
+
+
+def fake_ask(request, **options):
+    if options.get("schema") is not chapters.RESPONSE_SCHEMA:
+        return _real_ask(request, **options)
+    # 333 isn't a transcript time: the backend must drop it rather than keep an invented time.
+    items = [(0, "Opening"), (180, "Second part"), (333, "Invented time"), (400, "Third part"), (700, "Wrap-up")]
+    return json.dumps({"chapters": [{"start_seconds": t, "title": title} for t, title in items]})
+
+
+video_meta.fetch_oembed = fake_oembed
+chapters.fetch_video_metadata = fake_metadata
+chapters.get_timestamped_transcript = fake_timestamped_transcript
+gemini._ask = fake_ask
+chapters.get_gemini_model = lambda: "fake-chapters-model"
 
 podcast_script.call_script_model = fake_script
 tts.call_gemini_tts = fake_gemini

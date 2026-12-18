@@ -290,6 +290,23 @@
         }
       }
     },
+    "%lld points (%lld–%lld)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld points (%lld–%lld)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld points (%lld–%lld)"
+          }
+        }
+      }
+    },
     "%lld videos": {
       "extractionState": "manual",
       "localizations": {
@@ -575,6 +592,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Analyse IA"
+          }
+        }
+      }
+    },
+    "AI chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI chapters"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapitres IA"
           }
         }
       }
@@ -1089,6 +1123,57 @@
         }
       }
     },
+    "Chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapters"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapitres"
+          }
+        }
+      }
+    },
+    "Chapters aren't available on this server yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapters aren't available on this server yet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les chapitres ne sont pas encore disponibles sur ce serveur."
+          }
+        }
+      }
+    },
+    "Chapters couldn't be loaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapters couldn't be loaded."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger les chapitres."
+          }
+        }
+      }
+    },
     "Check again": {
       "extractionState": "manual",
       "localizations": {
@@ -1446,6 +1531,23 @@
         }
       }
     },
+    "Customised settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customised settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages personnalisés."
+          }
+        }
+      }
+    },
     "Debug info": {
       "extractionState": "manual",
       "localizations": {
@@ -1459,6 +1561,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Infos de débogage"
+          }
+        }
+      }
+    },
+    "Default view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default view"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage par défaut"
           }
         }
       }
@@ -1956,6 +2075,23 @@
         }
       }
     },
+    "From the creator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the creator"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du créateur"
+          }
+        }
+      }
+    },
     "From this iPhone": {
       "extractionState": "manual",
       "localizations": {
@@ -1969,6 +2105,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Depuis cet iPhone"
+          }
+        }
+      }
+    },
+    "Gallery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gallery"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Galerie"
           }
         }
       }
@@ -2126,6 +2279,23 @@
         }
       }
     },
+    "Instruction for the chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instruction for the chapters"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instruction pour les chapitres"
+          }
+        }
+      }
+    },
     "Instruction for the podcast script": {
       "extractionState": "manual",
       "localizations": {
@@ -2228,6 +2398,40 @@
         }
       }
     },
+    "Length: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Length: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durée : %@"
+          }
+        }
+      }
+    },
+    "Library display": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library display"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage de la bibliothèque"
+          }
+        }
+      }
+    },
     "Links": {
       "extractionState": "manual",
       "localizations": {
@@ -2241,6 +2445,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Liens"
+          }
+        }
+      }
+    },
+    "List": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste"
+          }
+        }
+      }
+    },
+    "Loading the chapters…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading the chapters…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement des chapitres…"
+          }
+        }
+      }
+    },
+    "Loading the video…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading the video…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement de la vidéo…"
           }
         }
       }
@@ -2292,6 +2547,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plus long que demandé : %@ pour %@ demandées (%@)"
+          }
+        }
+      }
+    },
+    "Made by AI from the transcript: titles and times may be approximate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made by AI from the transcript: titles and times may be approximate."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créés par l’IA à partir de la transcription : les titres et les horaires peuvent être approximatifs."
+          }
+        }
+      }
+    },
+    "Making the chapters is taking too long. Try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making the chapters is taking too long. Try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La création des chapitres prend trop de temps. Réessayez."
           }
         }
       }
@@ -2823,6 +3112,23 @@
         }
       }
     },
+    "On a narrow iPhone the gallery shows one card per row, and small pictures are kept narrow enough for the title.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On a narrow iPhone the gallery shows one card per row, and small pictures are kept narrow enough for the title."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur un iPhone étroit, la galerie affiche une carte par ligne, et les miniatures restent assez étroites pour laisser la place au titre."
+          }
+        }
+      }
+    },
     "On the server: plays after downloading": {
       "extractionState": "manual",
       "localizations": {
@@ -2874,6 +3180,23 @@
         }
       }
     },
+    "Only YouTube videos have chapters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only YouTube videos have chapters."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seules les vidéos YouTube ont des chapitres."
+          }
+        }
+      }
+    },
     "Open My Test App to sign in.": {
       "extractionState": "manual",
       "localizations": {
@@ -2887,6 +3210,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ouvrez My Test App pour vous connecter."
+          }
+        }
+      }
+    },
+    "Open My Test App to watch it with chapters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open My Test App to watch it with chapters."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez My Test App pour la regarder avec ses chapitres."
+          }
+        }
+      }
+    },
+    "Open in YouTube": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in YouTube"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir dans YouTube"
+          }
+        }
+      }
+    },
+    "Open the page: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the page: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir la page : %@"
+          }
+        }
+      }
+    },
+    "Opening the PDF…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening the PDF…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouverture du PDF…"
           }
         }
       }
@@ -2942,6 +3333,40 @@
         }
       }
     },
+    "PDF · %lld pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF · %lld pages"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF · %lld pages"
+          }
+        }
+      }
+    },
+    "PDF · 1 page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF · 1 page"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF · 1 page"
+          }
+        }
+      }
+    },
     "PDF: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -2955,6 +3380,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "PDF : %@"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %lld of %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page %lld sur %lld"
           }
         }
       }
@@ -3023,6 +3465,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Écouter un extrait"
+          }
+        }
+      }
+    },
+    "Play the video: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play the video: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire la vidéo : %@"
+          }
+        }
+      }
+    },
+    "Playing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En lecture"
+          }
+        }
+      }
+    },
+    "Plays the video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plays the video"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit la vidéo"
+          }
+        }
+      }
+    },
+    "Plays the video from this chapter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plays the video from this chapter"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lit la vidéo à partir de ce chapitre"
           }
         }
       }
@@ -3163,6 +3673,23 @@
         }
       }
     },
+    "Preparing the chapters… The first time takes up to 30 seconds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the chapters… The first time takes up to 30 seconds."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation des chapitres… La première fois, cela prend jusqu’à 30 secondes."
+          }
+        }
+      }
+    },
     "Preparing the file…": {
       "extractionState": "manual",
       "localizations": {
@@ -3265,6 +3792,23 @@
         }
       }
     },
+    "Put the default display settings back?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put the default display settings back?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rétablir les réglages d’affichage par défaut ?"
+          }
+        }
+      }
+    },
     "Put the default instruction back?": {
       "extractionState": "manual",
       "localizations": {
@@ -3329,6 +3873,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Réanalyser"
+          }
+        }
+      }
+    },
+    "Read the PDF: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the PDF: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire le PDF : %@"
           }
         }
       }
@@ -3894,6 +4455,23 @@
         }
       }
     },
+    "Share or save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share or save"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager ou enregistrer"
+          }
+        }
+      }
+    },
     "Share or save to Files": {
       "extractionState": "manual",
       "localizations": {
@@ -4115,6 +4693,23 @@
         }
       }
     },
+    "Smallest card width in the gallery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smallest card width in the gallery"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largeur minimale des cartes dans la galerie"
+          }
+        }
+      }
+    },
     "Speed: %@×": {
       "extractionState": "manual",
       "localizations": {
@@ -4234,6 +4829,23 @@
         }
       }
     },
+    "The YouTube player couldn't be loaded. Check your connection and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The YouTube player couldn't be loaded. Check your connection and try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger le lecteur YouTube. Vérifiez votre connexion et réessayez."
+          }
+        }
+      }
+    },
     "The analyses were long, so each one was shortened before writing this summary.": {
       "extractionState": "manual",
       "localizations": {
@@ -4268,6 +4880,40 @@
         }
       }
     },
+    "The chapter service isn't available right now. Try again in a moment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The chapter service isn't available right now. Try again in a moment."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le service de chapitres n’est pas disponible pour le moment. Réessayez dans un instant."
+          }
+        }
+      }
+    },
+    "The chapters couldn't be made.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The chapters couldn't be made."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de créer les chapitres."
+          }
+        }
+      }
+    },
     "The last update failed: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -4281,6 +4927,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "La dernière mise à jour a échoué : %@"
+          }
+        }
+      }
+    },
+    "The owner of this video doesn't allow it to be played in other apps.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The owner of this video doesn't allow it to be played in other apps."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le propriétaire de cette vidéo n’autorise pas sa lecture dans d’autres apps."
+          }
+        }
+      }
+    },
+    "The owner of this video doesn't allow it to be played in other apps. Open it in YouTube.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The owner of this video doesn't allow it to be played in other apps. Open it in YouTube."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le propriétaire de cette vidéo n’autorise pas sa lecture dans d’autres apps. Ouvrez-la dans YouTube."
           }
         }
       }
@@ -4540,6 +5220,23 @@
         }
       }
     },
+    "The server sent chapters this app can't read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server sent chapters this app can't read."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur a envoyé des chapitres que l’app ne sait pas lire."
+          }
+        }
+      }
+    },
     "The ticked videos don't have enough material for this length: the podcast will probably be shorter.": {
       "extractionState": "manual",
       "localizations": {
@@ -4608,6 +5305,23 @@
         }
       }
     },
+    "The view everyone sees first, and the size of the pictures. Each person can still choose another view for themselves.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The view everyone sees first, and the size of the pictures. Each person can still choose another view for themselves."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’affichage que chacun voit en premier, et la taille des images. Chaque personne peut toujours choisir un autre affichage pour elle-même."
+          }
+        }
+      }
+    },
     "The voice and the direction sent with the script to the voice service, for each language. New podcasts use them; podcasts already made keep theirs.": {
       "extractionState": "manual",
       "localizations": {
@@ -4655,6 +5369,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "La voix a parlé plus lentement que prévu."
+          }
+        }
+      }
+    },
+    "This PDF can't be shown on this iPhone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PDF can't be shown on this iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce PDF ne peut pas être affiché sur cet iPhone."
           }
         }
       }
@@ -4897,6 +5628,57 @@
         }
       }
     },
+    "This video can't be found: it was removed or made private.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video can't be found: it was removed or made private."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette vidéo est introuvable : elle a été supprimée ou rendue privée."
+          }
+        }
+      }
+    },
+    "This video can't be played here. Open it in YouTube.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video can't be played here. Open it in YouTube."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette vidéo ne peut pas être lue ici. Ouvrez-la dans YouTube."
+          }
+        }
+      }
+    },
+    "This video has no chapters.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video has no chapters."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette vidéo n’a pas de chapitres."
+          }
+        }
+      }
+    },
     "This video is already saved: here is its analysis.": {
       "extractionState": "manual",
       "localizations": {
@@ -4910,6 +5692,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cette vidéo est déjà enregistrée : voici son analyse."
+          }
+        }
+      }
+    },
+    "Thumbnail width in the list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thumbnail width in the list"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Largeur des miniatures dans la liste"
+          }
+        }
+      }
+    },
+    "Thumbnails": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thumbnails"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miniatures"
           }
         }
       }
@@ -4978,6 +5794,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Titre (facultatif)"
+          }
+        }
+      }
+    },
+    "Too long: %lld characters, at most %lld.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too long: %lld characters, at most %lld."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trop long : %lld caractères, au maximum %lld."
           }
         }
       }
@@ -5101,6 +5934,23 @@
         }
       }
     },
+    "Using the default settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Using the default settings."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages par défaut."
+          }
+        }
+      }
+    },
     "Version %@": {
       "extractionState": "manual",
       "localizations": {
@@ -5169,6 +6019,40 @@
         }
       }
     },
+    "Video": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidéo"
+          }
+        }
+      }
+    },
+    "Video chapters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video chapters"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapitres des vidéos"
+          }
+        }
+      }
+    },
     "Videos": {
       "extractionState": "manual",
       "localizations": {
@@ -5233,6 +6117,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Des vidéos, des documents ou leurs analyses ont changé depuis la rédaction de ce résumé. Mettez-le à jour pour les inclure."
+          }
+        }
+      }
+    },
+    "View": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affichage"
           }
         }
       }
@@ -5373,6 +6274,23 @@
         }
       }
     },
+    "When a creator has not added chapters to a video, Gemini follows this instruction to write them from the transcript. Chapters already made are kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a creator has not added chapters to a video, Gemini follows this instruction to write them from the transcript. Chapters already made are kept."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand le créateur n’a pas ajouté de chapitres à une vidéo, Gemini suit cette instruction pour les rédiger à partir de la transcription. Les chapitres déjà créés sont conservés."
+          }
+        }
+      }
+    },
     "Writing the project summary… this can take up to 30 seconds.": {
       "extractionState": "manual",
       "localizations": {
@@ -5488,6 +6406,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vous n’avez pas encore de projet. Créez-en un pour regrouper des vidéos et obtenir une synthèse commune."
+          }
+        }
+      }
+    },
+    "You've reached today's limit of new chapters. Try again tomorrow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've reached today's limit of new chapters. Try again tomorrow."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez atteint la limite de nouveaux chapitres pour aujourd’hui. Réessayez demain."
           }
         }
       }

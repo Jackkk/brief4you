@@ -195,7 +195,7 @@ nonisolated enum LinksAPI {
 
     // MARK: - Plumbing
 
-    private static let session: URLSession = {
+    static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = Config.requestTimeout
         configuration.timeoutIntervalForResource = Config.requestTimeout + 30

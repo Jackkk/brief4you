@@ -153,12 +153,13 @@ final class PDFUITests: MockUITestCase {
         try api("PATCH", "/api/me", ["language": "fr"])
         let app = try launch()
         XCTAssertTrue(app.buttons["Ajouter un PDF"].waitForExistence(timeout: 10))
+        app.segmentedControls["layoutPicker"].buttons["Liste"].tap() // the view chosen by an earlier test is kept
         let warning = element(app, "pagesNotCoveredWarning")
-        for _ in 0..<5 where !warning.waitForExistence(timeout: 2) || !warning.isHittable { app.swipeUp() }
+        for _ in 0..<10 where !warning.waitForExistence(timeout: 2) || !warning.isHittable { app.swipeUp() }
         XCTAssertTrue(warning.exists)
         XCTAssertTrue(text(app, containing: "Ce résumé laisse de côté 80 pages scannées").exists)
         screenshot(app, "pdf-08-library-fr")
-        app.swipeDown(); app.swipeDown()
+        for _ in 0..<6 { app.swipeDown() }
         app.buttons["addPDFButton"].tap()
         XCTAssertTrue(app.buttons["choosePDFButton"].waitForExistence(timeout: 5))
         screenshot(app, "pdf-09-import-sheet-fr")

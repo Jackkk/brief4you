@@ -232,6 +232,15 @@ struct ShareView: View {
                 }
             }
 
+            // A share extension can't switch to the app by itself, so just say where to watch it.
+            if link?.isVideo == true {
+                Label(L("Open My Test App to watch it with chapters."), systemImage: "play.rectangle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("openAppHint")
+            }
+
             if let link {
                 projectsSection(link)
             }

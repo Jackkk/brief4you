@@ -15,6 +15,14 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
     let projectIDs: [String]
     /// What was saved (pdf-api-contract v1.1). Older servers don't send it: guessed from the address.
     let sourceType: SourceType
+    /// The YouTube video id (null for PDFs and other pages).
+    let videoID: String?
+    /// The video's public preview image (null for PDFs and other pages, or an older server).
+    let thumbnailURL: URL?
+    /// Length of the video, when the server knows it.
+    let durationSeconds: Int?
+    /// false: YouTube doesn't allow this video in other apps, so it opens in YouTube. nil: unknown.
+    let embeddable: Bool?
     /// The stored PDF's details; nil for videos and web pages.
     let document: Document?
 
@@ -132,6 +140,10 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
         case projectIDs = "project_ids"
         case sourceType = "source_type"
         case document
+        case videoID = "video_id"
+        case thumbnailURL = "thumbnail_url"
+        case durationSeconds = "duration_seconds"
+        case embeddable
     }
 
     init(from decoder: Decoder) throws {
@@ -153,6 +165,17 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
         document = (try? container.decodeIfPresent(Document.self, forKey: .document)) ?? nil
         let type = ((try? container.decodeIfPresent(String.self, forKey: .sourceType)) ?? nil).flatMap(SourceType.init(rawValue:))
         sourceType = type ?? (document != nil ? .pdf : ((url ?? "").isYouTubeURL ? .youtube : .web))
+        let video = ((try? container.decodeIfPresent(String.self, forKey: .videoID)) ?? nil)?
+            .trimmingCharacters(in: .whitespaces)
+        videoID = sourceType == .pdf ? nil : (video?.isEmpty == false ? video : (url ?? "").youTubeVideoID)
+        let thumbnail = (try? container.decodeIfPresent(String.self, forKey: .thumbnailURL)) ?? nil
+        // Only YouTube's own image servers (the contract's promise, checked again here).
+        thumbnailURL = thumbnail.flatMap { URL(string: $0) }.flatMap { url in
+            url.scheme == "https" && ["i.ytimg.com", "img.youtube.com"].contains(url.host() ?? "") ? url : nil
+        }
+        let duration = (try? container.decodeIfPresent(Double.self, forKey: .durationSeconds)) ?? nil
+        durationSeconds = duration.flatMap { $0.isFinite && $0 > 0 ? Int($0) : nil }
+        embeddable = (try? container.decodeIfPresent(Bool.self, forKey: .embeddable)) ?? nil
     }
 
     /// Text of the error, or a generic one if the server didn't say.
@@ -161,6 +184,18 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
     }
 
     var isPDF: Bool { sourceType == .pdf }
+
+    /// A YouTube video that can be watched (in the app, or in YouTube when embedding isn't allowed).
+    var isVideo: Bool { !isPDF && videoID != nil }
+
+    /// https://www.youtube.com/watch?v=<id>&t=<s>s, to open the video in YouTube.
+    func youTubeURL(at seconds: Int = 0) -> URL? {
+        guard let videoID else { return url.flatMap(URL.init(string:)) }
+        var components = URLComponents(string: "https://www.youtube.com/watch")
+        components?.queryItems = [URLQueryItem(name: "v", value: videoID)]
+            + (seconds > 0 ? [URLQueryItem(name: "t", value: "\(seconds)s")] : [])
+        return components?.url
+    }
 
     /// The title, else the PDF's file name, else the address.
     var displayName: String {
@@ -362,5 +397,15 @@ extension String {
         let pattern = #"^https?://(?:(?:www\.|m\.|music\.)?youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)[\w-]{11}"#
         return trimmingCharacters(in: .whitespacesAndNewlines)
             .range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// The 11-character video id of a YouTube address (for older servers without `video_id`).
+    nonisolated var youTubeVideoID: String? {
+        let pattern = #"^https?://(?:(?:www\.|m\.|music\.)?youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([\w-]{11})"#
+        let text = trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        return String(text[range])
     }
 }
