@@ -8,7 +8,7 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(L("My Links"))
+                Text(verbatim: "Brief4you")
                     .font(.title.bold())
 
                 VStack(alignment: .leading, spacing: 12) {

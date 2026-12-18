@@ -2636,23 +2636,6 @@
         }
       }
     },
-    "My Links": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "My Links"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mes liens"
-          }
-        }
-      }
-    },
     "Narrator": {
       "extractionState": "manual",
       "localizations": {
@@ -3197,36 +3180,36 @@
         }
       }
     },
-    "Open My Test App to sign in.": {
+    "Open Brief4you to sign in.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open My Test App to sign in."
+            "value": "Open Brief4you to sign in."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez My Test App pour vous connecter."
+            "value": "Ouvrez Brief4you pour vous connecter."
           }
         }
       }
     },
-    "Open My Test App to watch it with chapters.": {
+    "Open Brief4you to watch it with chapters.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open My Test App to watch it with chapters."
+            "value": "Open Brief4you to watch it with chapters."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvrez My Test App pour la regarder avec ses chapitres."
+            "value": "Ouvrez Brief4you pour la regarder avec ses chapitres."
           }
         }
       }
@@ -4625,19 +4608,19 @@
         }
       }
     },
-    "Sign out of My Test App?": {
+    "Sign out of Brief4you?": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign out of My Test App?"
+            "value": "Sign out of Brief4you?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se déconnecter de My Test App ?"
+            "value": "Se déconnecter de Brief4you ?"
           }
         }
       }
@@ -6461,19 +6444,19 @@
         }
       }
     },
-    "Your session has expired. Please sign in again in My Test App.": {
+    "Your session has expired. Please sign in again in Brief4you.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your session has expired. Please sign in again in My Test App."
+            "value": "Your session has expired. Please sign in again in Brief4you."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Votre session a expiré. Reconnectez-vous dans My Test App."
+            "value": "Votre session a expiré. Reconnectez-vous dans Brief4you."
           }
         }
       }

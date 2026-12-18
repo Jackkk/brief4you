@@ -23,11 +23,11 @@ nonisolated enum LinksAPI {
         var errorDescription: String? {
             switch self {
             case .signedOut:
-                L("Open My Test App to sign in.")
+                L("Open Brief4you to sign in.")
             case .badBaseURL:
                 L("The server address in Config.swift isn't valid. It should look like https://my-app.onrender.com")
             case .unauthorized:
-                L("Your session has expired. Please sign in again in My Test App.")
+                L("Your session has expired. Please sign in again in Brief4you.")
             case .forbidden(let detail):
                 detail ?? L("You aren't allowed to do this.")
             case .notFound:

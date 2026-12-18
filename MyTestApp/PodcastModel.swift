@@ -297,7 +297,7 @@ final class PodcastModel {
         PodcastPlayer.Track(
             id: podcast.id,
             title: podcast.title,
-            subtitle: podcast.projectName ?? "My Test App",
+            subtitle: podcast.projectName ?? "Brief4you",
             fileURL: file
         )
     }

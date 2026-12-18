@@ -68,7 +68,7 @@ struct ShareView: View {
                 }
                 .padding()
             }
-            .navigationTitle("My Test App")
+            .navigationTitle("Brief4you")
             .navigationBarTitleDisplayMode(.inline)
             .environment(\.locale, AppLanguage.current.locale)
             .toolbar {
@@ -193,7 +193,7 @@ struct ShareView: View {
             savedView(link, isNew: isNew)
         case .signedOut:
             VStack(spacing: 10) {
-                Label(L("Open My Test App to sign in."), systemImage: "person.crop.circle.badge.exclamationmark")
+                Label(L("Open Brief4you to sign in."), systemImage: "person.crop.circle.badge.exclamationmark")
                     .font(.headline)
                     .multilineTextAlignment(.center)
                 Text(L("Sign in once with your Google account in the app, then share the video again."))
@@ -234,7 +234,7 @@ struct ShareView: View {
 
             // A share extension can't switch to the app by itself, so just say where to watch it.
             if link?.isVideo == true {
-                Label(L("Open My Test App to watch it with chapters."), systemImage: "play.rectangle")
+                Label(L("Open Brief4you to watch it with chapters."), systemImage: "play.rectangle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

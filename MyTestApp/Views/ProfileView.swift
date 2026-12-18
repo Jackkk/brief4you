@@ -29,7 +29,7 @@ struct ProfileView: View {
 
         Button(L("Sign out")) { confirmSignOut = true }
             .buttonStyle(.danger)
-            .confirmationDialog(L("Sign out of My Test App?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
+            .confirmationDialog(L("Sign out of Brief4you?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button(L("Sign out"), role: .destructive) {
                     Task { await model.signOut() }
                 }

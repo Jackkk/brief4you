@@ -1,8 +1,8 @@
-# MyTestApp: My Links for iPhone
+# Brief4you for iPhone (Xcode project: MyTestApp)
 
 A native SwiftUI version of the **My Links** web app, plus a **Share Extension**.
 - **The app**: sign in with Google and see your saved videos with their AI analysis (summary, main insights, conclusion, …). You can also add and delete links, group videos into **Projects**, choose your language (English or French) on the **Profile** page and, if you're an admin, edit the analysis prompts on the **Prompts** page.
-- **The share extension**: in YouTube, tap **Share**, then **My Test App**. The video is saved to your library and its analysis appears right away. You can also tick one or more projects to add it to.
+- **The share extension**: in YouTube, tap **Share**, then **Brief4you**. The video is saved to your library and its analysis appears right away. You can also tick one or more projects to add it to.
 
 The whole interface, including the share sheet, follows the language chosen in **Profile**, not the iPhone's language. The server also uses it as the language of new analyses.
 
@@ -40,8 +40,8 @@ The whole interface, including the share sheet, follows the language chosen in *
 4. **Set your server in `Shared/Config.swift`** (see the next section).
 5. Connect your iPhone, select it as the run destination, choose the **MyTestApp** scheme, and press **Run** (⌘R).
    - The first time, you may need to trust the developer on your iPhone: **Settings → General → VPN & Device Management**. You may also need to turn on **Developer Mode**.
-6. Open **My Test App** and tap **Sign in with Google**. iOS asks whether the app may use the server to sign in: tap **Continue**. New users get an account automatically.
-7. Open **YouTube**, play a video, and tap **Share**. Scroll the row of app icons to the end, tap **More**, turn on **My Test App**, and optionally drag it to the top. Then tap **My Test App**.
+6. Open **Brief4you** and tap **Sign in with Google**. iOS asks whether the app may use the server to sign in: tap **Continue**. New users get an account automatically.
+7. Open **YouTube**, play a video, and tap **Share**. Scroll the row of app icons to the end, tap **More**, turn on **Brief4you**, and optionally drag it to the top. Then tap **Brief4you**.
 
 ## Connect it to your server (Config.swift)
 Open `Shared/Config.swift`:
@@ -52,7 +52,7 @@ static let apiKey  = "PASTE-YOUR-API-KEY-HERE"          // temporary, see below
 ```
 
 - **baseURL**: the address Render shows for your service, such as `https://my-links.onrender.com`. To check it, open `<baseURL>/health` in Safari. It should show `{"status":"ok"}`.
-- **Sign-in**: after you sign in with Google, the app stores a personal token in the iPhone's keychain and sends it with every request (`Authorization: Bearer …`). The share extension reads the same token. If you sign out, it shows **Open My Test App to sign in**.
+- **Sign-in**: after you sign in with Google, the app stores a personal token in the iPhone's keychain and sends it with every request (`Authorization: Bearer …`). The share extension reads the same token. If you sign out, it shows **Open Brief4you to sign in**.
 - **apiKey (temporary)**: the old shared key, sent in the `X-API-Key` header only when nobody has signed in. It will be removed once the server only accepts sign-in tokens.
 
 Run the app again from Xcode after editing, so the iPhone gets the new values.
@@ -67,7 +67,7 @@ In Debug builds you can point the app at another server without editing `Config.
 - **Saved ✓** only: the link is saved but wasn't analyzed (not a YouTube video, or an older server without analysis). The video title appears if the server found one.
 - **Saved, but analysis failed: …** with a **Retry analysis** button: the link is saved, but the transcript or the analysis failed (for example, the video has no captions). Tap **Retry analysis** to try again.
 - **An error with a Retry button**: the link could not be saved. For example:
-  - *Your session has expired*: open My Test App and sign in again.
+  - *Your session has expired*: open Brief4you and sign in again.
   - *Can't reach the server*: the server may be down or still starting. Tap **Retry**.
   - *The server address … isn't valid*: check `baseURL` in `Shared/Config.swift`.
 
@@ -76,7 +76,7 @@ In Debug builds you can point the app at another server without editing `Config.
 - Under the player, **Chapters**: tap one to jump to that moment. They come **from the creator** (the video description) when there are some, otherwise they are made **by AI** from the transcript (labelled *AI chapters*; times may be approximate). The first time, preparing them can take up to 30 seconds; after that they're saved. If it fails, tap **Retry**.
 - Tap the icon on a PDF to read it in the app. The file is downloaded from your private storage with your sign-in; it is never public.
 - **List / Thumbnails / Gallery** above your links picks how they look. Your choice is remembered on this iPhone. Admins set the default view and picture sizes in **Prompts** > **Library display**.
-- In the share sheet, a hint reminds you to open My Test App to watch the video with chapters (iOS doesn't let a share sheet open the app by itself).
+- In the share sheet, a hint reminds you to open Brief4you to watch the video with chapters (iOS doesn't let a share sheet open the app by itself).
 
 ## Projects
 A project is a named group of your saved videos, for example *Climate talks* or *Watch later*. Projects are private to your account.
@@ -86,7 +86,7 @@ A project is a named group of your saved videos, for example *Climate talks* or 
 - **Share sheet**: under the video, tick the projects to add it to (or create one), then tap **Add to project**. Sharing only adds: projects the video is already in stay ticked and are never removed. With several projects ticked, the video is added to all of them or, if one was deleted meanwhile, to none (you're asked to check your choice). Leave everything unticked to just save the video.
 
 ## Version number
-The app shows its version in the **Profile** tab, in the **About** card, for example **Version 1.2 (build 3)**. Compare it with the table below to know which build is installed on your iPhone. The sign-in screen and the share sheet show it too.
+The app shows its version in the **Profile** tab, in the **About** card, for example **Version 1.2 (build 4)**. Compare it with the table below to know which build is installed on your iPhone. The sign-in screen and the share sheet show it too.
 
 The **About** card also shows the **server** version and its Git revision, for example *Version 1.0.0 · revision 45f849a*, read from the server's `/api/version` (no sign-in needed). Compare the revision with the latest commit of links-app on GitHub to know which code Render is running. If the server runs an older version without this endpoint, the card says *Version not available (older server)*. If it can't be reached, it says so and offers **Check again**.
 - **Version** (`MARKETING_VERSION`, e.g. 1.1): change it when the app gets new features.
@@ -99,6 +99,7 @@ To change them: in Xcode, select the **MyTestApp** project, then the **MyTestApp
 | 1.0 (1) | Links, projects, podcasts, share extension |
 | 1.1 (2) | PDF documents (import from iPhone or web address), app and server versions in Profile |
 | 1.2 (3) | Video player with chapters (creator or AI), PDF viewer, video thumbnails, list / thumbnails / gallery views |
+| 1.2 (4) | App renamed **Brief4you** (home screen, share sheet and texts) |
 
 ## Tests
 The tests use their own Xcode project, generated by [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). They run on a copy in `/tmp` and never read or change your API key.

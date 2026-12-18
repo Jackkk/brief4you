@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 
 /// The podcasts saved on this iPhone, in the app's "Podcasts" folder. That folder is visible in the
-/// Files app (On My iPhone › My Test App › Podcasts), so a podcast can be copied or shared from there.
+/// Files app (On My iPhone › Brief4you › Podcasts), so a podcast can be copied or shared from there.
 nonisolated enum PodcastFiles {
     private static let indexKey = "podcastFiles"
 

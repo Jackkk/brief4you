@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "My Links" header with the tabs (Links | Projects | Podcast | Prompts | Profile), like the web app.
+/// "Brief4you" header with the tabs (Links | Projects | Podcast | Prompts | Profile), like the web app.
 struct MainView: View {
     enum Page: Hashable { case links, projects, podcast, prompts, profile }
 
@@ -70,7 +70,7 @@ struct MainView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(L("My Links"))
+                Text(verbatim: "Brief4you")
                     .font(.title2.bold())
                 Spacer()
                 if page != .profile {
