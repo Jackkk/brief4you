@@ -103,7 +103,7 @@ The token is an **app token** (starts with `lk_`, valid 1 year) that the server 
 | GET | `/api/links/{id}` | | the link (**404** if not found or not yours) |
 | PUT | `/api/links/{id}` | `{"url"?: "…", "title"?: "…"}` (only the fields you send change) | the updated link |
 | DELETE | `/api/links/{id}` | | **204** (removes it from your library; the shared analysis stays) |
-| POST | `/api/links/{id}/analyze` | | runs the analysis → the link. Everyone can retry a missing or failed analysis; only **admins** can redo a good one (**403** otherwise). **400** if not a YouTube video |
+| POST | `/api/links/{id}/analyze` | | runs the analysis → the link. Everyone can retry a missing or failed analysis; only **admins** can redo a good one (**403** otherwise), except for your own PDFs, which you can always re-analyse. **400** if it is neither a YouTube video nor a PDF |
 | PUT | `/api/links/{id}/projects` | `{"project_ids": [1, 2]}` | the link, now in exactly these projects (`[]` = in no project) |
 | POST | `/api/links/{id}/projects` | `{"project_ids": [1, 2]}` | the link, **added** to these projects (its other projects are kept; all or nothing; no analysis is run) |
 | GET | `/api/links/{id}/transcript` | | the saved transcript `{video_id, language, video_title, text, fetched_at}` (**404** if none). Not shown in the UI; kept out of the link JSON because it can be long |
@@ -242,6 +242,23 @@ poll it. All fields, errors and costs are also in the interactive docs at `/docs
 - **Errors** are `{"detail": "message in your language", "code": "budget_exhausted", …}`. If a provider is just busy (503/429), the app
   retries twice by itself (no charge). If a request got no answer (timeout or server restart), the provider may still have billed it:
   the app counts its maximum, and **Retry** asks you to confirm because it may be billed again.
+
+### PDF documents
+
+A PDF is a normal library item: a link with `"source_type": "pdf"` and an extra `document` object (file name, size, pages,
+text layer, what the last analysis covered). All the link, project, summary and podcast endpoints above accept PDFs. Only these are new:
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| POST | `/api/documents?filename=a.pdf&project_ids=3` | the raw PDF bytes, `Content-Type: application/pdf` (not multipart) | **201** + the link (**200** + your existing link if you already imported the same file) |
+| POST | `/api/documents/from-url` | `{"url": "https://…/file.pdf", "title"?: "…", "project_ids"?: [3]}` | same as above; the server downloads the PDF |
+| GET | `/api/links/{id}/document` | | the PDF (`?download=1` to save it). Needs your token; supports `Range` |
+
+- The import does not run the AI analysis: call `POST /api/links/{id}/analyze` next (the website does it for you).
+- A PDF and its analysis are **private** to its owner (unlike video analyses, they are never shared between users).
+- Errors are `{"detail": "message in your language", "code": "pdf_encrypted"}`; codes: `url_not_allowed`, `too_many_redirects`,
+  `length_required`, `pdf_too_large`, `not_pdf`, `url_not_pdf`, `pdf_encrypted`, `pdf_malformed`, `pdf_empty`,
+  `pdf_too_complex`, `download_failed`, `storage_not_configured`, `storage_failed`, `pdf_url_readonly`.
 
 Interactive API docs are available at `/docs` (click **Authorize** and paste an app token to try the endpoints).
 
@@ -511,6 +528,30 @@ What each provider gets besides the text:
 
 A podcast keeps the voices it was started with, even if you change them later (Retry uses the same voices). The old environment
 variables `GEMINI_TTS_VOICE_*` and `FISH_VOICE_*` still work, but only as defaults; the Prompts page is easier.
+
+### Step 5d — Import PDFs
+
+PDFs use the same private bucket as podcasts (Step 2c), so set up the `S3_…` variables first. Then, on **Links** (or inside a project):
+
+1. Open **Import a PDF**, then either **Choose a PDF file** from your computer or phone and press **Import file**, or paste a public
+   address (`https://…/report.pdf`) and press **Import from address**. Tick projects to add it to them at the same time.
+2. The site then summarises it with the same prompts as videos (Summary, Main insights, Conclusion), in your language.
+   Click the PDF's title to read it, or **Download** to save it.
+3. In a project, PDFs are included in the **project summary**, and you can tick them in **Podcasts** next to the videos:
+   the script says which ideas come from which document or video.
+
+Good to know:
+- **Limits:** 20 MB per file (`PDF_MAX_MB`). Password-protected, damaged or empty PDFs are refused with a clear message, and nothing is saved.
+- **Scanned PDFs** (photos of pages, no selectable text) are kept. When you analyse them, Gemini reads the page images itself
+  (there is no separate OCR service), for up to 100 pages and 14 MB (`PDF_SCAN_MAX_PAGES`, `PDF_SCAN_MAX_MB`). That costs about
+  560 tokens per page, roughly $0.02 for 100 pages with gemini-3.5-flash-lite at list price. A longer partly scanned PDF is
+  analysed from its text only, and the site says how many image pages were **not** covered.
+- **Very long documents:** at most 1,000,000 characters of text are kept, and an analysis reads at most 300,000 characters, taken
+  evenly from the whole document. The site shows a note when this happens.
+- **Privacy:** the file is stored privately in your bucket (no public link) and only you can open it. **Removing a PDF from a project
+  keeps it** in your library; **Delete** removes it from the database and from the bucket.
+- **Safety:** imports from an address only reach public web servers (no private or local network addresses, at most 5 redirects,
+  30 seconds), so the server can't be tricked into fetching internal resources.
 
 ### Step 6 — Test with curl (optional)
 

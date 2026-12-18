@@ -5,10 +5,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .analysis import ensure_analysis
+from . import documents
 from .auth import current_user, require_admin
 from .auth_routes import me_out
 from .database import get_db
 from . import projects as proj
+from .podcast_messages import ApiError
 from .models import Link, Podcast, Project, Prompt, User, VideoTranscript, utcnow
 from .schemas import (LinkCreate, LinkOut, LinkProjectsIn, LinkUpdate, MeOut, MeUpdate, ProjectIn, ProjectLinksIn,
                       ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut)
@@ -93,9 +95,15 @@ def get_link(link_id: int, user: User = Depends(current_user), db: Session = Dep
 def update_link(link_id: int, payload: LinkUpdate, user: User = Depends(current_user),
                 db: Session = Depends(get_db)):
     link = _get_or_404(db, user, link_id)
-    for field in payload.model_fields_set:
-        setattr(link, field, getattr(payload, field))
-    link.language = user.language if link.video_id else None
+    if link.kind == "pdf":
+        if "url" in payload.model_fields_set and payload.url != link.url:
+            raise ApiError(400, "pdf_url_readonly", user.language)
+        if "title" in payload.model_fields_set:
+            link.title = payload.title
+    else:
+        for field in payload.model_fields_set:
+            setattr(link, field, getattr(payload, field))
+        link.language = user.language if link.video_id else None
     link.updated_at = utcnow()
     db.commit()
     db.refresh(link)
@@ -104,16 +112,27 @@ def update_link(link_id: int, payload: LinkUpdate, user: User = Depends(current_
 
 @router.delete("/links/{link_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["links"])
 def delete_link(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Removes the link from this user's library (the shared analysis and transcript stay)."""
-    db.delete(_get_or_404(db, user, link_id))
+    """Removes the link from this user's library (the shared analysis and transcript stay).
+
+    For a PDF, its private file is deleted too (after the database rows, so nothing points to a missing file).
+    """
+    link = _get_or_404(db, user, link_id)
+    prefix = link.document.storage_prefix if link.kind == "pdf" and link.document else None
+    db.delete(link)
     db.commit()
+    if prefix:
+        documents.delete_files_later_if_needed(db, prefix)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/links/{link_id}/analyze", response_model=LinkOut, tags=["links"])
 def reanalyze_link(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Admins: run the analysis again with the current prompts. Others: retry only after an error."""
+    """Videos - admins: run the analysis again with the current prompts; others: retry only after an error.
+    PDFs: the owner may (re)run the analysis of their own document at any time (daily limit applies)."""
     link = _get_or_404(db, user, link_id)
+    if link.kind == "pdf" and link.document is not None:
+        documents.analyze_document(db, link, user)
+        return link
     if not link.video_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This link is not a YouTube video")
     admin = is_admin(user)

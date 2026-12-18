@@ -18,9 +18,11 @@ export const tokenStore = {
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code: string | null; // machine code, e.g. "pdf_encrypted"
+  constructor(status: number, message: string, code: string | null = null) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -47,7 +49,8 @@ async function request<T>(path: string, init: RequestInit = {}, bearer?: string)
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new ApiError(response.status, errorMessage(response.status, body));
+    const code = (body as { code?: unknown } | null)?.code;
+    throw new ApiError(response.status, errorMessage(response.status, body), typeof code === "string" ? code : null);
   }
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
@@ -78,6 +81,46 @@ export const linksApi = {
   /** Puts the link in exactly these projects. */
   setProjects: (id: number, projectIds: number[]) =>
     request<Link>(`/api/links/${id}/projects`, { method: "PUT", body: JSON.stringify({ project_ids: projectIds }) }),
+};
+
+/** PDF documents: imported once, then used like any other library item (projects, summaries, podcasts). */
+export const documentsApi = {
+  /** Sends the raw file (not a form); the server keeps it privately. The analysis is a separate call. */
+  upload: (file: File, projectIds: number[]) => {
+    const query = new URLSearchParams({ filename: file.name });
+    projectIds.forEach((id) => query.append("project_ids", String(id)));
+    return request<Link>(`/api/documents?${query}`, { method: "POST", body: file, headers: { "Content-Type": "application/pdf" } });
+  },
+  fromUrl: (url: string, projectIds: number[]) =>
+    request<Link>("/api/documents/from-url", { method: "POST", body: JSON.stringify({ url, project_ids: projectIds }) }),
+  /** The PDF needs the token, so it is fetched, then opened or saved from memory. */
+  open: async (link: Link, download: boolean) => {
+    // Open the tab now: browsers block pop-ups opened after an await.
+    const tab = download ? null : window.open("", "_blank");
+    try {
+      const token = tokenStore.get();
+      const response = await fetch(`${BASE_URL}/api/links/${link.id}/document${download ? "?download=1" : ""}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new ApiError(response.status, errorMessage(response.status, body));
+      }
+      const url = URL.createObjectURL(await response.blob());
+      if (tab) {
+        tab.location.href = url;
+      } else {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = link.document?.filename ?? "document.pdf";
+        a.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      tab?.close();
+      throw err;
+    }
+  },
 };
 
 export const projectsApi = {

@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 from typing import Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -22,6 +21,7 @@ from .config import (get_fish_api_key, get_fish_model, get_gemini_api_key, get_g
                      get_podcast_url_minutes, get_podcast_url_secret)
 from .database import get_db
 from .models import AppMeta, Link, Podcast, PodcastRun, Project, ProjectLink, User, utcnow
+from .file_response import ranged_file_response
 from .podcast_messages import ApiError, message
 from .pricing import MICROS, usd
 from .schemas import iso8601
@@ -142,7 +142,8 @@ def podcast_out(db: Session, p: Podcast, lang: str) -> dict:
             "charged_to_budget_usd": usd(p.charged_micros),
             "uncertain": bool(p.uncertain),
         },
-        "sources": [{k: s.get(k) for k in ("link_id", "title", "url", "used", "truncated")} for s in p.sources or []],
+        "sources": [{**{k: s.get(k) for k in ("link_id", "title", "url", "used", "truncated")},
+                     "type": s.get("type") or ("video" if s.get("video_id") else "web")} for s in p.sources or []],
         "missing_sources": [],
         "length": length_out(p, lang),
         "voices": voices_out(p.tts_settings),
@@ -281,8 +282,9 @@ def _plan(db: Session, user: User, body: PodcastIn, language: str, guidelines: s
 
 
 def _sources_out(plan: Plan) -> List[dict]:
-    return [{"link_id": s.link_id, "title": s.title, "has_analysis": bool(s.analysis),
-             "has_transcript": bool(s.transcript), "usable": s.usable} for s in plan.sources]
+    return [{"link_id": s.link_id, "title": s.title, "type": s.type, "has_analysis": bool(s.analysis),
+             "has_transcript": bool(s.transcript), "has_text": bool(s.raw_text.strip()), "usable": s.usable}
+            for s in plan.sources]
 
 
 # ---------- Endpoints ----------
@@ -551,29 +553,10 @@ def _audio_response(request: Request, p: Podcast, download: bool, lang: str):
     store = storage.get_storage()
     if store is None:
         raise ApiError(503, "storage_not_configured", lang)
-    size = p.audio_size or 0
-    headers = {"Accept-Ranges": "bytes", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"}
+    headers = {}
     if download:
-        name = _filename(p)
-        headers["Content-Disposition"] = f'attachment; filename="{name}"'
-    start, end, code = 0, size - 1, 200
-    range_header = request.headers.get("range")
-    if range_header:
-        match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
-        if not match or (not match.group(1) and not match.group(2)):
-            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
-        if match.group(1):
-            start = int(match.group(1))
-            end = min(int(match.group(2)), size - 1) if match.group(2) else size - 1
-        else:  # last N bytes
-            start = max(0, size - int(match.group(2)))
-        if start >= size or start > end:
-            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
-        code = 206
-        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
-    headers["Content-Length"] = str(end - start + 1)
-    return StreamingResponse(store.iter_range(p.audio_key, start, end), status_code=code,
-                             media_type="audio/mpeg", headers=headers)
+        headers["Content-Disposition"] = f'attachment; filename="{_filename(p)}"'
+    return ranged_file_response(request, store, p.audio_key, p.audio_size or 0, "audio/mpeg", headers)
 
 
 @router.get("/podcasts/{podcast_id}/audio")

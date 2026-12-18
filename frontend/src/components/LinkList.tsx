@@ -4,6 +4,7 @@ import LinkAnalysis from "./LinkAnalysis";
 import LinkForm from "./LinkForm";
 import ProjectPicker from "./ProjectPicker";
 import { useI18n } from "../i18n";
+import { documentsApi } from "../api";
 
 interface Props {
   links: Link[];
@@ -16,8 +17,12 @@ interface Props {
   onDelete?: (id: number) => Promise<boolean>;
   onSetProjects?: (id: number, projectIds: number[]) => Promise<boolean>;
   onRemoveFromProject?: (id: number) => Promise<boolean>;
+  onError?: (err: unknown) => void;
   emptyText?: string;
 }
+
+const formatSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 export default function LinkList(props: Props) {
   const { links, openId, onUpdate, onDelete, onReanalyze, isAdmin, projects, onSetProjects, onRemoveFromProject } = props;
@@ -29,6 +34,8 @@ export default function LinkList(props: Props) {
   const [picked, setPicked] = useState<number[]>([]);
   const [savingProjects, setSavingProjects] = useState(false);
   const projectName = (id: number) => projects.find((p) => p.id === id)?.name;
+  const openPdf = (link: Link, download: boolean) =>
+    documentsApi.open(link, download).catch((err) => (props.onError ? props.onError(err) : alert(String(err))));
 
   const saveProjects = async (id: number) => {
     if (!onSetProjects) return;
@@ -60,6 +67,7 @@ export default function LinkList(props: Props) {
           {editingId === link.id && onUpdate ? (
             <LinkForm
               initial={{ url: link.url, title: link.title }}
+              titleOnly={link.source_type === "pdf"}
               submitLabel={t("save")}
               onCancel={() => setEditingId(null)}
               onSubmit={async (input) => {
@@ -72,10 +80,32 @@ export default function LinkList(props: Props) {
             <>
               <div className="link-main">
                 <div className="link-info">
-                  <a href={link.url} target="_blank" rel="noopener noreferrer" className="link-title">
-                    {link.title || link.url}
-                  </a>
-                  {link.title && <div className="link-url">{link.url}</div>}
+                  {link.document ? (
+                    <>
+                      <button className="link-button link-title" onClick={() => void openPdf(link, false)}>
+                        <span className="badge badge-pdf">PDF</span> {link.title || link.document.filename}
+                      </button>
+                      <div className="link-url">
+                        {link.document.filename} · {t("pdfPages", { count: link.document.page_count })} ·{" "}
+                        {formatSize(link.document.size_bytes)}
+                        {link.document.source_url && (
+                          <>
+                            {" · "}
+                            <a href={link.document.source_url} target="_blank" rel="noopener noreferrer">
+                              {t("pdfSource")}
+                            </a>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <a href={link.url} target="_blank" rel="noopener noreferrer" className="link-title">
+                        {link.title || link.url}
+                      </a>
+                      {link.title && <div className="link-url">{link.url}</div>}
+                    </>
+                  )}
                   <div className="link-date">{t("added", { date: formatDate(link.created_at) })}</div>
                   {onSetProjects && link.project_ids.length > 0 && pickingId !== link.id && (
                     <ul className="chips" aria-label={t("linkProjects")}>
@@ -86,6 +116,11 @@ export default function LinkList(props: Props) {
                   )}
                 </div>
                 <div className="link-actions">
+                  {link.document && (
+                    <button className="secondary" onClick={() => void openPdf(link, true)}>
+                      {t("podcastDownload")}
+                    </button>
+                  )}
                   {onSetProjects && projects.length > 0 && (
                     <button
                       className="secondary"
@@ -107,7 +142,7 @@ export default function LinkList(props: Props) {
                     <button
                       className="danger"
                       onClick={() => {
-                        if (confirm(t("confirmDelete", { url: link.url }))) void onDelete(link.id);
+                        if (confirm(t("confirmDelete", { url: link.document ? link.title || link.document.filename : link.url }))) void onDelete(link.id);
                       }}
                     >
                       {t("delete")}

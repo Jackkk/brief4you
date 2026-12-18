@@ -181,3 +181,24 @@ def get_s3_settings() -> dict:
 def get_local_storage_dir() -> str:
     """Development/tests only: keep podcast audio in this folder instead of S3 (never on Render)."""
     return os.getenv("PODCAST_LOCAL_STORAGE_DIR", "").strip()
+
+
+# ---------- PDF documents ----------
+
+def get_pdf_max_bytes() -> int:
+    """Largest PDF accepted (upload or URL import)."""
+    return _int_env("PDF_MAX_MB", 20, minimum=1) * 1024 * 1024
+
+
+def get_pdf_max_pages() -> int:
+    """Text is extracted from at most this many pages."""
+    return _int_env("PDF_MAX_PAGES", 500, minimum=1)
+
+
+def get_pdf_scan_max_pages() -> int:
+    """Scanned / partly scanned PDFs: Gemini reads the pages themselves up to this many pages."""
+    return _int_env("PDF_SCAN_MAX_PAGES", 100, minimum=0)
+
+
+def get_pdf_scan_max_bytes() -> int:
+    return _int_env("PDF_SCAN_MAX_MB", 14, minimum=0) * 1024 * 1024

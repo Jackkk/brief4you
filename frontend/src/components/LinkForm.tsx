@@ -9,10 +9,11 @@ interface Props {
   onSubmit: (input: LinkInput) => Promise<boolean>;
   onCancel?: () => void;
   projects?: Project[]; // new link only: lets the user pick projects to add it to
+  titleOnly?: boolean; // PDFs: the address can't be changed
 }
 
 /** Used both to add a new link and to edit an existing one. */
-export default function LinkForm({ initial, submitLabel, onSubmit, onCancel, projects }: Props) {
+export default function LinkForm({ initial, submitLabel, onSubmit, onCancel, projects, titleOnly }: Props) {
   const { t } = useI18n();
   const [url, setUrl] = useState(initial?.url ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -22,9 +23,9 @@ export default function LinkForm({ initial, submitLabel, onSubmit, onCancel, pro
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const input: LinkInput = { url: url.trim(), title: title.trim() || null };
+    const input: Partial<LinkInput> = titleOnly ? { title: title.trim() || null } : { url: url.trim(), title: title.trim() || null };
     if (projects && projectIds.length > 0) input.project_ids = projectIds;
-    const ok = await onSubmit(input);
+    const ok = await onSubmit(input as LinkInput);
     setSaving(false);
     if (ok && !initial) {
       setUrl("");
@@ -36,6 +37,7 @@ export default function LinkForm({ initial, submitLabel, onSubmit, onCancel, pro
   return (
     <form className={initial ? "edit-form" : "card"} onSubmit={submit}>
       <div className="row">
+        {!titleOnly && (
         <input
           type="url"
           placeholder={t("urlPlaceholder")}
@@ -44,6 +46,7 @@ export default function LinkForm({ initial, submitLabel, onSubmit, onCancel, pro
           required
           aria-label="URL"
         />
+        )}
         <input
           type="text"
           placeholder={t("titlePlaceholder")}

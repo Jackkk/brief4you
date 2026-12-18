@@ -108,11 +108,25 @@ class Link(Base):
     video_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True, index=True)
     # Language of the analysis shown for this entry (the user's language when the video was saved).
     language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
+    # "pdf" for an imported PDF document (see Document), None for a saved web page / YouTube video.
+    # Set it BEFORE `url`: a PDF never gets a video id, whatever its address looks like.
+    kind: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
 
     @validates("url")
     def _set_video_id(self, _key: str, url: str) -> str:
-        self.video_id = youtube_video_id(url) if url else None
+        self.video_id = youtube_video_id(url) if url and self.kind != "pdf" else None
         return url
+
+    @property
+    def source_type(self) -> str:
+        if self.kind == "pdf":
+            return "pdf"
+        return "youtube" if self.video_id else "web"
+
+    # The imported PDF (only when kind == "pdf"). Removed with the link; its stored file is deleted by the API.
+    document: Mapped[Optional["Document"]] = relationship(
+        back_populates="link", cascade="all, delete-orphan", uselist=False, lazy="selectin",
+    )
 
     # The shared standard analysis of (video_id, language). Read-only from here.
     shared_analysis: Mapped[Optional[VideoAnalysis]] = relationship(
@@ -139,26 +153,92 @@ class Link(Base):
         return sorted(pl.project_id for pl in self.project_links)
 
     # The 3 properties below are what the API returns (see schemas.LinkOut).
+    # A PDF's analysis is private to its owner (Document); a video's is shared (VideoAnalysis).
     @property
     def analysis_status(self) -> str:
         if self.request_error:
             return "error"
+        if self.kind == "pdf":
+            return self.document.analysis_status if self.document else "none"
         return self.shared_analysis.status if self.shared_analysis else "none"
 
     @property
     def analysis_error(self) -> Optional[str]:
         if self.request_error:
             return self.request_error
+        if self.kind == "pdf":
+            return self.document.analysis_error if self.document else None
         return self.shared_analysis.error if self.shared_analysis else None
 
     @property
     def analysis(self) -> Optional[dict]:
+        if self.kind == "pdf":
+            return self.document.analysis if self.document else None
         row = self.shared_analysis
         # Also returned when the latest re-analysis failed: the previous good result is kept.
         if row is None or not row.model:
             return None
         return {"model": row.model, "generated_at": row.generated_at, "language": row.language,
                 "sections": row.sections or []}
+
+
+class Document(Base):
+    """An imported PDF: the private file in object storage, its extracted text and its private analysis.
+
+    Owned by one user (never shared or de-duplicated across users). One per link with kind == "pdf".
+    """
+
+    __tablename__ = "documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("links.id", ondelete="CASCADE"), nullable=False, unique=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    source_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # None: uploaded from a device
+    storage_key: Mapped[str] = mapped_column(String(300), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False, index=True)  # same user's duplicates only
+    page_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    pages_read: Mapped[int] = mapped_column(Integer, nullable=False)
+    pages_without_text: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Pages separated by "\f". Deferred: never loaded with the library list (it can be long).
+    text: Mapped[str] = mapped_column(Text, nullable=False, deferred=True)
+    text_chars: Mapped[int] = mapped_column(Integer, nullable=False)
+    text_truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    # Last analysis attempt ("none", "done" or "error"); the last good result is kept when a re-run fails.
+    analysis_status: Mapped[str] = mapped_column(String(20), nullable=False, default="none")
+    analysis_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    analysis_model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    analysis_language: Mapped[Optional[str]] = mapped_column(String(5), nullable=True)
+    analysis_generated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    analysis_sections: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True)
+    analysis_input_truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # "text" (extracted text) or "pages" (Gemini read the PDF itself: page images + text, for scans).
+    analysis_mode: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    # Image pages the last good analysis could not read (text mode on a partly scanned PDF).
+    analysis_pages_not_covered: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    link: Mapped["Link"] = relationship(back_populates="document")
+
+    @property
+    def text_layer(self) -> str:
+        """"full", "partial" (some pages are images / scans) or "none" (scanned / image-only PDF)."""
+        if self.pages_without_text <= 0:
+            return "full"
+        return "none" if self.pages_without_text >= self.pages_read else "partial"
+
+    @property
+    def storage_prefix(self) -> str:
+        return self.storage_key.rsplit("/", 1)[0]
+
+    @property
+    def analysis(self) -> Optional[dict]:
+        if not self.analysis_model:
+            return None
+        return {"model": self.analysis_model, "generated_at": self.analysis_generated_at,
+                "language": self.analysis_language, "sections": self.analysis_sections or []}
 
 
 class VideoTranscript(Base):

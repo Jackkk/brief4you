@@ -87,6 +87,8 @@ class FakeAI:
         self.requests = []
         self.project_requests = []
         self.transcript_calls = 0
+        self.pdfs = []  # PDF files attached to Gemini requests (scanned documents)
+        self.system_instructions = []
 
     def fetch_transcript(self, video_id):
         self.transcript_calls += 1
@@ -94,8 +96,11 @@ class FakeAI:
             raise self.transcript_error
         return Transcript(text=f"Transcript of {video_id}", language="en", video_title=self.video_title)
 
-    def call_gemini(self, request, system_instruction=None, schema=None):
+    def call_gemini(self, request, system_instruction=None, schema=None, pdf=None):
         self.requests.append(request)
+        self.system_instructions.append(system_instruction)
+        if pdf is not None:
+            self.pdfs.append(pdf)
         if self.gemini_error:
             raise self.gemini_error
         if self.gemini_raw is not None:

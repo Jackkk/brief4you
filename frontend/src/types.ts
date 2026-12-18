@@ -25,6 +25,24 @@ export interface Link {
   analysis_error: string | null;
   analysis: Analysis | null;
   project_ids: number[]; // projects this link belongs to
+  source_type: "web" | "youtube" | "pdf";
+  document: PdfDocument | null; // only for PDFs
+}
+
+/** An imported PDF, stored privately. Its analysis is private to its owner. */
+export interface PdfDocument {
+  filename: string;
+  source_url: string | null; // null when uploaded from the device
+  size_bytes: number;
+  page_count: number;
+  pages_read: number; // pages whose text was extracted
+  pages_without_text: number; // image or scanned pages
+  text_chars: number;
+  text_truncated: boolean; // only the first pages / characters were kept
+  analysis_input_truncated: boolean; // the last analysis read a shortened text, spread over the whole document
+  text_layer: "full" | "partial" | "none"; // none = scanned / image-only
+  analysis_mode: "text" | "pages" | null; // pages = Gemini read the PDF pages themselves
+  analysis_pages_not_covered: number; // image pages the last analysis could not read
 }
 
 export interface LinkInput {
@@ -139,7 +157,15 @@ export interface PodcastEstimate {
   code: string | null;
   message: string | null;
   cost: { currency: "USD"; price_known: boolean; estimated_max_usd: number | null };
-  sources: { link_id: number; title: string; has_analysis: boolean; has_transcript: boolean; usable: boolean }[];
+  sources: {
+    link_id: number;
+    title: string;
+    type?: "video" | "pdf" | "web";
+    has_analysis: boolean;
+    has_transcript: boolean;
+    has_text?: boolean; // transcript or document text
+    usable: boolean;
+  }[];
   missing_link_ids: number[];
   budget: PodcastBudget;
   length?: {
@@ -206,7 +232,7 @@ export interface Podcast {
     charged_to_budget_usd: number | null;
     uncertain: boolean;
   };
-  sources: { link_id: number; title: string; url: string; used: string[]; truncated: boolean }[];
+  sources: { link_id: number; title: string; url: string; type?: "video" | "pdf" | "web"; used: string[]; truncated: boolean }[];
   length?: PodcastLength;
   voices?: PodcastVoices | null; // null for podcasts made before voice settings
 }

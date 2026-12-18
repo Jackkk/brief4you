@@ -243,3 +243,20 @@ button.podcast-project:hover { border-color: var(--accent); }
   .tts-role .tts-find { justify-self: start; }
   .voice-results li { align-items: flex-start; }
 }
+
+/* PDF documents */
+.pdf-import summary { cursor: pointer; font-weight: 600; }
+.pdf-import > * + * { margin-top: 10px; }
+.pdf-import p { margin-bottom: 0; }
+.file-pick {
+  flex: 1 1 16rem; min-width: 0; display: flex; align-items: center; gap: 10px; cursor: pointer;
+  padding: 4px 4px 4px 4px; border: 1px solid var(--border); border-radius: 6px; background: #fff;
+}
+.file-pick:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+.file-pick-button { flex-shrink: 0; padding: 4px 12px; border: 1px solid var(--border); border-radius: 4px; background: #f6f8fa; font-weight: 600; font-size: 0.9rem; }
+.file-pick:hover .file-pick-button { border-color: var(--accent); }
+.file-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.badge-pdf { background: #ffebe9; color: #a40e26; letter-spacing: 0.03em; vertical-align: 1px; }
+.pdf-notes { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 4px; max-width: 75ch; }
+.pdf-notes .notice { font-size: 0.9rem; background: #fff8c5; border-color: #d4a72c; }

@@ -157,10 +157,17 @@ def generate_summary(db: Session, project: Project, language: str) -> None:
         analysis = link.analysis
         if analysis:
             text = "\n\n".join(f"### {s['title']}\n{s['content']}" for s in analysis["sections"])
-            items.append(gemini.ProjectItem(title=link.title or link.url, text=text))
+            kind = "document" if link.kind == "pdf" else "video"
+            doc = link.document if link.kind == "pdf" else None
+            if doc is not None and doc.analysis_pages_not_covered:
+                text += (f"\n\n(Note: {doc.analysis_pages_not_covered} of {doc.page_count} pages are scanned images "
+                         "that this analysis did not read.)")
+            title = link.title or (link.document.filename if link.document else link.url)
+            items.append(gemini.ProjectItem(title=title, text=text, kind=kind))
     if not items:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
-                            detail="No video in this project has an analysis yet, so there is nothing to summarise.")
+                            detail="No video or document in this project has an analysis yet, "
+                                   "so there is nothing to summarise.")
     inputs = fingerprint(project, language)
     project_id = project.id
     db.commit()  # don't keep a transaction open during the slow Gemini call

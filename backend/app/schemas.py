@@ -89,6 +89,35 @@ class AnalysisOut(BaseModel):
         return iso8601(value)
 
 
+class DocumentOut(BaseModel):
+    """An imported PDF (Link.document). The file itself is at GET /api/links/{id}/document."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    filename: str
+    source_url: Optional[str]  # null: uploaded from a device
+    size_bytes: int
+    page_count: int
+    pages_read: int
+    pages_without_text: int
+    text_chars: int
+    text_truncated: bool
+    analysis_input_truncated: bool
+    text_layer: Literal["full", "partial", "none"]
+    analysis_mode: Optional[Literal["text", "pages"]]
+    analysis_pages_not_covered: int
+
+
+class DocumentFromUrlIn(BaseModel):
+    url: str
+    title: Optional[str] = Field(default=None, max_length=MAX_TITLE_LENGTH)
+    project_ids: List[int] = Field(default_factory=list)
+
+    _check_url = field_validator("url")(validate_http_url)
+    _check_title = field_validator("title")(clean_title)
+    _check_project_ids = field_validator("project_ids")(unique_ids)
+
+
 class LinkOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -103,6 +132,8 @@ class LinkOut(BaseModel):
     analysis_error: Optional[str]
     analysis: Optional[AnalysisOut]
     project_ids: List[int]  # projects this entry belongs to
+    source_type: Literal["web", "youtube", "pdf"]
+    document: Optional[DocumentOut] = None  # only for source_type "pdf"
 
     @field_serializer("created_at", "updated_at")
     def _iso8601(self, value: datetime) -> str:
@@ -249,7 +280,7 @@ class ProjectSummaryOut(BaseModel):
     generated_at: datetime  # last refresh
     language: str
     content: str  # Markdown
-    link_count: int  # number of video analyses used
+    link_count: int  # number of analyses used (videos and PDF documents)
     input_truncated: bool
 
     @field_serializer("generated_at")

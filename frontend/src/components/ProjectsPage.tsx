@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Markdown from "react-markdown";
 import { projectsApi } from "../api";
 import { useI18n } from "../i18n";
+import PdfImport from "./PdfImport";
 import type { Link, Project } from "../types";
 import LinkList from "./LinkList";
 
@@ -123,6 +124,7 @@ function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged,
   const [newName, setNewName] = useState(project.name);
   const [summarizing, setSummarizing] = useState(false);
   const [toAdd, setToAdd] = useState<number[]>([]);
+  const [summarisingPdf, setSummarisingPdf] = useState(false);
 
   const loadItems = useCallback(async () => {
     try {
@@ -168,6 +170,16 @@ function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged,
     setSummarizing(true);
     await act(() => projectsApi.summarize(project.id));
     setSummarizing(false);
+  };
+
+  // The PDF is saved into this project first, then summarised (a separate call).
+  const pdfImported = async (link: Link) => {
+    await Promise.all([loadItems(), onChanged()]);
+    if (link.analysis_status === "done") return;
+    setSummarisingPdf(true);
+    await onReanalyze(link.id);
+    await Promise.all([loadItems(), onChanged()]);
+    setSummarisingPdf(false);
   };
 
   const inProject = new Set(items?.map((l) => l.id));
@@ -279,8 +291,21 @@ function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged,
             return ok;
           }}
           onRemoveFromProject={(id) => act(() => projectsApi.removeLink(project.id, id))}
+          onError={onError}
         />
       )}
+      {summarisingPdf && (
+        <p className="muted analysis-loading">
+          <span className="spinner" aria-hidden /> {t("pdfAnalysingNew")}
+        </p>
+      )}
+
+      <PdfImport
+        projectId={project.id}
+        existingIds={library.map((l) => l.id)}
+        onImported={pdfImported}
+        onError={onError}
+      />
 
       <details className="card add-from-library">
         <summary>{t("addFromLibrary")}</summary>
@@ -299,7 +324,10 @@ function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged,
                         setToAdd(e.target.checked ? [...toAdd, link.id] : toAdd.filter((id) => id !== link.id))
                       }
                     />
-                    <span>{link.title || link.url}</span>
+                    <span>
+                      {link.source_type === "pdf" && <span className="badge badge-pdf">PDF</span>}{" "}
+                      {link.title || link.document?.filename || link.url}
+                    </span>
                     {link.analysis_status !== "done" && <span className="badge">{t("notAnalysed")}</span>}
                   </label>
                 </li>

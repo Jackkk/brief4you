@@ -9,6 +9,7 @@ import LegalPage, { LegalFooter } from "./components/LegalPage";
 import LinkForm from "./components/LinkForm";
 import LinkList from "./components/LinkList";
 import MobileLogin from "./components/MobileLogin";
+import PdfImport from "./components/PdfImport";
 import PodcastPage from "./components/PodcastPage";
 import ProfilePage from "./components/ProfilePage";
 import ProjectsPage from "./components/ProjectsPage";
@@ -36,7 +37,7 @@ function LinksApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<"links" | "projects" | "podcasts" | "prompts" | "profile">("links");
-  const [analyzingNew, setAnalyzingNew] = useState(false);
+  const [analyzingNew, setAnalyzingNew] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [scrollToId, setScrollToId] = useState<number | null>(null);
@@ -145,7 +146,7 @@ function LinksApp() {
   const addLink = async (input: LinkInput) => {
     // For YouTube videos the server fetches the transcript and asks Gemini before answering (~10 s),
     // unless the video was already analysed (for you or anyone else): then it answers at once.
-    setAnalyzingNew(isYouTubeUrl(input.url));
+    setAnalyzingNew(isYouTubeUrl(input.url) ? t("analysingNew") : null);
     setNotice(null);
     const ok = await run(async () => {
       const saved = await linksApi.create(input);
@@ -153,9 +154,21 @@ function LinksApp() {
       setOpenId(saved.id);
       setScrollToId(saved.id);
     });
-    setAnalyzingNew(false);
+    setAnalyzingNew(null);
     void loadMe(); // update "new analyses today"
     return ok;
+  };
+
+  // A new PDF is saved first, then summarised (a separate call, up to a minute for long documents).
+  const pdfImported = async (link: Link, created: boolean) => {
+    setNotice(created ? null : t("pdfAlreadySaved"));
+    setOpenId(link.id);
+    setScrollToId(link.id);
+    await load();
+    if (!created && link.analysis_status === "done") return;
+    setAnalyzingNew(t("pdfAnalysingNew"));
+    await reanalyze(link.id);
+    setAnalyzingNew(null);
   };
 
   // Bring the link that was just added (or found again) into view.
@@ -242,10 +255,16 @@ function LinksApp() {
       ) : (
         <>
           <LinkForm submitLabel={t("addLink")} onSubmit={addLink} projects={projects} />
+          <PdfImport
+            projects={projects}
+            existingIds={links.map((l) => l.id)}
+            onImported={pdfImported}
+            onError={handleError}
+          />
           {notice && <p className="notice">{notice}</p>}
           {analyzingNew && (
             <p className="muted analysis-loading">
-              <span className="spinner" aria-hidden /> {t("analysingNew")}
+              <span className="spinner" aria-hidden /> {analyzingNew}
             </p>
           )}
           {loading && links.length === 0 ? (
@@ -260,6 +279,7 @@ function LinksApp() {
               onUpdate={(id, input) => run(() => linksApi.update(id, input))}
               onDelete={(id) => run(() => linksApi.remove(id))}
               onReanalyze={reanalyze}
+              onError={handleError}
             />
           )}
         </>

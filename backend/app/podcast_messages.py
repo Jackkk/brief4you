@@ -47,13 +47,13 @@ MESSAGES = {
               "(maximum estimé {needed} $, il reste {remaining} $). Essayez plus court ou attendez le mois prochain.",
     },
     "missing_sources": {
-        "en": "Some selected videos have no saved analysis or transcript yet: analyse them first or unselect them.",
-        "fr": "Certaines vidéos choisies n'ont pas encore d'analyse ni de transcription : analysez-les "
-              "d'abord ou décochez-les.",
+        "en": "Some selected sources have no saved analysis, transcript or readable text yet: analyse them first or unselect them.",
+        "fr": "Certaines sources choisies n'ont pas encore d'analyse, de transcription ni de texte lisible : "
+              "analysez-les d'abord ou décochez-les.",
     },
     "not_in_project": {
-        "en": "Some selected videos are not in this project.",
-        "fr": "Certaines vidéos choisies ne sont pas dans ce projet.",
+        "en": "Some selected items are not in this project.",
+        "fr": "Certains éléments choisis ne sont pas dans ce projet.",
     },
     "daily_limit": {
         "en": "Daily limit of {limit} new podcasts reached. Try again tomorrow.",
@@ -119,9 +119,9 @@ MESSAGES = {
         "fr": "Enregistré, mais {provider} n'a pas pu être joint pour vérifier l'identifiant de voix.",
     },
     "thin_sources": {
-        "en": "The selected videos give about {source_words} words of material for a script of about "
+        "en": "The selected sources give about {source_words} words of material for a script of about "
               "{target_words} words. Nothing is invented, so the episode will probably be shorter than requested.",
-        "fr": "Les vidéos choisies fournissent environ {source_words} mots de matière pour un script d'environ "
+        "fr": "Les sources choisies fournissent environ {source_words} mots de matière pour un script d'environ "
               "{target_words} mots. Rien n'est inventé : l'épisode sera probablement plus court que demandé.",
     },
     "length_short": {
@@ -157,6 +157,89 @@ MESSAGES = {
         "fr": "Estimations de l'app aux prix publics, pas une facture. Réglez aussi des alertes budget "
               "chez Google et Fish Audio.",
     },
+
+    # ---------- PDF documents ----------
+    "url_not_allowed": {
+        "en": "This address can't be downloaded: use a public http(s) web address (no private or local server).",
+        "fr": "Cette adresse ne peut pas être téléchargée : utilisez une adresse web publique http(s) "
+              "(pas de serveur privé ou local).",
+    },
+    "too_many_redirects": {
+        "en": "This address redirects too many times.",
+        "fr": "Cette adresse redirige trop de fois.",
+    },
+    "length_required": {
+        "en": "The file size is missing from the upload.",
+        "fr": "La taille du fichier manque dans l'envoi.",
+    },
+    "pdf_too_large": {
+        "en": "This PDF is too large (maximum {max_mb} MB).",
+        "fr": "Ce PDF est trop volumineux (maximum {max_mb} Mo).",
+    },
+    "not_pdf": {
+        "en": "This file is not a PDF.",
+        "fr": "Ce fichier n'est pas un PDF.",
+    },
+    "url_not_pdf": {
+        "en": "This address doesn't lead to a PDF file (it may be a web page). Use the direct link to the PDF.",
+        "fr": "Cette adresse ne mène pas à un fichier PDF (c'est peut-être une page web). "
+              "Utilisez le lien direct vers le PDF.",
+    },
+    "pdf_encrypted": {
+        "en": "This PDF is password-protected. Remove the password (for example \"Print > Save as PDF\") "
+              "and import it again.",
+        "fr": "Ce PDF est protégé par un mot de passe. Retirez le mot de passe (par exemple « Imprimer > "
+              "Enregistrer en PDF ») puis importez-le à nouveau.",
+    },
+    "pdf_malformed": {
+        "en": "This PDF is damaged or invalid and can't be read.",
+        "fr": "Ce PDF est endommagé ou invalide et ne peut pas être lu.",
+    },
+    "pdf_empty": {
+        "en": "This PDF has no pages.",
+        "fr": "Ce PDF ne contient aucune page.",
+    },
+    "pdf_too_complex": {
+        "en": "This PDF is too complex to read (it took too long or used too much memory).",
+        "fr": "Ce PDF est trop complexe à lire (trop long ou trop de mémoire).",
+    },
+    "download_failed": {
+        "en": "The PDF could not be downloaded from this address (the server refused, did not answer or "
+              "the page does not exist).",
+        "fr": "Le PDF n'a pas pu être téléchargé depuis cette adresse (le serveur a refusé, n'a pas répondu "
+              "ou la page n'existe pas).",
+    },
+    "doc_storage_not_configured": {
+        "en": "File storage is not set up on the server yet, so PDFs can't be imported.",
+        "fr": "Le stockage de fichiers n'est pas encore configuré sur le serveur : impossible d'importer des PDF.",
+    },
+    "doc_storage_failed": {
+        "en": "The PDF could not be saved. Nothing was imported; try again.",
+        "fr": "Le PDF n'a pas pu être enregistré. Rien n'a été importé ; réessayez.",
+    },
+    "doc_file_unavailable": {
+        "en": "The PDF file can't be read from storage right now. Try again later.",
+        "fr": "Le fichier PDF ne peut pas être lu depuis le stockage pour le moment. Réessayez plus tard.",
+    },
+    "pdf_url_readonly": {
+        "en": "The address of an imported PDF can't be changed. Import the new PDF instead.",
+        "fr": "L'adresse d'un PDF importé ne peut pas être modifiée. Importez plutôt le nouveau PDF.",
+    },
+    # Analysis errors of a PDF (shown as analysis_error)
+    "pdf_scan_too_long": {
+        "en": "This PDF is scanned (no text) and too long to be read page by page ({pages} pages, {mb} MB; "
+              "maximum {max_pages} pages and {max_mb} MB). The file is saved: split it, or export a "
+              "PDF with selectable text.",
+        "fr": "Ce PDF est scanné (sans texte) et trop long pour être lu page par page ({pages} pages, {mb} Mo ; "
+              "maximum {max_pages} pages et {max_mb} Mo). Le fichier est conservé : découpez-le, ou exportez "
+              "un PDF avec du texte sélectionnable.",
+    },
+    "pdf_scan_disabled": {
+        "en": "This PDF is scanned (no text) and reading scanned pages is turned off on this server. "
+              "The file is saved: export a PDF with selectable text.",
+        "fr": "Ce PDF est scanné (sans texte) et la lecture des pages scannées est désactivée sur ce serveur. "
+              "Le fichier est conservé : exportez un PDF avec du texte sélectionnable.",
+    },
 }
 
 PROVIDER_NAMES = {"google": "Google Gemini", "fish": "Fish Audio"}
@@ -177,11 +260,11 @@ class ApiError(Exception):
     """An error sent as {"detail": localized message, "code": code, ...extra} with this HTTP status."""
 
     def __init__(self, status_code: int, code: str, language: Optional[str] = "en", params: Optional[dict] = None,
-                 **extra):
+                 message_key: Optional[str] = None, **extra):
         super().__init__(code)
         self.status_code = status_code
         self.code = code
-        self.detail = message(code, language, **(params or {}))
+        self.detail = message(message_key or code, language, **(params or {}))
         self.extra = extra
 
     def body(self) -> dict:

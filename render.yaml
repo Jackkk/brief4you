@@ -35,7 +35,7 @@ services:
       # ---------- Podcasts (see README, "Step 4c — Podcasts") ----------
       - key: FISH_API_KEY # From https://fish.audio/app/api-keys (only for "Create podcast with Fish Audio")
         sync: false
-      - key: S3_ENDPOINT_URL # Private bucket for the podcast audio, e.g. https://<account-id>.r2.cloudflarestorage.com
+      - key: S3_ENDPOINT_URL # Private bucket for podcast audio and imported PDFs, e.g. https://<account-id>.r2.cloudflarestorage.com
         sync: false
       - key: S3_BUCKET # Bucket name (keep it private: no public access)
         sync: false
@@ -47,3 +47,12 @@ services:
         value: "50"
       - key: GEMINI_TTS_MODEL # Google text-to-speech model for "Create podcast with Google"
         value: gemini-3.8-flash-tts
+      # ---------- PDF documents (see README, "Step 5d — Import PDFs") ----------
+      - key: PDF_MAX_MB # Largest PDF accepted (upload or URL import)
+        value: "20"
+      - key: PDF_MAX_PAGES # Text is extracted from at most this many pages
+        value: "500"
+      - key: PDF_SCAN_MAX_PAGES # Scanned / partly scanned PDFs: Gemini reads the pages up to this many pages (0 = off)
+        value: "100"
+      - key: PDF_SCAN_MAX_MB # ... and up to this file size
+        value: "14"

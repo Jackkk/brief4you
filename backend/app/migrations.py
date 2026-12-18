@@ -16,7 +16,7 @@ from .youtube import youtube_video_id
 
 logger = logging.getLogger("uvicorn.error")
 
-LINK_COLUMNS = {"video_id": "VARCHAR(20)", "user_id": "VARCHAR(64)", "language": "VARCHAR(5)"}
+LINK_COLUMNS = {"video_id": "VARCHAR(20)", "user_id": "VARCHAR(64)", "language": "VARCHAR(5)", "kind": "VARCHAR(10)"}
 
 
 def add_link_columns() -> None:
@@ -27,7 +27,7 @@ def add_link_columns() -> None:
                 conn.execute(text(f"ALTER TABLE links ADD COLUMN {name} {sql_type}"))
             conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_links_{name} ON links ({name})"))
         # Backfill: compute the id of every YouTube link that doesn't have one yet.
-        for link_id, url in conn.execute(select(Link.id, Link.url).where(Link.video_id.is_(None))).all():
+        for link_id, url in conn.execute(select(Link.id, Link.url).where(Link.video_id.is_(None), Link.kind.is_(None))).all():
             video_id = youtube_video_id(url)
             if video_id:
                 conn.execute(update(Link).where(Link.id == link_id).values(video_id=video_id))

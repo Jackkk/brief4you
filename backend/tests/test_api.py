@@ -35,7 +35,7 @@ def test_create_and_get(client):
     assert r.status_code == 201
     link = r.json()
     assert set(link) == {"id", "url", "title", "created_at", "updated_at", "video_id", "language",
-                         "analysis_status", "analysis_error", "analysis", "project_ids"}
+                         "analysis_status", "analysis_error", "analysis", "project_ids", "source_type", "document"}
     assert link["project_ids"] == []
     assert link["url"] == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
     assert link["title"] == "Never gonna"

@@ -219,9 +219,9 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
     setSelected((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const allIds = videos?.map((v) => v.id) ?? [];
   const allSelected = allIds.length > 0 && selected.length === allIds.length;
-  // Pages that aren't videos never have an analysis or a transcript; the estimate confirms the others.
+  // Web pages never have an analysis or a transcript; the estimate confirms videos and PDFs.
   const missing = new Set([
-    ...(videos ?? []).filter((v) => !v.video_id).map((v) => v.id),
+    ...(videos ?? []).filter((v) => !v.video_id && v.source_type !== "pdf").map((v) => v.id),
     ...(estimates.google?.missing_link_ids ?? []),
   ]);
   // The same problem (missing videos, budget) is shown once, not under each button.
@@ -288,7 +288,8 @@ function PodcastBuilder({ project, options, defaultLanguage, onBack, onCreated, 
                 <label>
                   <input type="checkbox" checked={selected.includes(v.id)} onChange={() => toggle(v.id)} />
                   <span>
-                    {v.title || v.url}
+                    {v.source_type === "pdf" && <span className="badge badge-pdf">PDF</span>}{" "}
+                    {v.title || v.document?.filename || v.url}
                     {missing.has(v.id) && <span className="error small-text"> · {t("podcastNoSource")}</span>}
                     {!missing.has(v.id) && v.analysis_status !== "done" && (
                       <span className="muted small-text"> · {t("podcastNoAnalysis")}</span>
