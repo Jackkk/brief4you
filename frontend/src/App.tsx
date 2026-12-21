@@ -4,12 +4,10 @@ import { getNeonJwt, neonSignOut } from "./auth";
 import { useI18n, type Language } from "./i18n";
 import type { Link, LinkInput, Me, Project } from "./types";
 import { isYouTubeUrl } from "./types";
-import LanguageSwitch from "./components/LanguageSwitch";
+import AddSource from "./components/AddSource";
 import LegalPage, { LegalFooter } from "./components/LegalPage";
-import LinkForm from "./components/LinkForm";
 import LinkList from "./components/LinkList";
 import MobileLogin from "./components/MobileLogin";
-import PdfImport from "./components/PdfImport";
 import PodcastPage from "./components/PodcastPage";
 import ProfilePage from "./components/ProfilePage";
 import ProjectsPage from "./components/ProjectsPage";
@@ -35,7 +33,7 @@ const startPage = PAGES.find((p) => p === startParams.get("page")) ?? "links";
 const startLink = Number(startParams.get("link")) || null;
 
 function LinksApp() {
-  const { t, setLang } = useI18n();
+  const { t, lang, setLang } = useI18n();
   const [token, setToken] = useState<string | null>(tokenStore.get());
   const [checking, setChecking] = useState(!tokenStore.get());
   const [authMessage, setAuthMessage] = useState<string | null>(null);
@@ -231,34 +229,65 @@ function LinksApp() {
   }
 
   const tab = (name: typeof page, label: string) => (
-    <button className={page === name ? "tab active" : "tab"} onClick={() => setPage(name)}>
+    <button
+      type="button"
+      className={page === name ? "app-nav-link active" : "app-nav-link"}
+      aria-current={page === name ? "page" : undefined}
+      onClick={() => setPage(name)}
+    >
       {label}
     </button>
   );
 
   return (
-    <main className="container">
-      <header className="header">
-        <h1 className="brand">
-          <img src="/logo.png" alt="" width={32} height={32} />
-          {t("appTitle")}
-        </h1>
-        <nav className="tabs">
-          {tab("links", t("tabLinks"))}
-          {tab("projects", t("tabProjects"))}
-          {tab("podcasts", t("tabPodcasts"))}
-          {me?.is_admin && tab("prompts", t("tabPrompts"))}
-          {tab("profile", t("tabProfile"))}
-        </nav>
-        <div className="header-actions">
-          {(page === "links" || page === "projects") && (
-            <button onClick={() => void load()} disabled={loading}>
-              {loading ? t("loading") : t("refresh")}
+    <div className="app-shell">
+      <header className="app-topbar">
+        <div className="app-topbar-inner">
+          <button
+            type="button"
+            className="app-brand"
+            onClick={() => setPage("links")}
+            aria-label={t("appTitle")}
+          >
+            <img src="/logo.svg" alt="" width={28} height={28} />
+            <span>{t("appTitle")}</span>
+          </button>
+
+          <nav className="app-nav" aria-label="Primary">
+            {tab("links", t("tabLinks"))}
+            {tab("projects", t("tabProjects"))}
+            {tab("podcasts", t("tabPodcasts"))}
+            {me?.is_admin && tab("prompts", t("tabPrompts"))}
+            {tab("profile", t("tabProfile"))}
+          </nav>
+
+          <div className="app-topbar-right">
+            {(page === "links" || page === "projects") && (
+              <button
+                type="button"
+                className="app-btn-ghost"
+                onClick={() => void load()}
+                disabled={loading}
+              >
+                {loading ? t("loading") : t("refresh")}
+              </button>
+            )}
+            <div className="app-lang-toggle" role="group" aria-label={lang === "fr" ? "Langue" : "Language"}>
+              <button type="button" aria-pressed={lang === "en"} onClick={() => changeLanguage("en")}>
+                EN
+              </button>
+              <button type="button" aria-pressed={lang === "fr"} onClick={() => changeLanguage("fr")}>
+                FR
+              </button>
+            </div>
+            <button type="button" className="app-btn-ghost" onClick={() => void signOut()}>
+              {t("signOut")}
             </button>
-          )}
-          <LanguageSwitch onChange={changeLanguage} />
+          </div>
         </div>
       </header>
+
+      <main className="container">
 
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -284,13 +313,15 @@ function LinksApp() {
         <ProfilePage me={me} onLanguage={changeLanguage} onSignOut={() => void signOut()} />
       ) : (
         <>
-          <LinkForm submitLabel={t("addLink")} onSubmit={addLink} projects={projects} />
-          <PdfImport
-            projects={projects}
-            existingIds={links.map((l) => l.id)}
-            onImported={pdfImported}
-            onError={handleError}
-          />
+          <div className="library-toolbar">
+            <AddSource
+              projects={projects}
+              existingIds={links.map((l) => l.id)}
+              onAddLink={addLink}
+              onPdfImported={pdfImported}
+              onError={handleError}
+            />
+          </div>
           {notice && <p className="notice">{notice}</p>}
           {analyzingNew && (
             <p className="muted analysis-loading">
@@ -317,6 +348,7 @@ function LinksApp() {
         </>
       )}
       <LegalFooter />
-    </main>
+      </main>
+    </div>
   );
 }
