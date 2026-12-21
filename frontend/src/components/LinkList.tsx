@@ -1,10 +1,10 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { LibraryView, Link, LinkInput, Project } from "../types";
 import LinkAnalysis, { AnalysisBody } from "./LinkAnalysis";
 import LinkForm from "./LinkForm";
 import ProjectPicker from "./ProjectPicker";
 import { useI18n } from "../i18n";
-import { documentsApi } from "../api";
+import { documentsApi, projectsApi } from "../api";
 import MediaViewer, { formatTime } from "./MediaViewer";
 import { useDisplaySettings, useLibraryView } from "../displaySettings";
 
@@ -22,6 +22,10 @@ interface Props {
   emptyText?: string;
   queueIds?: number[];
   onToggleQueue?: (id: number, inQueue: boolean) => void;
+  /** Optional left-side control rendered inside the sticky library toolbar (e.g. "+ Add source"). */
+  toolbarStart?: ReactNode;
+  onChanged?: () => Promise<void> | void;
+  onProjectCreated?: (project: Project) => void;
 }
 
 const formatSize = (bytes: number) =>
@@ -90,6 +94,39 @@ const HeadphonesIcon = () => (
   </svg>
 );
 
+const SourceTypeIcon = ({ link }: { link: Link }) => {
+  if (link.source_type === "pdf") {
+    return (
+      <span className="source-type-icon type-pdf" title="PDF" aria-label="PDF">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+          <path d="M14 2v6h6" />
+          <line x1="8" y1="13" x2="16" y2="13" />
+          <line x1="8" y1="17" x2="13" y2="17" />
+        </svg>
+      </span>
+    );
+  }
+  if (link.video_id) {
+    return (
+      <span className="source-type-icon type-youtube" title="YouTube" aria-label="YouTube">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className="source-type-icon type-web" title="Web" aria-label="Web">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3 12h18" />
+        <path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z" />
+      </svg>
+    </span>
+  );
+};
+
 /** 16:9 picture (or clean placeholder) with play / eye overlay. */
 function Thumbnail({ link, onPlay, label }: { link: Link; onPlay?: () => void; label: string }) {
   const [broken, setBroken] = useState(false);
@@ -137,6 +174,80 @@ export default function LinkList(props: Props) {
   const [summaryModalId, setSummaryModalId] = useState<number | null>(null);
   const [analyzingIds, setAnalyzingIds] = useState<Set<number>>(new Set());
   const [viewingId, setViewingId] = useState<number | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkProjectId, setBulkProjectId] = useState<string>("");
+  const [bulkNewProject, setBulkNewProject] = useState(false);
+  const [bulkProjectName, setBulkProjectName] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const canSelect = !!(onDelete || onSetProjects);
+
+  const toggleSelected = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    setBulkProjectId("");
+    setBulkNewProject(false);
+    setBulkProjectName("");
+  };
+
+  const bulkDelete = async () => {
+    if (!onDelete || selectedIds.size === 0) return;
+    const msg =
+      lang === "fr"
+        ? `Supprimer ${selectedIds.size} élément(s) de votre bibliothèque ?`
+        : `Delete ${selectedIds.size} selected item(s) from your library?`;
+    if (!confirm(msg)) return;
+    setBulkBusy(true);
+    try {
+      for (const id of selectedIds) {
+        await onDelete(id);
+      }
+      exitSelectMode();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const bulkMoveToProject = async (targetProjectId: number) => {
+    if (selectedIds.size === 0) return;
+    setBulkBusy(true);
+    try {
+      await projectsApi.addLinks(targetProjectId, [...selectedIds]);
+      await props.onChanged?.();
+      exitSelectMode();
+    } catch (err) {
+      props.onError?.(err);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const bulkCreateAndMove = async () => {
+    const name = bulkProjectName.trim();
+    if (!name || selectedIds.size === 0) return;
+    setBulkBusy(true);
+    try {
+      const created = await projectsApi.create(name);
+      props.onProjectCreated?.(created);
+      await projectsApi.addLinks(created.id, [...selectedIds]);
+      await props.onChanged?.();
+      exitSelectMode();
+    } catch (err) {
+      props.onError?.(err);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const display = useDisplaySettings();
   const [view, setView] = useLibraryView(display.defaultView);
@@ -161,13 +272,16 @@ export default function LinkList(props: Props) {
   };
 
   useEffect(() => {
-    if (summaryModalId === null) return;
+    if (summaryModalId === null && viewingId === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSummaryModalId(null);
+      if (e.key === "Escape") {
+        setSummaryModalId(null);
+        setViewingId(null);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [summaryModalId]);
+  }, [summaryModalId, viewingId]);
 
   const saveProjects = async (id: number) => {
     if (!onSetProjects) return;
@@ -195,7 +309,16 @@ export default function LinkList(props: Props) {
   };
 
   if (links.length === 0) {
-    return <p className="muted">{props.emptyText ?? t("noLinks")}</p>;
+    return (
+      <>
+        {props.toolbarStart && (
+          <div className="sticky-library-bar">
+            <div className="sticky-library-row">{props.toolbarStart}</div>
+          </div>
+        )}
+        <p className="muted">{props.emptyText ?? t("noLinks")}</p>
+      </>
+    );
   }
 
   const views: [LibraryView, string][] = [
@@ -209,23 +332,146 @@ export default function LinkList(props: Props) {
   } as CSSProperties;
 
   const summaryLink = summaryModalId !== null ? links.find((l) => l.id === summaryModalId) ?? null : null;
+  const viewingLink = viewingId !== null ? links.find((l) => l.id === viewingId) ?? null : null;
   const copyLabel = lang === "fr" ? "Copier le lien" : "Copy link";
   const copiedLabel = lang === "fr" ? "Lien copié" : "Copied";
+  const allSelected = links.length > 0 && selectedIds.size === links.length;
 
   return (
     <>
-      <div className="view-switch" role="group" aria-label={t("viewLabel")}>
-        {views.map(([value, label]) => (
-          <button
-            type="button"
-            key={value}
-            className={view === value ? "chip on" : "chip"}
-            aria-pressed={view === value}
-            onClick={() => setView(value)}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="sticky-library-bar">
+        <div className="sticky-library-row">
+          <div className="sticky-bar-left">
+            {props.toolbarStart}
+            {canSelect && (
+              <button
+                type="button"
+                className={selectMode ? "chip on" : "chip"}
+                aria-pressed={selectMode}
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              >
+                {selectMode ? (lang === "fr" ? "Terminer" : "Done") : lang === "fr" ? "Sélectionner" : "Select"}
+              </button>
+            )}
+          </div>
+          <div className="view-switch" role="group" aria-label={t("viewLabel")}>
+            {views.map(([value, label]) => (
+              <button
+                type="button"
+                key={value}
+                className={view === value ? "chip on" : "chip"}
+                aria-pressed={view === value}
+                onClick={() => setView(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {selectMode && (
+          <div className="bulk-bar">
+            <button
+              type="button"
+              className="secondary small"
+              disabled={bulkBusy}
+              onClick={() =>
+                setSelectedIds(allSelected ? new Set() : new Set(links.map((l) => l.id)))
+              }
+            >
+              {allSelected
+                ? lang === "fr" ? "Tout désélectionner" : "Clear all"
+                : lang === "fr" ? "Tout sélectionner" : "Select all"}
+            </button>
+            <span className="bulk-count">
+              {selectedIds.size} {lang === "fr" ? "sélectionné(s)" : "selected"}
+            </span>
+
+            {selectedIds.size > 0 && (
+              <div className="bulk-actions">
+                {projects.length > 0 && !bulkNewProject && (
+                  <div className="bulk-move">
+                    <select
+                      aria-label={lang === "fr" ? "Déplacer vers un projet" : "Move to project"}
+                      value={bulkProjectId}
+                      disabled={bulkBusy}
+                      onChange={(e) => setBulkProjectId(e.target.value)}
+                    >
+                      <option value="">{lang === "fr" ? "Déplacer vers…" : "Move to project…"}</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={String(p.id)}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={bulkBusy || !bulkProjectId}
+                      onClick={() => void bulkMoveToProject(Number(bulkProjectId))}
+                    >
+                      {lang === "fr" ? "Déplacer" : "Move"}
+                    </button>
+                  </div>
+                )}
+
+                {bulkNewProject ? (
+                  <div className="bulk-move">
+                    <input
+                      type="text"
+                      placeholder={lang === "fr" ? "Nouveau projet" : "New project name"}
+                      value={bulkProjectName}
+                      disabled={bulkBusy}
+                      onChange={(e) => setBulkProjectName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void bulkCreateAndMove();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="small"
+                      disabled={bulkBusy || !bulkProjectName.trim()}
+                      onClick={() => void bulkCreateAndMove()}
+                    >
+                      {lang === "fr" ? "Créer & déplacer" : "Create & move"}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={bulkBusy}
+                      onClick={() => setBulkNewProject(false)}
+                    >
+                      {t("cancel")}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="secondary small"
+                    disabled={bulkBusy}
+                    onClick={() => setBulkNewProject(true)}
+                  >
+                    + {lang === "fr" ? "Nouveau projet" : "New project"}
+                  </button>
+                )}
+
+                {onDelete && (
+                  <button
+                    type="button"
+                    className="danger small"
+                    disabled={bulkBusy}
+                    onClick={() => void bulkDelete()}
+                  >
+                    {t("delete")}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <ul className={`link-list view-${view}`} style={style}>
@@ -235,6 +481,7 @@ export default function LinkList(props: Props) {
           const isPdf = link.source_type === "pdf";
           const displayTitle = link.document ? link.title || link.document.filename : link.title || link.url;
           const isEditing = editingId === link.id && onUpdate;
+          const isSelected = selectedIds.has(link.id);
 
           return (
             <li
@@ -244,7 +491,10 @@ export default function LinkList(props: Props) {
                 "link-item",
                 link.id === openId ? "highlight" : "",
                 viewingId === link.id ? "viewing" : "",
+                isSelected ? "selected" : "",
+                selectMode ? "selectable" : "",
               ].join(" ").trim()}
+              onClick={selectMode ? () => toggleSelected(link.id) : undefined}
             >
               {isEditing ? (
                 <LinkForm
@@ -261,11 +511,26 @@ export default function LinkList(props: Props) {
               ) : (
                 <>
                   <div className="link-main">
-                    {view !== "list" && (
+                    {selectMode && (
+                      <label
+                        className="select-check"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelected(link.id)}
+                          aria-label={displayTitle}
+                        />
+                      </label>
+                    )}
+                    {view === "list" ? (
+                      <SourceTypeIcon link={link} />
+                    ) : (
                       <Thumbnail
                         link={link}
                         label={playLabel(link)}
-                        onPlay={canPlay(link) ? () => toggleViewer(link.id) : undefined}
+                        onPlay={!selectMode && canPlay(link) ? () => toggleViewer(link.id) : undefined}
                       />
                     )}
                     <div className="link-info">
@@ -472,15 +737,6 @@ export default function LinkList(props: Props) {
                     </div>
                   )}
 
-                  {viewingId === link.id && (
-                    <MediaViewer
-                      link={link}
-                      isAdmin={isAdmin}
-                      onClose={() => setViewingId(null)}
-                      onError={(err) => (props.onError ? props.onError(err) : alert(String(err)))}
-                    />
-                  )}
-
                   {pickingId === link.id && (
                     <div className="project-edit">
                       <ProjectPicker projects={projects} selected={picked} onChange={setPicked} label={t("chooseProjects")} />
@@ -510,6 +766,42 @@ export default function LinkList(props: Props) {
           );
         })}
       </ul>
+
+      {/* Centered Video / PDF Overlay Viewer */}
+      {viewingLink && (
+        <div
+          className="ui-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setViewingId(null);
+          }}
+        >
+          <div className="ui-modal viewer-modal" role="dialog" aria-modal="true" aria-labelledby="viewer-modal-title">
+            <div className="viewer-modal-header">
+              <h2 id="viewer-modal-title" className="viewer-modal-title">
+                {viewingLink.document ? viewingLink.title || viewingLink.document.filename : viewingLink.title || viewingLink.url}
+              </h2>
+              <button
+                type="button"
+                className="ui-modal-close viewer-close"
+                aria-label={t("close")}
+                onClick={() => setViewingId(null)}
+              >
+                <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="viewer-modal-body">
+              <MediaViewer
+                link={viewingLink}
+                isAdmin={isAdmin}
+                onClose={() => setViewingId(null)}
+                onError={(err) => (props.onError ? props.onError(err) : alert(String(err)))}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Gallery Summary Modal */}
       {summaryLink && (

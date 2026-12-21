@@ -48,6 +48,26 @@ function LinksApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [scrollToId, setScrollToId] = useState<number | null>(startLink);
   const [queueIds, setQueueIds] = useState<number[]>([]);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setUserMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [userMenuOpen]);
 
   const signedOut = useCallback((message: string | null) => {
     tokenStore.clear();
@@ -239,6 +259,8 @@ function LinksApp() {
     </button>
   );
 
+  const userInitial = (me?.name || me?.email || "?").trim().charAt(0).toUpperCase();
+
   return (
     <div className="app-shell">
       <header className="app-topbar">
@@ -258,7 +280,6 @@ function LinksApp() {
             {tab("projects", t("tabProjects"))}
             {tab("podcasts", t("tabPodcasts"))}
             {me?.is_admin && tab("prompts", t("tabPrompts"))}
-            {tab("profile", t("tabProfile"))}
           </nav>
 
           <div className="app-topbar-right">
@@ -272,17 +293,77 @@ function LinksApp() {
                 {loading ? t("loading") : t("refresh")}
               </button>
             )}
-            <div className="app-lang-toggle" role="group" aria-label={lang === "fr" ? "Langue" : "Language"}>
-              <button type="button" aria-pressed={lang === "en"} onClick={() => changeLanguage("en")}>
-                EN
+
+            <div className="user-menu" ref={userMenuRef}>
+              <button
+                type="button"
+                className="user-avatar-btn"
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+                aria-label={t("tabProfile")}
+                title={me?.name || me?.email || t("tabProfile")}
+                onClick={() => setUserMenuOpen((o) => !o)}
+              >
+                {me?.image ? (
+                  <img src={me.image} alt="" referrerPolicy="no-referrer" />
+                ) : (
+                  <span>{userInitial}</span>
+                )}
               </button>
-              <button type="button" aria-pressed={lang === "fr"} onClick={() => changeLanguage("fr")}>
-                FR
-              </button>
+
+              {userMenuOpen && (
+                <div className="user-dropdown" role="menu">
+                  <div className="user-dropdown-head">
+                    <div className="user-dropdown-name">{me?.name || t("tabProfile")}</div>
+                    {me?.email && <div className="user-dropdown-email">{me.email}</div>}
+                  </div>
+                  <div className="user-dropdown-sep" />
+                  <button
+                    type="button"
+                    className="user-dropdown-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setPage("profile");
+                      setUserMenuOpen(false);
+                    }}
+                  >
+                    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx={12} cy={8} r={4} />
+                      <path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" />
+                    </svg>
+                    <span>{t("tabProfile")}</span>
+                  </button>
+                  <div className="user-dropdown-lang">
+                    <span>{lang === "fr" ? "Langue" : "Language"}</span>
+                    <div className="app-lang-toggle" role="group" aria-label={lang === "fr" ? "Langue" : "Language"}>
+                      <button type="button" aria-pressed={lang === "en"} onClick={() => changeLanguage("en")}>
+                        EN
+                      </button>
+                      <button type="button" aria-pressed={lang === "fr"} onClick={() => changeLanguage("fr")}>
+                        FR
+                      </button>
+                    </div>
+                  </div>
+                  <div className="user-dropdown-sep" />
+                  <button
+                    type="button"
+                    className="user-dropdown-item danger"
+                    role="menuitem"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      void signOut();
+                    }}
+                  >
+                    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1={21} y1={12} x2={9} y2={12} />
+                    </svg>
+                    <span>{t("signOut")}</span>
+                  </button>
+                </div>
+              )}
             </div>
-            <button type="button" className="app-btn-ghost" onClick={() => void signOut()}>
-              {t("signOut")}
-            </button>
           </div>
         </div>
       </header>
@@ -313,15 +394,6 @@ function LinksApp() {
         <ProfilePage me={me} onLanguage={changeLanguage} onSignOut={() => void signOut()} />
       ) : (
         <>
-          <div className="library-toolbar">
-            <AddSource
-              projects={projects}
-              existingIds={links.map((l) => l.id)}
-              onAddLink={addLink}
-              onPdfImported={pdfImported}
-              onError={handleError}
-            />
-          </div>
           {notice && <p className="notice">{notice}</p>}
           {analyzingNew && (
             <p className="muted analysis-loading">
@@ -343,6 +415,18 @@ function LinksApp() {
               queueIds={queueIds}
               onToggleQueue={toggleQueue}
               onError={handleError}
+              onChanged={load}
+              onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
+              toolbarStart={
+                <AddSource
+                  projects={projects}
+                  existingIds={links.map((l) => l.id)}
+                  onAddLink={addLink}
+                  onPdfImported={pdfImported}
+                  onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
+                  onError={handleError}
+                />
+              }
             />
           )}
         </>

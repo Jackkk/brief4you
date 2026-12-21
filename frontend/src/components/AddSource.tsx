@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { ApiError, documentsApi } from "../api";
+import { ApiError, documentsApi, projectsApi } from "../api";
 import type { Link, LinkInput, Project } from "../types";
 import { isYouTubeUrl } from "../types";
 import { useI18n } from "../i18n";
@@ -11,6 +11,7 @@ interface Props {
   existingIds: number[];
   onAddLink: (input: LinkInput) => Promise<boolean>;
   onPdfImported: (link: Link, created: boolean) => Promise<void> | void;
+  onProjectCreated?: (project: Project) => void;
   onError: (err: unknown) => void;
 }
 
@@ -23,7 +24,7 @@ const isPdfUrl = (value: string) => {
 };
 
 /** Unified Gemini-Notebook-style "+ Add source" button + modal for YouTube, webpages, and PDFs. */
-export default function AddSource({ projects, projectId, existingIds, onAddLink, onPdfImported, onError }: Props) {
+export default function AddSource({ projects, projectId, existingIds, onAddLink, onPdfImported, onProjectCreated, onError }: Props) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
@@ -34,7 +35,32 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [creatingProject, setCreatingProject] = useState(false);
+  const [newProjectName, setNewProjectName] = useState("");
+  const [projectBusy, setProjectBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  const createProject = async () => {
+    const name = newProjectName.trim();
+    if (!name) return;
+    setProjectBusy(true);
+    setProblem(null);
+    try {
+      const created = await projectsApi.create(name);
+      onProjectCreated?.(created);
+      setProjectIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]));
+      setNewProjectName("");
+      setCreatingProject(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.status !== 401) {
+        setProblem(err.message);
+      } else {
+        onError(err);
+      }
+    } finally {
+      setProjectBusy(false);
+    }
+  };
 
   const trimmedUrl = url.trim();
   const detectedKind: "pdf-file" | "youtube" | "pdf-url" | "web" | null = file
@@ -308,8 +334,39 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
                 </div>
               )}
 
-              {projects && projects.length > 0 && !projectId && (
-                <ProjectPicker projects={projects} selected={projectIds} onChange={setProjectIds} label={t("addToProjects")} />
+              {projects && !projectId && (
+                <div className="add-source-projects">
+                  {projects.length > 0 && (
+                    <ProjectPicker projects={projects} selected={projectIds} onChange={setProjectIds} label={t("addToProjects")} />
+                  )}
+                  {creatingProject ? (
+                    <div className="inline-new-project">
+                      <input
+                        type="text"
+                        placeholder={lang === "fr" ? "Nom du nouveau projet" : "New project name"}
+                        value={newProjectName}
+                        disabled={projectBusy}
+                        onChange={(e) => setNewProjectName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void createProject();
+                          }
+                        }}
+                      />
+                      <button type="button" className="small" disabled={projectBusy || !newProjectName.trim()} onClick={() => void createProject()}>
+                        {projectBusy ? t("saving") : lang === "fr" ? "Créer" : "Create"}
+                      </button>
+                      <button type="button" className="secondary small" disabled={projectBusy} onClick={() => setCreatingProject(false)}>
+                        {t("cancel")}
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" className="inline-link-btn" onClick={() => setCreatingProject(true)}>
+                      + {lang === "fr" ? "Créer un projet" : "New project"}
+                    </button>
+                  )}
+                </div>
               )}
 
               {busy && (
