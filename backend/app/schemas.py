@@ -220,7 +220,10 @@ class MeOut(BaseModel):
     name: Optional[str]
     image: Optional[str]
     language: Language
+    role: Literal["user", "admin", "owner"] = "user"
     is_admin: bool
+    is_owner: bool = False
+    can_see_costs: bool = False
     daily_limit: Optional[int]  # null = unlimited
     analyses_today: int
 

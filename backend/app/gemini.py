@@ -1,6 +1,7 @@
 """Ask Gemini to answer every enabled prompt about a transcript or a PDF document, in a single call."""
 import json
 import re
+import threading
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
@@ -10,6 +11,17 @@ from google.genai import errors, types
 
 from .config import get_gemini_api_key, get_gemini_model
 from .errors import AnalysisError
+
+_last_usage = threading.local()
+
+
+def pop_last_usage(fallback_in_chars: int = 0, fallback_out_chars: int = 0) -> Tuple[int, int]:
+    """Return (input_tokens, output_tokens) from the most recent real Gemini call on this thread."""
+    val = getattr(_last_usage, "tokens", None)
+    _last_usage.tokens = None
+    if val is not None:
+        return val
+    return max(0, fallback_in_chars // 4), max(0, fallback_out_chars // 4)
 
 TIMEOUT_SECONDS = 60
 PDF_TIMEOUT_SECONDS = 120  # Gemini reading the pages of a scanned PDF takes longer
@@ -124,6 +136,11 @@ def call_gemini(request: str, system_instruction: str = SYSTEM_INSTRUCTION, sche
             temperature=0.3,
         ),
     )
+    usage = getattr(response, "usage_metadata", None)
+    if usage is not None:
+        in_tok = getattr(usage, "prompt_token_count", None) or 0
+        out_tok = (getattr(usage, "candidates_token_count", None) or 0) + (getattr(usage, "thoughts_token_count", None) or 0)
+        _last_usage.tokens = (int(in_tok), int(out_tok))
     return response.text or ""
 
 

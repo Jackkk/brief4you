@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import gemini, usage
 from .config import get_daily_analysis_limit, get_gemini_api_key, get_gemini_model, get_transcript_api_key
 from .errors import AnalysisError
 from .gemini import PromptSpec, generate_sections
@@ -34,7 +35,7 @@ def _record_video_meta(db: Session, video_id: str, transcript: Transcript) -> No
         db.rollback()
 
 
-def get_transcript(db: Session, video_id: str) -> Transcript:
+def get_transcript(db: Session, video_id: str, user_id: Optional[str] = None) -> Transcript:
     """The stored transcript of this video, or download it from TranscriptAPI and store it."""
     saved = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == video_id))
     if saved is not None:
@@ -56,6 +57,10 @@ def get_transcript(db: Session, video_id: str) -> Transcript:
         db.commit()  # saved right away: kept even if the Gemini step fails
     except IntegrityError:  # the same video was saved at the same moment by another request
         db.rollback()
+    usage.record_usage(
+        db, user_id=user_id, feature="transcript", provider="transcript_api",
+        units_in=1, volume_seconds=transcript.length_seconds or 0,
+    )
     _record_video_meta(db, video_id, transcript)
     return transcript
 
@@ -106,7 +111,7 @@ def _shared_row(db: Session, video_id: str, language: str) -> Optional[VideoAnal
     ))
 
 
-def _run(db: Session, link: Link, video_id: str, language: str):
+def _run(db: Session, link: Link, video_id: str, language: str, user_id: Optional[str] = None):
     """Transcript + Gemini. Returns (sections, error)."""
     started = time.monotonic()
     try:
@@ -116,11 +121,17 @@ def _run(db: Session, link: Link, video_id: str, language: str):
         # Check the Gemini key first so we don't spend a transcript credit for nothing.
         if not get_gemini_api_key():
             raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).")
-        transcript = get_transcript(db, video_id)  # from the database if this video was already fetched
+        transcript = get_transcript(db, video_id, user_id=user_id)  # from the database if this video was already fetched
         transcript_seconds = time.monotonic() - started
         if not link.title and transcript.video_title:
             link.title = transcript.video_title.strip()[:MAX_TITLE_LENGTH] or None
         sections = generate_sections(transcript.text, transcript.video_title, prompts, language)
+        out_chars = sum(len(s.get("content", "")) for s in sections)
+        in_tok, out_tok = gemini.pop_last_usage(len(transcript.text), out_chars)
+        usage.record_usage(
+            db, user_id=user_id, feature="video_analysis", provider="gemini_llm", model=get_gemini_model(),
+            units_in=in_tok, units_out=out_tok, volume_items=1, volume_seconds=transcript.length_seconds or 0,
+        )
         logger.info(
             "Analysed video %s (%s): transcript %.1fs (%d chars), total %.1fs",
             video_id, language, transcript_seconds, len(transcript.text), time.monotonic() - started,
@@ -172,6 +183,10 @@ def ensure_analysis(db: Session, link: Link, user: User, force: bool = False) ->
     language = link.language
     existing = _shared_row(db, video_id, language)
     if existing is not None and existing.status == "done" and not force:
+        usage.record_usage(
+            db, user_id=user.id, feature="video_analysis", provider="gemini_llm", model=existing.model,
+            volume_items=1, cached=True,
+        )
         db.refresh(link)
         return
 
@@ -183,6 +198,6 @@ def ensure_analysis(db: Session, link: Link, user: User, force: bool = False) ->
 
     db.add(AnalysisRun(user_id=user.id, video_id=video_id, language=language))
     db.commit()
-    sections, error = _run(db, link, video_id, language)
+    sections, error = _run(db, link, video_id, language, user_id=user.id)
     _save(db, video_id, language, sections, error)
     db.refresh(link)

@@ -4,12 +4,29 @@ from typing import Optional
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from .config import get_admin_emails, get_legacy_owner_email
+from .config import get_admin_emails, get_legacy_owner_email, get_owner_email
 from .models import LANGUAGES, Link, User
 
 
+def is_owner(user: User) -> bool:
+    return bool(user.email_verified) and user.email.lower() == get_owner_email()
+
+
+def user_role(user: User) -> str:
+    """Effective role: 'owner', 'admin', or 'user'. OWNER_EMAIL is always owner."""
+    if is_owner(user):
+        return "owner"
+    if not user.email_verified:
+        return "user"
+    if user.role == "admin":
+        return "admin"
+    if user.role == "user" and user.email.lower() in get_admin_emails():
+        return "admin"
+    return "user"
+
+
 def is_admin(user: User) -> bool:
-    return bool(user.email_verified) and user.email.lower() in get_admin_emails()
+    return user_role(user) in ("owner", "admin")
 
 
 def language_from_header(accept_language: Optional[str]) -> str:
@@ -30,6 +47,10 @@ def upsert_user(db: Session, claims: dict, accept_language: Optional[str] = None
     user.image = claims.get("image") or None
     if user.language not in LANGUAGES:
         user.language = "en"
+    if is_owner(user):
+        user.role = "owner"
+    elif user.role not in ("admin", "user", "demoted"):
+        user.role = "admin" if (user.email_verified and user.email in get_admin_emails()) else "user"
     db.commit()
     claim_legacy_links(db, user)
     return user

@@ -10,13 +10,14 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from . import admin_settings
 from .analysis import analyses_today, daily_limit
 from .auth import TOKEN_PREFIX, as_utc, bearer, current_user, hash_secret, issue_token, neon_user
 from .config import get_mobile_redirect_uris, get_neon_auth_url
 from .database import get_db
 from .models import ApiToken, MobileAuthCode, User, utcnow
 from .schemas import (ConfigOut, MeOut, MobileAuthorizeIn, MobileAuthorizeOut, MobileTokenIn, TokenOut)
-from .users import is_admin
+from .users import is_admin, is_owner, user_role
 
 CODE_LIFETIME = timedelta(minutes=5)
 
@@ -24,9 +25,14 @@ public_router = APIRouter(prefix="/api", tags=["auth"])
 
 
 def me_out(db: Session, user: User) -> MeOut:
+    role = user_role(user)
+    owner = is_owner(user)
+    admin = is_admin(user)
+    can_see_costs = owner or (admin and admin_settings.admin_can_see_costs(db))
     return MeOut(
         id=user.id, email=user.email, name=user.name, image=user.image, language=user.language,
-        is_admin=is_admin(user), daily_limit=daily_limit(user), analyses_today=analyses_today(db, user),
+        role=role, is_admin=admin, is_owner=owner, can_see_costs=can_see_costs,
+        daily_limit=daily_limit(user), analyses_today=analyses_today(db, user),
     )
 
 

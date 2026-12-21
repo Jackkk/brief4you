@@ -15,7 +15,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import gemini, podcast_worker, storage
+from . import gemini, podcast_worker, storage, usage
 from . import projects as proj
 from .analysis import analyses_today, daily_limit, enabled_prompts
 from .config import (get_gemini_api_key, get_gemini_model, get_pdf_max_pages,
@@ -203,6 +203,12 @@ def analyze_document(db: Session, link: Link, user: User) -> None:
         db.add(AnalysisRun(user_id=user.id, video_id=f"pdf:{doc.id}", language=language))
         db.commit()  # counted before the call; no transaction stays open during the slow Gemini call
         sections = gemini.generate_document_sections(request, prompts, pdf=pdf_bytes)
+        out_chars = sum(len(s.get("content", "")) for s in sections)
+        in_tok, out_tok = gemini.pop_last_usage(len(request), out_chars)
+        usage.record_usage(
+            db, user_id=user.id, feature="pdf_analysis", provider="gemini_llm", model=get_gemini_model(),
+            units_in=in_tok, units_out=out_tok, volume_items=1, volume_pages=doc.page_count,
+        )
         logger.info("Analysed PDF link %s (%s, mode %s, %d pages) in %.1fs",
                     link.id, language, mode, doc.page_count, time.monotonic() - started)
     except AnalysisError as exc:

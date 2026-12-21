@@ -1358,3 +1358,285 @@ button.secondary.queue-on { background: #ddf4ff; border-color: var(--accent); co
     top: 0;
   }
 }
+
+/* ---------- Admin area, Dashboard, Users & Owner Pricing ---------- */
+.admin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #dde3ec;
+}
+
+.admin-title {
+  margin: 0 0 4px;
+  font-family: "Albert Sans", system-ui, -apple-system, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #0f172a;
+}
+
+.admin-subnav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.admin-subtab {
+  border: 1px solid #dde3ec;
+  background: #ffffff;
+  color: #42526a;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.admin-subtab:hover { color: #0f172a; border-color: #c6d0de; }
+.admin-subtab.active {
+  background: #eef4ff;
+  border-color: rgba(0, 85, 235, 0.28);
+  color: #0041b3;
+}
+
+.admin-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-bar .view-switch { margin: 0; }
+
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.admin-kpi {
+  background: #ffffff;
+  border: 1px solid #dde3ec;
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-kpi.accent {
+  border-color: rgba(0, 85, 235, 0.3);
+  background: #f5f9ff;
+}
+
+.admin-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5a6980;
+}
+
+.admin-kpi-value {
+  font-family: "Albert Sans", system-ui, -apple-system, sans-serif;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #0f172a;
+}
+
+.admin-kpi-sub {
+  font-size: 0.8rem;
+  color: #5a6980;
+}
+
+.admin-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.admin-chart-card {
+  background: #ffffff;
+  border: 1px solid #dde3ec;
+  border-radius: 16px;
+  padding: 18px;
+}
+
+.admin-chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.admin-chart-title {
+  margin: 0;
+  font-family: "Albert Sans", system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.admin-chart-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: #5a6980;
+}
+
+.admin-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: #42526a;
+}
+
+.admin-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.admin-legend-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.admin-chart-scroll {
+  overflow-x: auto;
+}
+
+.admin-svg-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.admin-chart-label {
+  font-size: 10px;
+  fill: #5a6980;
+  font-family: "Figtree", system-ui, sans-serif;
+}
+
+.admin-tables-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.admin-table-card {
+  margin-bottom: 0;
+}
+
+.admin-table-title {
+  margin: 0 0 10px;
+  font-family: "Albert Sans", system-ui, -apple-system, sans-serif;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 9px 8px;
+  border-bottom: 1px solid #eef2f6;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.admin-table th {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5a6980;
+}
+
+.admin-table tr:last-child td { border-bottom: none; }
+.admin-table .num { text-align: right; white-space: nowrap; }
+
+.role-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.role-pill.role-owner {
+  background: #f5f0ff;
+  color: #5518d4;
+}
+
+.role-pill.role-admin {
+  background: #eef4ff;
+  color: #0041b3;
+}
+
+.role-pill.role-user {
+  background: #f2f5f9;
+  color: #42526a;
+}
+
+.owner-toggle {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.pricing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pricing-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.86rem;
+}
+
+.saved-ok {
+  align-self: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #166534;
+}

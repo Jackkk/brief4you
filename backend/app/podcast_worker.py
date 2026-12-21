@@ -20,7 +20,7 @@ from typing import Optional
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from . import budget, podcast_costs, podcast_script, podcast_voice, storage, tts
+from . import budget, podcast_costs, podcast_script, podcast_voice, storage, tts, usage as usage_log
 from .audio import pcm_to_mp3
 from .config import get_podcast_max_concurrent, get_podcast_worker_mode
 from .database import SessionLocal
@@ -251,7 +251,13 @@ def _script_step(podcast_id: int, token: str) -> bool:
             db.commit()
             return False
         usage = podcast_costs.script_usage(model, result.input_tokens, result.output_tokens)
-        _settle_step(db, p, step_max, usage if usage is not None else step_max, usage, False)
+        charge = usage if usage is not None else step_max
+        _settle_step(db, p, step_max, charge, usage, False)
+        usage_log.record_usage(
+            db, user_id=p.user_id, feature="podcast_script", provider="gemini_llm", model=model,
+            units_in=result.input_tokens or 0, units_out=result.output_tokens or 0,
+            volume_items=1, cost_micros=charge,
+        )
         try:
             script = podcast_script.parse_script(result.raw, p.style, p.language)
         except JobError as exc:
@@ -378,7 +384,8 @@ def _chunk_step(podcast_id, token, store, prefix, index, segments, provider, mod
             return False
         usage = podcast_costs.chunk_usage(provider, model, segments, style, voices, speech.input_tokens,
                                           speech.output_tokens)
-        _settle_step(db, p, step_max, usage if usage is not None else step_max, usage, False)
+        chunk_charge = usage if usage is not None else step_max
+        _settle_step(db, p, step_max, chunk_charge, usage, False)
         db.commit()
 
     # Paid and counted. If saving fails now, a retry has to request (and pay) this chunk again.
@@ -409,6 +416,14 @@ def _chunk_step(podcast_id, token, store, prefix, index, segments, provider, mod
         p.completed_chunks += 1
         p.updated_at = utcnow()
         db.commit()
+        tts_provider = "fish_tts" if provider == "fish" else "gemini_tts"
+        units_in = sum(len(s.get("text", "").encode("utf-8")) for s in segments) if provider == "fish" else (speech.input_tokens or 0)
+        units_out = 0 if provider == "fish" else (speech.output_tokens or 0)
+        usage_log.record_usage(
+            db, user_id=p.user_id, feature="podcast_tts", provider=tts_provider, model=model,
+            units_in=units_in, units_out=units_out, volume_seconds=int(round(seconds)),
+            cost_micros=chunk_charge,
+        )
     return True
 
 

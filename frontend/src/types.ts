@@ -135,6 +135,8 @@ const YOUTUBE = /^https?:\/\/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?
 /** Same rule as the backend (backend/app/youtube.py), used only for display. */
 export const isYouTubeUrl = (url: string) => YOUTUBE.test(url.trim());
 
+export type UserRole = "user" | "admin" | "owner";
+
 /** The signed-in user (GET /api/me). */
 export interface Me {
   id: string;
@@ -142,9 +144,104 @@ export interface Me {
   name: string | null;
   image: string | null;
   language: "en" | "fr";
+  role?: UserRole;
   is_admin: boolean;
+  is_owner?: boolean;
+  can_see_costs?: boolean;
   daily_limit: number | null; // null = unlimited
   analyses_today: number;
+}
+
+export type DashboardPeriod = "day" | "week" | "month" | "year";
+
+export interface DashboardSeriesPoint {
+  bucket: string;
+  label: string;
+  videos: number;
+  pdfs: number;
+  podcasts: number;
+  other: number;
+  cost_by_provider?: Record<string, number>;
+  total_cost_usd?: number;
+}
+
+export interface DashboardProviderRow {
+  provider: string;
+  calls: number;
+  units_in: number;
+  units_out: number;
+  cost_usd?: number;
+}
+
+export interface DashboardFeatureRow {
+  feature: string;
+  calls: number;
+  items: number;
+  cache_hits: number;
+  cost_usd?: number;
+}
+
+export interface DashboardUserRow {
+  user_id: string;
+  email: string;
+  name: string | null;
+  calls: number;
+  cost_usd?: number;
+}
+
+export interface AdminDashboard {
+  period: DashboardPeriod;
+  can_see_costs: boolean;
+  includes_s3_cost: boolean;
+  totals: {
+    events: number;
+    items_processed: number;
+    videos: number;
+    pdfs: number;
+    podcasts: number;
+    summaries: number;
+    pages: number;
+    video_minutes: number;
+    podcast_minutes: number;
+    cache_hits: number;
+    storage_bytes: number;
+    storage_gb: number;
+    total_cost_usd?: number;
+    storage_monthly_cost_usd?: number;
+    monthly_budget_usd?: number;
+    month_spent_usd?: number;
+  };
+  series: DashboardSeriesPoint[];
+  by_provider: DashboardProviderRow[];
+  by_feature: DashboardFeatureRow[];
+  top_users: DashboardUserRow[] | null;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string | null;
+  image: string | null;
+  role: UserRole;
+  language: "en" | "fr";
+  created_at: string;
+}
+
+export interface PricingConfig {
+  gemini_llm_input_per_m: number;
+  gemini_llm_output_per_m: number;
+  gemini_tts_input_per_m: number;
+  gemini_tts_output_per_m: number;
+  fish_tts_per_m_bytes: number;
+  transcript_api_per_credit: number;
+  s3_gb_month: number;
+}
+
+export interface OwnerSettings {
+  admin_can_see_costs: boolean;
+  pricing: PricingConfig;
+  default_pricing: PricingConfig;
+  monthly_budget_usd: number;
 }
 
 export interface TokenResponse {

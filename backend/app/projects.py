@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import gemini
+from . import gemini, usage
 from .config import get_gemini_model
 from .errors import AnalysisError
 from .models import Link, Project, ProjectLink, ProjectSummary, User, utcnow
@@ -176,6 +176,12 @@ def generate_summary(db: Session, project: Project, language: str) -> None:
     truncated = False
     try:
         content, truncated = gemini.generate_project_summary(project.name, items, language)
+        in_chars = sum(len(i.text) for i in items)
+        in_tok, out_tok = gemini.pop_last_usage(in_chars, len(content or ""))
+        usage.record_usage(
+            db, user_id=project.user_id, feature="project_summary", provider="gemini_llm",
+            model=get_gemini_model(), units_in=in_tok, units_out=out_tok, volume_items=1,
+        )
     except AnalysisError as exc:
         error = str(exc)
 

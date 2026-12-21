@@ -11,8 +11,9 @@ from sqlalchemy import inspect
 
 from .database import Base, SessionLocal, engine
 from .auth_routes import public_router
-from .migrations import add_link_columns, add_podcast_columns, add_transcript_columns, copy_legacy_analyses
-from . import document_routes, player_routes, podcast_queue, podcast_routes, podcast_worker
+from .migrations import (add_link_columns, add_podcast_columns, add_transcript_columns, add_user_columns,
+                         copy_legacy_analyses)
+from . import admin_routes, document_routes, player_routes, podcast_queue, podcast_routes, podcast_worker
 from .models import DEFAULT_PROMPTS, Prompt
 from .podcast_messages import ApiError
 from .routes import prompts_router, router
@@ -29,6 +30,7 @@ async def lifespan(_app: FastAPI):
     add_link_columns()
     add_podcast_columns()
     add_transcript_columns()
+    add_user_columns()
     copy_legacy_analyses()
     if first_start:
         # Only the very first time: if you later delete all prompts, they are not re-created.
@@ -92,6 +94,8 @@ app.include_router(podcast_routes.admin_router)
 app.include_router(podcast_routes.public_router)
 app.include_router(player_routes.router)
 app.include_router(player_routes.admin_router)
+app.include_router(admin_routes.router)
+app.include_router(admin_routes.owner_router)
 
 
 if FRONTEND_DIST.is_dir():

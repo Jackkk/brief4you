@@ -28,7 +28,8 @@ def test_session_exchange_and_me(client):
     body = r.json()
     assert body["token"].startswith("lk_") and body["token_type"] == "Bearer" and ISO_Z.match(body["expires_at"])
     assert body["user"] == {"id": body["user"]["id"], "email": "bob@example.com", "name": "Bob", "image": None,
-                            "language": "fr", "is_admin": False, "daily_limit": 20, "analyses_today": 0}
+                            "language": "fr", "role": "user", "is_admin": False, "is_owner": False,
+                            "can_see_costs": False, "daily_limit": 20, "analyses_today": 0}
     headers = bearer(body["token"])
     assert client.get("/api/me", headers=headers).json() == body["user"]
 

@@ -5,13 +5,13 @@ import { useI18n, type Language } from "./i18n";
 import type { Link, LinkInput, Me, Project } from "./types";
 import { isYouTubeUrl } from "./types";
 import AddSource from "./components/AddSource";
+import AdminPage from "./components/AdminPage";
 import LegalPage, { LegalFooter } from "./components/LegalPage";
 import LinkList from "./components/LinkList";
 import MobileLogin from "./components/MobileLogin";
 import PodcastPage from "./components/PodcastPage";
 import ProfilePage from "./components/ProfilePage";
 import ProjectsPage from "./components/ProjectsPage";
-import PromptsPage from "./components/PromptsPage";
 import SignIn from "./components/SignIn";
 
 export default function App() {
@@ -24,12 +24,13 @@ export default function App() {
   return <LinksApp />;
 }
 
-type Page = "links" | "projects" | "podcasts" | "prompts" | "profile";
-const PAGES: Page[] = ["links", "projects", "podcasts", "prompts", "profile"];
+type Page = "links" | "projects" | "podcasts" | "admin" | "profile";
+const PAGES: Page[] = ["links", "projects", "podcasts", "admin", "profile"];
 
 // Links from the Chrome extension: /?page=podcasts or /?link=42 (opens that item's analysis).
 const startParams = new URLSearchParams(window.location.search);
-const startPage = PAGES.find((p) => p === startParams.get("page")) ?? "links";
+const rawStartPage = startParams.get("page") === "prompts" ? "admin" : startParams.get("page");
+const startPage = PAGES.find((p) => p === rawStartPage) ?? "links";
 const startLink = Number(startParams.get("link")) || null;
 
 function LinksApp() {
@@ -279,7 +280,7 @@ function LinksApp() {
             {tab("links", t("tabLinks"))}
             {tab("projects", t("tabProjects"))}
             {tab("podcasts", t("tabPodcasts"))}
-            {me?.is_admin && tab("prompts", t("tabPrompts"))}
+            {me?.is_admin && tab("admin", t("admin"))}
           </nav>
 
           <div className="app-topbar-right">
@@ -333,6 +334,22 @@ function LinksApp() {
                     </svg>
                     <span>{t("tabProfile")}</span>
                   </button>
+                  {me?.is_admin && (
+                    <button
+                      type="button"
+                      className="user-dropdown-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setPage("admin");
+                        setUserMenuOpen(false);
+                      }}
+                    >
+                      <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z" />
+                      </svg>
+                      <span>{t("admin")}</span>
+                    </button>
+                  )}
                   <div className="user-dropdown-lang">
                     <span>{lang === "fr" ? "Langue" : "Language"}</span>
                     <div className="app-lang-toggle" role="group" aria-label={lang === "fr" ? "Langue" : "Language"}>
@@ -388,8 +405,8 @@ function LinksApp() {
           onQueueChange={setQueueIds}
           onError={handleError}
         />
-      ) : page === "prompts" && me?.is_admin ? (
-        <PromptsPage onError={handleError} />
+      ) : page === "admin" && me?.is_admin ? (
+        <AdminPage me={me} onError={handleError} onMeChanged={loadMe} />
       ) : page === "profile" && me ? (
         <ProfilePage me={me} onLanguage={changeLanguage} onSignOut={() => void signOut()} />
       ) : (

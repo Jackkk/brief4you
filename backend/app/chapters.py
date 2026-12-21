@@ -25,7 +25,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import gemini, video_meta
+from . import gemini, usage, video_meta
 from .analysis import get_timestamped_transcript
 from .config import get_daily_chapter_limit, get_gemini_model
 from .errors import AnalysisError
@@ -446,8 +446,16 @@ def build(db: Session, link: Link, user: User, force: bool = False, auto: bool =
             meta.creator_chapters = parse_creator_chapters(description, meta.length_seconds)
             meta.description_checked_at = utcnow()
             db.commit()
+            usage.record_usage(db, user_id=user.id, feature="video_metadata", provider="transcript_api", units_in=1)
         if meta.creator_chapters:
-            return _finish_creator(db, row, meta.creator_chapters, language)
+            finished = _finish_creator(db, row, meta.creator_chapters, language)
+            if finished.model:
+                in_tok, out_tok = gemini.pop_last_usage(len(str(meta.creator_chapters)), len(str(finished.chapters)))
+                usage.record_usage(
+                    db, user_id=user.id, feature="chapters", provider="gemini_llm", model=finished.model,
+                    units_in=in_tok, units_out=out_tok,
+                )
+            return finished
 
         if auto and not _has_segments(db, video_id):
             return _release(db, row)  # older transcript without timestamps: done on first view instead
@@ -456,6 +464,11 @@ def build(db: Session, link: Link, user: User, force: bool = False, auto: bool =
         status, chapters = ai_chapters(transcript, language, get_prompt(db)["instruction"])
         if status != "done":
             return _finish(db, row, "unavailable", error_code=status)
+        in_tok, out_tok = gemini.pop_last_usage(len(transcript.text), len(str(chapters)))
+        usage.record_usage(
+            db, user_id=user.id, feature="chapters", provider="gemini_llm", model=get_gemini_model(),
+            units_in=in_tok, units_out=out_tok,
+        )
         return _finish(db, row, "done", source="ai", chapters=chapters, model=get_gemini_model())
     except AnalysisError as exc:
         db.rollback()

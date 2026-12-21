@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from .config import get_api_key, get_legacy_owner_email, get_neon_auth_url
 from .database import get_db
 from .models import ApiToken, User, utcnow
-from .users import is_admin, upsert_user
+from .users import is_admin, is_owner, upsert_user
 
 TOKEN_PREFIX = "lk_"
 TOKEN_LIFETIME = timedelta(days=365)
@@ -159,4 +159,10 @@ def current_user(
 def require_admin(user: User = Depends(current_user)) -> User:
     if not is_admin(user):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admins only")
+    return user
+
+
+def require_owner(user: User = Depends(current_user)) -> User:
+    if not is_owner(user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Owner only")
     return user

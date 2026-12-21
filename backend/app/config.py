@@ -39,6 +39,14 @@ def get_admin_emails() -> set:
     return _email_list("ADMIN_EMAILS", DEFAULT_OWNER_EMAIL)
 
 
+def get_owner_email() -> str:
+    """The single owner account (can never be locked out or demoted)."""
+    explicit = os.getenv("OWNER_EMAIL", "").strip().lower()
+    if explicit:
+        return explicit
+    return get_legacy_owner_email()
+
+
 def get_legacy_owner_email() -> str:
     """The account that receives the links saved before sign-in existed."""
     return os.getenv("LEGACY_OWNER_EMAIL", DEFAULT_OWNER_EMAIL).strip().lower()

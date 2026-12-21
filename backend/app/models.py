@@ -30,6 +30,8 @@ class User(Base):
     image: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # Profile: language of the web UI and of new analyses ("en" or "fr").
     language: Mapped[str] = mapped_column(String(5), nullable=False, default="en")
+    # Role: "user", "admin", or "owner". The OWNER_EMAIL env var always resolves to "owner".
+    role: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -547,3 +549,25 @@ class StorageOrphan(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     prefix: Mapped[str] = mapped_column(String(300), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class UsageEvent(Base):
+    """One metered provider call or cache hit for admin volume & cost analytics (starts from deployment)."""
+
+    __tablename__ = "usage_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    user_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    # video_analysis | pdf_analysis | chapters | project_summary | podcast_script | podcast_tts | transcript | video_metadata
+    feature: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    # gemini_llm | gemini_tts | fish_tts | transcript_api
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    units_in: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    units_out: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    volume_items: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    volume_pages: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    volume_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cost_micros: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    cached: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

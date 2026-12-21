@@ -1,4 +1,5 @@
 import type {
+  AdminDashboard, AdminUser, DashboardPeriod, OwnerSettings, PricingConfig,
   VersionInfo,
   AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
@@ -290,4 +291,24 @@ export const chapterPromptApi = {
   save: (instruction: string) =>
     request<PodcastPrompt>("/api/chapter-prompt", { method: "PUT", body: JSON.stringify({ instruction }) }),
   reset: () => request<PodcastPrompt>("/api/chapter-prompt", { method: "DELETE" }),
+};
+
+export const adminApi = {
+  dashboard: (period: DashboardPeriod) => request<AdminDashboard>(`/api/admin/dashboard?period=${period}`),
+  users: () => request<AdminUser[]>("/api/admin/users"),
+  setUserRole: (userId: string, role: "user" | "admin") =>
+    request<AdminUser>(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }),
+  getOwnerSettings: () => request<OwnerSettings>("/api/admin/owner-settings"),
+  saveOwnerSettings: (body: {
+    admin_can_see_costs?: boolean;
+    pricing?: Partial<PricingConfig>;
+    reset_pricing?: boolean;
+  }) =>
+    request<OwnerSettings>("/api/admin/owner-settings", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
 };

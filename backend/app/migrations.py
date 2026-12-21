@@ -48,6 +48,16 @@ def add_podcast_columns() -> None:
                 conn.execute(text(f"ALTER TABLE podcasts ADD COLUMN {name} {json_type}"))
 
 
+def add_user_columns() -> None:
+    """Add `role` column on existing `users` tables (default 'user')."""
+    if not inspect(engine).has_table("users"):
+        return
+    columns = {c["name"] for c in inspect(engine).get_columns("users")}
+    if "role" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user'"))
+
+
 def add_transcript_columns() -> None:
     """Timestamped captions and video length on saved transcripts (NULL for the ones saved before)."""
     if not inspect(engine).has_table("video_transcripts"):
