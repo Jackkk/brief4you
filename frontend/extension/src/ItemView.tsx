@@ -262,7 +262,11 @@ function Actions({ link, onLink, me, projects, onProjectsChange, queue, onQueueC
   const [started, setStarted] = useState<Podcast | null>(null);
   const inQueue = !!queue?.link_ids.includes(link.id);
 
-  const setProjects = (ids: number[]) => linksApi.setProjects(link.id, ids).then(onLink).catch(onError);
+  const setProjects = (ids: number[]) =>
+    linksApi
+      .setProjects(link.id, ids)
+      .then((updated) => onLink(updated.analysis ? updated : { ...link, project_ids: updated.project_ids }))
+      .catch(onError);
 
   const createProject = async (e: FormEvent) => {
     e.preventDefault();

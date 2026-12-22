@@ -154,6 +154,7 @@ def update_link(link_id: int, payload: LinkUpdate, user: User = Depends(current_
     link.updated_at = utcnow()
     db.commit()
     db.refresh(link)
+    attach_web_analyses(db, [link])
     return link
 
 
@@ -212,6 +213,7 @@ def set_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depend
     """Puts the link in exactly these projects (replaces its list; [] = in no project)."""
     link = _get_or_404(db, user, link_id)
     proj.set_link_projects(db, link, proj.owned_projects(db, user, payload.project_ids))
+    attach_web_analyses(db, [link])
     return link
 
 
@@ -221,6 +223,7 @@ def add_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depend
     """Adds the link to these projects (its other projects are kept). All or nothing; never analyses."""
     link = _get_or_404(db, user, link_id)
     proj.add_link_to_projects(db, link, proj.owned_projects(db, user, payload.project_ids))
+    attach_web_analyses(db, [link])
     return link
 
 

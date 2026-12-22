@@ -238,21 +238,13 @@ export function VersionLine({ clientLabel, showReload = true }: { clientLabel?: 
   }, []);
   const short = (sha: string) => (sha === "unknown" ? t("versionCommitUnknown") : sha.slice(0, 7));
   const info = server && server !== "unavailable" ? server : null;
-  const repo = info?.repository ?? null;
-  const commitLink = (sha: string, label: string) =>
-    repo && sha !== "unknown" ? (
-      <a href={`https://github.com/${repo}/commit/${sha}`} target="_blank" rel="noreferrer" title={sha}>
-        {label}
-      </a>
-    ) : (
-      <code title={sha}>{label}</code>
-    );
+  const commitTag = (sha: string, label: string) => <code title={sha}>{label}</code>;
   const pageOutdated =
     !!info && info.commit !== "unknown" && __BUILD_COMMIT__ !== "unknown" && __BUILD_COMMIT__ !== info.commit;
   return (
     <span className="version-line">
       <span>
-        {clientLabel ?? t("versionWebsite")} {__APP_VERSION__} · {commitLink(__BUILD_COMMIT__, short(__BUILD_COMMIT__))}
+        {clientLabel ?? t("versionWebsite")} {__APP_VERSION__} · {commitTag(__BUILD_COMMIT__, short(__BUILD_COMMIT__))}
       </span>
       <span>
         {t("versionServer")}{" "}
@@ -262,7 +254,7 @@ export function VersionLine({ clientLabel, showReload = true }: { clientLabel?: 
           t("versionUnavailable")
         ) : (
           <>
-            {server.version} · {commitLink(server.commit, short(server.commit))}
+            {server.version} · {commitTag(server.commit, short(server.commit))}
             {server.dirty && ` ${t("versionLocalChanges")}`}
           </>
         )}
