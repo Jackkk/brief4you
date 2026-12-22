@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Markdown from "react-markdown";
-import { shareApi, type SharedBriefData } from "../api";
+import { shareApi, tokenStore, type SharedBriefData } from "../api";
 import { formatTime } from "./ChapterPanel";
 import "./landing.css";
 
@@ -31,6 +31,7 @@ export default function SharedBriefPage({ slug }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [startSec, setStartSec] = useState(0);
   const [copied, setCopied] = useState(false);
+  const isSignedIn = Boolean(tokenStore.get());
 
   useEffect(() => {
     shareApi
@@ -60,7 +61,7 @@ export default function SharedBriefPage({ slug }: Props) {
           </a>
           <div className="lp-topbar-right">
             <a className="lp-btn lp-btn-primary" href="/">
-              Try Brief4you
+              {isSignedIn ? "Open Brief4you" : "Log in"}
             </a>
           </div>
         </div>
@@ -136,11 +137,15 @@ export default function SharedBriefPage({ slug }: Props) {
 
             <div className="shared-brief-cta">
               <div>
-                <strong>Understand more. Your way.</strong>
-                <div className="muted small-text">Save YouTube videos, PDFs, and web articles—or turn them into podcasts.</div>
+                <strong>{isSignedIn ? "Saved in Brief4you" : "Understand more. Your way."}</strong>
+                <div className="muted small-text">
+                  {isSignedIn
+                    ? "Open your library to manage projects, chapters, and podcasts."
+                    : "Save YouTube videos, PDFs, and web articles—or turn them into podcasts."}
+                </div>
               </div>
               <a className="lp-btn lp-btn-primary" href="/">
-                Try Brief4you free
+                {isSignedIn ? "Open my library" : "Log in with Google"}
               </a>
             </div>
           </article>

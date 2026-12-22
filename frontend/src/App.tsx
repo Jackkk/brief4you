@@ -27,8 +27,14 @@ export default function App() {
   return <LinksApp />;
 }
 
-type Page = "links" | "projects" | "podcasts" | "admin" | "profile";
-const PAGES: Page[] = ["links", "projects", "podcasts", "admin", "profile"];
+type Page = "links" | "projects" | "podcasts" | "extension" | "admin" | "profile";
+const PAGES: Page[] = ["links", "projects", "podcasts", "extension", "admin", "profile"];
+
+const isChromeBrowser = () => {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  return /Chrome\//.test(ua) && !/Edg\/|OPR\/|Brave\//.test(ua);
+};
 
 // Links from the Chrome extension: /?page=podcasts or /?link=42 (opens that item's analysis).
 const startParams = new URLSearchParams(window.location.search);
@@ -264,6 +270,10 @@ function LinksApp() {
   );
 
   const userInitial = (me?.name || me?.email || "?").trim().charAt(0).toUpperCase();
+  const inChrome = isChromeBrowser();
+  const roleBadge = me?.is_owner ? "owner" : me?.is_admin ? "admin" : "free";
+  const roleBadgeLabel =
+    roleBadge === "owner" ? (lang === "fr" ? "Owner" : "Owner") : roleBadge === "admin" ? "Admin" : lang === "fr" ? "Free" : "Free";
 
   return (
     <div className="app-shell">
@@ -283,6 +293,7 @@ function LinksApp() {
             {tab("links", t("tabLinks"))}
             {tab("projects", t("tabProjects"))}
             {tab("podcasts", t("tabPodcasts"))}
+            {inChrome && tab("extension", lang === "fr" ? "Extension Chrome" : "Chrome extension")}
             {me?.is_admin && tab("admin", t("admin"))}
           </nav>
 
@@ -399,6 +410,11 @@ function LinksApp() {
                 </div>
               )}
             </div>
+            {me && (
+              <span className={`role-flag role-${roleBadge}`} title={roleBadgeLabel}>
+                {roleBadgeLabel}
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -423,6 +439,60 @@ function LinksApp() {
           onQueueChange={setQueueIds}
           onError={handleError}
         />
+      ) : page === "extension" ? (
+        <section className="card ext-install-card">
+          <div className="ext-install-head">
+            <div className="ext-install-icon" aria-hidden="true">
+              <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                <circle cx={12} cy={12} r={9} />
+                <circle cx={12} cy={12} r={3.5} />
+                <line x1={12} y1={8.5} x2={20.5} y2={8.5} />
+                <line x1={9} y1={13.7} x2={4.8} y2={6.3} />
+                <line x1={15} y1={13.7} x2={10.8} y2={21} />
+              </svg>
+            </div>
+            <div>
+              <h2 className="ext-install-title">
+                {lang === "fr" ? "Extension Chrome Brief4you" : "Brief4you Chrome Extension"}
+              </h2>
+              <p className="muted small-text" style={{ margin: "2px 0 0" }}>
+                {lang === "fr"
+                  ? "Enregistrez vos vidéos YouTube, PDF et pages web depuis le panneau latéral Chrome."
+                  : "Save YouTube videos, PDFs, and web articles straight from Chrome's side panel."}
+              </p>
+            </div>
+          </div>
+          <a className="ext-download-cta" href="/downloads/brief4you-chrome-extension.zip" download>
+            <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1={12} y1={15} x2={12} y2={3} />
+            </svg>
+            <span>{lang === "fr" ? "Télécharger l'extension (.zip)" : "Download extension (.zip)"}</span>
+          </a>
+          <ol className="ext-install-steps">
+            <li>
+              <strong>{lang === "fr" ? "Dézippez le fichier" : "Unzip the download"}</strong> —{" "}
+              {lang === "fr"
+                ? "placez le dossier extrait dans un répertoire local fixe (hors OneDrive / iCloud)."
+                : "extract to a permanent local folder (outside OneDrive / iCloud to avoid sync conflicts)."}
+            </li>
+            <li>
+              <strong>{lang === "fr" ? "Ouvrez Chrome" : "Open Chrome extensions"}</strong> —{" "}
+              <code>chrome://extensions</code>
+            </li>
+            <li>
+              <strong>{lang === "fr" ? "Activez le mode développeur" : "Enable Developer mode"}</strong> —{" "}
+              {lang === "fr" ? "en haut à droite de la page." : "top-right toggle switch."}
+            </li>
+            <li>
+              <strong>{lang === "fr" ? "Chargez l'extension" : "Load unpacked"}</strong> —{" "}
+              {lang === "fr"
+                ? "cliquez sur « Charger l'extension non empaquetée » et sélectionnez le dossier contenant manifest.json."
+                : "click “Load unpacked” and choose the unzipped folder containing manifest.json."}
+            </li>
+          </ol>
+        </section>
       ) : page === "admin" && me?.is_admin ? (
         <AdminPage me={me} onError={handleError} onMeChanged={loadMe} />
       ) : page === "profile" && me ? (

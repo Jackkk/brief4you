@@ -168,6 +168,16 @@
   background: var(--lp-surface-tint);
 }
 
+.lp-root a.lp-btn-primary,
+.lp-root a.lp-btn-primary:hover {
+  color: #ffffff;
+}
+
+.lp-root a.lp-btn-white,
+.lp-root a.lp-btn-white:hover {
+  color: var(--lp-ink);
+}
+
 .lp-btn-primary {
   background: var(--lp-blue);
   color: #ffffff;
@@ -902,10 +912,42 @@
   background: var(--lp-surface);
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius-md);
-  padding: 24px;
+  padding: 26px 24px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s var(--lp-ease-out);
+}
+
+.lp-surface-item:hover {
+  border-color: #c6d0de;
+  box-shadow: 0 14px 32px -20px rgba(15, 23, 42, 0.18);
+  transform: translateY(-2px);
+}
+
+.lp-surface-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.lp-surface-icon.tone-web {
+  background: #eef4ff;
+  color: #0055eb;
+}
+
+.lp-surface-icon.tone-ios {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.lp-surface-icon.tone-chrome {
+  background: #f5f0ff;
+  color: #6d28fc;
 }
 
 .lp-surface-item h3 {

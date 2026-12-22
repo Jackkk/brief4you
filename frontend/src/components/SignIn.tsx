@@ -11,7 +11,6 @@ interface Props {
 }
 
 type PreviewTab = "video" | "doc" | "podcast";
-type AuthMode = "signin" | "register";
 type PodStyle = "two_hosts" | "narrator";
 
 const WAVE_HEIGHTS = [32, 54, 42, 78, 92, 60, 40, 84, 96, 68, 50, 74, 88, 48, 36, 64, 90, 70, 44, 82, 58, 46, 72, 60, 38, 66, 48, 30];
@@ -233,7 +232,6 @@ export default function SignIn({ message }: Props) {
   });
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>("signin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [demo, setDemo] = useState<DemoBriefData | null>(null);
@@ -258,8 +256,7 @@ export default function SignIn({ message }: Props) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modalOpen]);
 
-  const openAuth = (mode: AuthMode) => {
-    setAuthMode(mode);
+  const openAuth = (_mode?: string) => {
     setError(null);
     setModalOpen(true);
   };
@@ -321,11 +318,8 @@ export default function SignIn({ message }: Props) {
                 FR
               </button>
             </div>
-            <button type="button" className="lp-btn lp-btn-ghost" onClick={() => openAuth("signin")}>
+            <button type="button" className="lp-btn lp-btn-primary" onClick={() => openAuth("signin")}>
               {c.signIn}
-            </button>
-            <button type="button" className="lp-btn lp-btn-primary" onClick={() => openAuth("register")}>
-              {c.register}
             </button>
           </div>
         </div>
@@ -697,20 +691,47 @@ export default function SignIn({ message }: Props) {
             </div>
             <div className="lp-surfaces-grid">
               <article className="lp-surface-item">
+                <div className="lp-surface-icon tone-web" aria-hidden="true">
+                  <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx={12} cy={12} r={9} />
+                    <path d="M3 12h18" />
+                    <path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z" />
+                  </svg>
+                </div>
                 <h3>{c.surfWebTitle}</h3>
                 <p>{c.surfWebDesc}</p>
                 <span className="lp-surface-tag">{c.surfWebTag}</span>
               </article>
               <article className="lp-surface-item">
+                <div className="lp-surface-icon tone-ios" aria-hidden="true">
+                  <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                    <rect x={6} y={2} width={12} height={20} rx={3} />
+                    <line x1={12} y1={18} x2={12.01} y2={18} strokeWidth={2.4} />
+                  </svg>
+                </div>
                 <h3>{c.surfIosTitle}</h3>
                 <p>{c.surfIosDesc}</p>
                 <span className="lp-surface-tag">{c.surfIosTag}</span>
               </article>
               <article className="lp-surface-item">
+                <div className="lp-surface-icon tone-chrome" aria-hidden="true">
+                  <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx={12} cy={12} r={9} />
+                    <circle cx={12} cy={12} r={3.5} />
+                    <line x1={12} y1={8.5} x2={20.5} y2={8.5} />
+                    <line x1={9} y1={13.7} x2={4.8} y2={6.3} />
+                    <line x1={15} y1={13.7} x2={10.8} y2={21} />
+                  </svg>
+                </div>
                 <h3>{c.surfChromeTitle}</h3>
                 <p>{c.surfChromeDesc}</p>
                 <a className="lp-btn lp-btn-primary lp-ext-download" href="/downloads/brief4you-chrome-extension.zip" download>
-                  {lang === "fr" ? "Télécharger l'extension (.zip)" : "Download extension (.zip)"}
+                  <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1={12} y1={15} x2={12} y2={3} />
+                  </svg>
+                  <span>{lang === "fr" ? "Télécharger l'extension (.zip)" : "Download extension (.zip)"}</span>
                 </a>
                 <span className="lp-surface-tag">{c.surfChromeTag}</span>
               </article>
@@ -802,27 +823,8 @@ export default function SignIn({ message }: Props) {
               <span>{t("appTitle")}</span>
             </div>
 
-            <div className="lp-auth-switch" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authMode === "signin"}
-                onClick={() => setAuthMode("signin")}
-              >
-                {c.signIn}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authMode === "register"}
-                onClick={() => setAuthMode("register")}
-              >
-                {c.register}
-              </button>
-            </div>
-
-            <h3 id="lp-auth-title">{authMode === "signin" ? c.modalSignInTitle : c.modalRegisterTitle}</h3>
-            <p>{authMode === "signin" ? c.modalSignInDesc : c.modalRegisterDesc}</p>
+            <h3 id="lp-auth-title">{c.modalSignInTitle}</h3>
+            <p>{c.modalSignInDesc}</p>
 
             <button
               type="button"

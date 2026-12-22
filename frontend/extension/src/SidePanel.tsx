@@ -166,14 +166,51 @@ interface PageProps {
 }
 
 function Page({ tab, ...props }: PageProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [imported, setImported] = useState<Link | null>(null);
+  const [savingWeb, setSavingWeb] = useState(false);
+  const [webError, setWebError] = useState<string | null>(null);
   const kind = pageKind(tab.url);
 
   if (kind === "youtube" || kind === "pdf") return <ItemView {...props} tabId={tab.id} url={tab.url} />;
   if (imported) return <ItemView {...props} tabId={tab.id} initial={imported} />;
+
+  const isWebPage = Boolean(tab.url && /^https?:\/\//i.test(tab.url) && kind !== "browser");
+
+  const saveAndSummarizeWeb = async () => {
+    if (!tab.url) return;
+    setSavingWeb(true);
+    setWebError(null);
+    try {
+      const saved = await linksApi.create({ url: tab.url, title: tab.title || null });
+      let finalLink = saved;
+      if (saved.analysis_status !== "done") {
+        finalLink = await linksApi.analyze(saved.id);
+      }
+      setImported(finalLink);
+      props.onSaved();
+    } catch (err) {
+      setWebError(errorText(err));
+    } finally {
+      setSavingWeb(false);
+    }
+  };
+
   return (
     <section className="ext-other">
+      {isWebPage && (
+        <div style={{ marginBottom: 14 }}>
+          <p className="muted small-text" style={{ marginBottom: 8 }}>
+            {tab.title || tab.url}
+          </p>
+          <button type="button" onClick={() => void saveAndSummarizeWeb()} disabled={savingWeb}>
+            {savingWeb
+              ? lang === "fr" ? "Analyse de la page…" : "Summarizing page…"
+              : lang === "fr" ? "Enregistrer & résumer cette page" : "Save & summarize this page"}
+          </button>
+          {webError && <p className="error small-text" role="alert">{webError}</p>}
+        </div>
+      )}
       <p className="muted">
         {kind === "local-pdf" ? t("extLocalPdf") : kind === "browser" ? t("extChromePage") : t("extOtherPage")}
       </p>
