@@ -312,3 +312,60 @@ export const adminApi = {
       body: JSON.stringify(body),
     }),
 };
+
+export interface SharedBriefInfo {
+  slug: string;
+  path: string;
+  created_at: string;
+}
+
+export interface SharedBriefData {
+  slug: string;
+  source_type: "youtube" | "web" | "pdf";
+  title: string;
+  url: string;
+  video_id: string | null;
+  thumbnail_url: string | null;
+  duration_seconds: number | null;
+  embeddable: boolean | null;
+  language: "en" | "fr";
+  analysis: {
+    model: string;
+    language: "en" | "fr";
+    generated_at: string;
+    sections: { prompt_id: number; title: string; content: string }[];
+  } | null;
+  chapters: { start_seconds: number; title: string }[];
+}
+
+export const shareApi = {
+  get: (linkId: number) => request<SharedBriefInfo | null>(`/api/links/${linkId}/share`),
+  create: (linkId: number) => request<SharedBriefInfo>(`/api/links/${linkId}/share`, { method: "POST" }),
+  remove: (linkId: number) => request<void>(`/api/links/${linkId}/share`, { method: "DELETE" }),
+  readPublic: (slug: string) => request<SharedBriefData>(`/api/share/${encodeURIComponent(slug)}`),
+};
+
+export interface RssConfig {
+  enabled: boolean;
+  feed_url: string | null;
+}
+
+export const rssApi = {
+  get: () => request<RssConfig>("/api/podcasts/rss-config"),
+  enableOrRotate: () => request<RssConfig>("/api/podcasts/rss-config", { method: "POST" }),
+  disable: () => request<void>("/api/podcasts/rss-config", { method: "DELETE" }),
+};
+
+export interface DemoBriefData {
+  available: boolean;
+  video_id?: string;
+  language?: "en" | "fr";
+  thumbnail_url?: string | null;
+  duration_seconds?: number | null;
+  sections?: { prompt_id: number; title: string; content: string }[];
+  chapters?: { start_seconds: number; title: string }[];
+}
+
+export const demoBriefApi = {
+  get: () => request<DemoBriefData>("/api/demo-brief"),
+};

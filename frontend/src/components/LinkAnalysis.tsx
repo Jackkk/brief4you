@@ -1,6 +1,7 @@
+import { useState } from "react";
 import Markdown from "react-markdown";
+import { shareApi } from "../api";
 import type { Link } from "../types";
-import { isYouTubeUrl } from "../types";
 import { useI18n } from "../i18n";
 import PdfNotes from "./PdfNotes";
 
@@ -10,9 +11,72 @@ interface Props {
   defaultOpen: boolean;
   onReanalyze: () => void;
   isAdmin: boolean;
-  /** Gallery mode opens the summary in a centered modal via this callback instead of expanding inline. */
   compact?: boolean;
   onOpenModal?: () => void;
+}
+
+function buildMarkdown(link: Link): string {
+  const title = link.document ? link.title || link.document.filename : link.title || link.url;
+  const parts = [`# ${title}`, ""];
+  const source = link.document ? link.document.source_url : link.url;
+  if (source) parts.push(`Source: ${source}`, "");
+  if (link.analysis?.sections?.length) {
+    for (const s of link.analysis.sections) {
+      parts.push(`## ${s.title}`, "", s.content, "");
+    }
+  }
+  return parts.join("\n").trim();
+}
+
+function SummaryUtilityButtons({ link }: { link: Link }) {
+  const { lang } = useI18n();
+  const [copiedMd, setCopiedMd] = useState(false);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const isPdf = link.source_type === "pdf";
+
+  const copyMarkdown = async () => {
+    try {
+      await navigator.clipboard.writeText(buildMarkdown(link));
+      setCopiedMd(true);
+      window.setTimeout(() => setCopiedMd(false), 1600);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const shareBrief = async () => {
+    setSharing(true);
+    setShareMsg(null);
+    try {
+      const info = await shareApi.create(link.id);
+      const absUrl = `${window.location.origin}${info.path}`;
+      try {
+        await navigator.clipboard.writeText(absUrl);
+        setShareMsg(lang === "fr" ? "Lien de partage copié ✓" : "Share link copied ✓");
+      } catch {
+        window.prompt(lang === "fr" ? "Lien de partage" : "Share link", absUrl);
+      }
+      window.setTimeout(() => setShareMsg(null), 2600);
+    } catch {
+      setShareMsg(lang === "fr" ? "Erreur de partage" : "Could not share");
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  return (
+    <span className="summary-utils">
+      <button type="button" className="secondary small" onClick={() => void copyMarkdown()}>
+        {copiedMd ? (lang === "fr" ? "Copié ✓" : "Copied ✓") : lang === "fr" ? "Copier MD" : "Copy MD"}
+      </button>
+      {!isPdf && (
+        <button type="button" className="secondary small" disabled={sharing} onClick={() => void shareBrief()}>
+          {shareMsg || (lang === "fr" ? "Partager" : "Share")}
+        </button>
+      )}
+    </span>
+  );
 }
 
 /** Shared body used both inline and inside the Gallery summary modal. */
@@ -29,9 +93,10 @@ export function AnalysisBody({
 }) {
   const { t, lang } = useI18n();
   const isPdf = link.source_type === "pdf";
+  const isWeb = link.source_type === "web";
   const label =
     link.analysis_status === "none" ? t("analyze") : link.analysis_status === "error" ? t("retry") : t("reanalyze");
-  const button = (isAdmin || isPdf || link.analysis_status !== "done") && (
+  const button = (isAdmin || isPdf || isWeb || link.analysis_status !== "done") && (
     <button type="button" className="secondary small" onClick={onReanalyze} disabled={analyzing}>
       {analyzing ? t("analysing") : label}
     </button>
@@ -57,8 +122,11 @@ export function AnalysisBody({
       {isPdf && link.document && <PdfNotes doc={link.document} analysed={!!link.analysis} />}
       {link.analysis ? (
         <>
-          <div className="muted small-text analysis-meta">
-            {link.analysis.model} · {new Date(link.analysis.generated_at).toLocaleString(lang)}
+          <div className="analysis-meta-row">
+            <span className="muted small-text">
+              {link.analysis.model} · {new Date(link.analysis.generated_at).toLocaleString(lang)}
+            </span>
+            <SummaryUtilityButtons link={link} />
           </div>
           {link.analysis.sections.map((section) => (
             <section key={section.prompt_id} className="analysis-section">
@@ -83,17 +151,16 @@ export function AnalysisBody({
 }
 
 /**
- * Calm, unobtrusive summary disclosure for YouTube links and PDFs.
- * Replaces the bright green pill with a subtle status dot + clean toggle.
+ * Calm, unobtrusive summary disclosure for YouTube, PDF, and Web article links.
  */
 export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze, isAdmin, compact, onOpenModal }: Props) {
   const { t, lang } = useI18n();
   const isPdf = link.source_type === "pdf";
-  if (!isPdf && !link.video_id && !isYouTubeUrl(link.url) && link.analysis_status === "none") return null;
+  const isWeb = link.source_type === "web";
 
   const label =
     link.analysis_status === "none" ? t("analyze") : link.analysis_status === "error" ? t("retry") : t("reanalyze");
-  const button = (isAdmin || isPdf || link.analysis_status !== "done") && (
+  const button = (isAdmin || isPdf || isWeb || link.analysis_status !== "done") && (
     <button type="button" className="secondary small" onClick={onReanalyze} disabled={analyzing}>
       {analyzing ? t("analysing") : label}
     </button>
@@ -109,7 +176,6 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
     );
   }
 
-  // Gallery compact footer trigger (opens clean centered modal)
   if (compact && onOpenModal) {
     if (link.analysis) {
       return (
@@ -145,7 +211,7 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
       <>
         {errorRow || (
           <div className="analysis analysis-row">
-            <span className="status-label">{t("notAnalysed")}</span>
+            <span className="status-label">{isWeb ? (lang === "fr" ? "Article web" : "Web article") : t("notAnalysed")}</span>
             {button}
           </div>
         )}
@@ -167,6 +233,10 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
             {analysis.model} · {new Date(analysis.generated_at).toLocaleString(lang)}
           </span>
         </summary>
+        <div className="analysis-inline-utils">
+          <SummaryUtilityButtons link={link} />
+          {!errorRow && button}
+        </div>
         {analysis.sections.map((section) => (
           <section key={section.prompt_id} className="analysis-section">
             <h3>{section.title}</h3>
@@ -175,7 +245,6 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
             </div>
           </section>
         ))}
-        {!errorRow && button}
       </details>
     </>
   );

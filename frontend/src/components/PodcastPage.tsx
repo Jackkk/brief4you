@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiUrl, podcastQueueApi, podcastsApi, projectsApi } from "../api";
+import { apiUrl, podcastQueueApi, podcastsApi, projectsApi, rssApi, type RssConfig } from "../api";
 import { useI18n, type Language, type Translate } from "../i18n";
 import type {
   Link, Podcast, PodcastEstimate, PodcastOptions, PodcastProvider, PodcastQueue, PodcastRequest, PodcastStyle,
@@ -11,6 +11,89 @@ interface Props {
   defaultLanguage: Language;
   onQueueChange?: (linkIds: number[]) => void;
   onError: (err: unknown) => void;
+}
+
+function RssFeedCard({ onError }: { onError: (err: unknown) => void }) {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const [rss, setRss] = useState<RssConfig | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    rssApi.get().then(setRss).catch(() => undefined);
+  }, []);
+
+  const enableOrRotate = async () => {
+    setBusy(true);
+    try {
+      setRss(await rssApi.enableOrRotate());
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disable = async () => {
+    setBusy(true);
+    try {
+      await rssApi.disable();
+      setRss({ enabled: false, feed_url: null });
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = async () => {
+    if (!rss?.feed_url) return;
+    try {
+      await navigator.clipboard.writeText(rss.feed_url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      window.prompt(fr ? "URL du flux RSS privé" : "Private RSS feed URL", rss.feed_url);
+    }
+  };
+
+  return (
+    <section className="card rss-card">
+      <div className="rss-card-head">
+        <div>
+          <h3 className="rss-card-title">{fr ? "Flux RSS privé (Apple Podcasts / CarPlay)" : "Private Podcast RSS Feed"}</h3>
+          <p className="muted small-text" style={{ margin: "2px 0 0" }}>
+            {fr
+              ? "Ajoutez cette URL secrète dans Apple Podcasts, Overcast ou Pocket Casts pour écouter vos épisodes partout, y compris dans CarPlay."
+              : "Paste this secret URL into Apple Podcasts, Overcast, or Pocket Casts to listen anywhere—including CarPlay."}
+          </p>
+        </div>
+        {!rss?.enabled && (
+          <button type="button" className="small" disabled={busy} onClick={() => void enableOrRotate()}>
+            {fr ? "Activer le flux RSS" : "Enable RSS feed"}
+          </button>
+        )}
+      </div>
+
+      {rss?.enabled && rss.feed_url && (
+        <div className="rss-card-body">
+          <input type="text" readOnly value={rss.feed_url} aria-label="Private RSS feed URL" />
+          <div className="rss-actions">
+            <button type="button" className="small" onClick={() => void copy()}>
+              {copied ? (fr ? "Copié ✓" : "Copied ✓") : fr ? "Copier l'URL" : "Copy URL"}
+            </button>
+            <button type="button" className="secondary small" disabled={busy} onClick={() => void enableOrRotate()}>
+              {fr ? "Régénérer" : "Rotate"}
+            </button>
+            <button type="button" className="danger small" disabled={busy} onClick={() => void disable()}>
+              {fr ? "Révoquer" : "Revoke"}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
 }
 
 const PROVIDERS: PodcastProvider[] = ["google", "fish"];
@@ -204,6 +287,8 @@ export default function PodcastPage({ projects, defaultLanguage, onQueueChange, 
           )}
         </section>
       )}
+
+      <RssFeedCard onError={onError} />
 
       <h2 className="podcast-heading">{project ? t("podcastsOfProject") : t("yourPodcasts")}</h2>
       {podcasts === null ? (

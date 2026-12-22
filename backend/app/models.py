@@ -194,6 +194,9 @@ class Link(Base):
         lazy="selectin",
     )
 
+    # Set in memory for web links (fetched from WebAnalysis) without touching YouTube's video_id.
+    web_analysis_row = None  # type: Optional["WebAnalysis"]
+
     # Public facts about the video (thumbnail, length). Read-only from here.
     video_meta: Mapped[Optional[VideoMeta]] = relationship(
         primaryjoin=lambda: foreign(Link.video_id) == VideoMeta.video_id,
@@ -232,6 +235,8 @@ class Link(Base):
             return "error"
         if self.kind == "pdf":
             return self.document.analysis_status if self.document else "none"
+        if not self.video_id:
+            return self.web_analysis_row.status if self.web_analysis_row else "none"
         return self.shared_analysis.status if self.shared_analysis else "none"
 
     @property
@@ -240,12 +245,20 @@ class Link(Base):
             return self.request_error
         if self.kind == "pdf":
             return self.document.analysis_error if self.document else None
+        if not self.video_id:
+            return self.web_analysis_row.error if self.web_analysis_row else None
         return self.shared_analysis.error if self.shared_analysis else None
 
     @property
     def analysis(self) -> Optional[dict]:
         if self.kind == "pdf":
             return self.document.analysis if self.document else None
+        if not self.video_id:
+            row = self.web_analysis_row
+            if row is None or not row.model:
+                return None
+            return {"model": row.model, "generated_at": row.generated_at, "language": row.language,
+                    "sections": row.sections or []}
         row = self.shared_analysis
         # Also returned when the latest re-analysis failed: the previous good result is kept.
         if row is None or not row.model:
@@ -571,3 +584,45 @@ class UsageEvent(Base):
     volume_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cost_micros: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     cached: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class WebArticle(Base):
+    """Extracted readable text of a public web article/blog page, cached by URL hash."""
+
+    __tablename__ = "web_articles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    url_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    text: Mapped[str] = mapped_column(Text, nullable=False, deferred=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class WebAnalysis(Base):
+    """Shared AI analysis of a public web article in one language (separate from YouTube VideoAnalysis)."""
+
+    __tablename__ = "web_analyses"
+    __table_args__ = (UniqueConstraint("url_hash", "language", "prompt_set", name="uq_web_analysis"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    url_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    language: Mapped[str] = mapped_column(String(5), nullable=False)
+    prompt_set: Mapped[str] = mapped_column(String(80), nullable=False, default=STANDARD)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    sections: Mapped[List[dict]] = mapped_column(JSON, default=list, nullable=False)
+
+
+class SharedBrief(Base):
+    """Unlisted read-only share link (/s/<slug>) for a YouTube video or web article brief."""
+
+    __tablename__ = "shared_briefs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("links.id", ondelete="CASCADE"), nullable=False, unique=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from .analysis import ensure_analysis
+from .analysis import attach_web_analyses, ensure_analysis, ensure_web_analysis
 from . import chapters, documents, video_meta
 from .auth import current_user, require_admin
 from .auth_routes import me_out
@@ -67,6 +67,7 @@ def list_links(background: BackgroundTasks, limit: Optional[int] = Query(default
     if limit is not None:
         query = query.limit(limit)
     links = db.scalars(query).all()
+    attach_web_analyses(db, links)
     _fill_thumbnails(background, links)
     return links
 
@@ -93,6 +94,7 @@ def lookup_link(url: str = Query(min_length=1, max_length=MAX_URL_LENGTH),
                           .order_by(Link.id.desc()).limit(1)).first()
     if link is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Link not found")
+    attach_web_analyses(db, [link])
     return link
 
 
@@ -131,7 +133,9 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
 
 @router.get("/links/{link_id}", response_model=LinkOut, tags=["links"])
 def get_link(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return _get_or_404(db, user, link_id)
+    link = _get_or_404(db, user, link_id)
+    attach_web_analyses(db, [link])
+    return link
 
 
 @router.put("/links/{link_id}", response_model=LinkOut, tags=["links"])
@@ -178,7 +182,9 @@ def reanalyze_link(link_id: int, background: BackgroundTasks, user: User = Depen
         documents.analyze_document(db, link, user)
         return link
     if not link.video_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This link is not a YouTube video")
+        admin = is_admin(user)
+        ensure_web_analysis(db, link, user, force=admin)
+        return link
     admin = is_admin(user)
     if not admin and link.analysis_status == "done":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,

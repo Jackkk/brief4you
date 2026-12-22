@@ -174,6 +174,8 @@ export default function LinkList(props: Props) {
   const [summaryModalId, setSummaryModalId] = useState<number | null>(null);
   const [analyzingIds, setAnalyzingIds] = useState<Set<number>>(new Set());
   const [viewingId, setViewingId] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"all" | "youtube" | "pdf" | "web" | "queue">("all");
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkProjectId, setBulkProjectId] = useState<string>("");
@@ -335,7 +337,33 @@ export default function LinkList(props: Props) {
   const viewingLink = viewingId !== null ? links.find((l) => l.id === viewingId) ?? null : null;
   const copyLabel = lang === "fr" ? "Copier le lien" : "Copy link";
   const copiedLabel = lang === "fr" ? "Lien copié" : "Copied";
-  const allSelected = links.length > 0 && selectedIds.size === links.length;
+
+  const q = query.trim().toLowerCase();
+  const visibleLinks = links.filter((link) => {
+    if (typeFilter === "youtube" && !link.video_id) return false;
+    if (typeFilter === "pdf" && link.source_type !== "pdf") return false;
+    if (typeFilter === "web" && link.source_type !== "web") return false;
+    if (typeFilter === "queue" && !props.queueIds?.includes(link.id)) return false;
+    if (!q) return true;
+    const hay = [
+      link.title ?? "",
+      link.url,
+      link.document?.filename ?? "",
+      ...link.project_ids.map((id) => projectName(id) ?? ""),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+
+  const allSelected = visibleLinks.length > 0 && visibleLinks.every((l) => selectedIds.has(l.id));
+  const filterChips: [typeof typeFilter, string][] = [
+    ["all", lang === "fr" ? "Tout" : "All"],
+    ["youtube", "YouTube"],
+    ["pdf", "PDF"],
+    ["web", "Web"],
+    ...(props.onToggleQueue ? ([["queue", lang === "fr" ? "Podcast" : "Queue"]] as [typeof typeFilter, string][]) : []),
+  ];
 
   return (
     <>
@@ -369,6 +397,35 @@ export default function LinkList(props: Props) {
           </div>
         </div>
 
+        <div className="library-filter-row">
+          <div className="library-search">
+            <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+              <circle cx={11} cy={11} r={7} />
+              <line x1={20} y1={20} x2={16.2} y2={16.2} />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={lang === "fr" ? "Rechercher titre, PDF, projet…" : "Search title, PDF, project…"}
+              aria-label={lang === "fr" ? "Rechercher dans la bibliothèque" : "Search library"}
+            />
+          </div>
+          <div className="filter-chips" role="group" aria-label={lang === "fr" ? "Filtrer" : "Filter"}>
+            {filterChips.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={typeFilter === value ? "chip on" : "chip"}
+                aria-pressed={typeFilter === value}
+                onClick={() => setTypeFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {selectMode && (
           <div className="bulk-bar">
             <button
@@ -376,7 +433,7 @@ export default function LinkList(props: Props) {
               className="secondary small"
               disabled={bulkBusy}
               onClick={() =>
-                setSelectedIds(allSelected ? new Set() : new Set(links.map((l) => l.id)))
+                setSelectedIds(allSelected ? new Set() : new Set(visibleLinks.map((l) => l.id)))
               }
             >
               {allSelected
@@ -474,8 +531,11 @@ export default function LinkList(props: Props) {
         )}
       </div>
 
+      {visibleLinks.length === 0 ? (
+        <p className="muted">{lang === "fr" ? "Aucun résultat pour ce filtre." : "No items match your filter."}</p>
+      ) : (
       <ul className={`link-list view-${view}`} style={style}>
-        {links.map((link) => {
+        {visibleLinks.map((link) => {
           const shareUrl = copyableUrl(link);
           const inQueue = props.queueIds?.includes(link.id) ?? false;
           const isPdf = link.source_type === "pdf";
@@ -766,6 +826,7 @@ export default function LinkList(props: Props) {
           );
         })}
       </ul>
+      )}
 
       {/* Centered Video / PDF Overlay Viewer */}
       {viewingLink && (

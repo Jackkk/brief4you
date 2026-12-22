@@ -160,7 +160,8 @@ def test_reanalyze_uses_current_prompts(client, fake_ai):
 
 def test_reanalyze_errors(client):
     other = create(client, url="https://example.com").json()
-    assert client.post(f"/api/links/{other['id']}/analyze", headers=AUTH).status_code == 400
+    # Ordinary web links are now supported via article extraction (returns 200 with status done/error).
+    assert client.post(f"/api/links/{other['id']}/analyze", headers=AUTH).status_code == 200
     assert client.post("/api/links/9999/analyze", headers=AUTH).status_code == 404
     assert client.post(f"/api/links/{other['id']}/analyze", headers=ANON).status_code == 401
 

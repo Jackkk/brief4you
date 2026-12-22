@@ -12,6 +12,7 @@ import MobileLogin from "./components/MobileLogin";
 import PodcastPage from "./components/PodcastPage";
 import ProfilePage from "./components/ProfilePage";
 import ProjectsPage from "./components/ProjectsPage";
+import SharedBriefPage from "./components/SharedBriefPage";
 import SignIn from "./components/SignIn";
 
 export default function App() {
@@ -21,6 +22,8 @@ export default function App() {
   // Public pages, no sign-in needed (linked from Google's consent screen).
   if (path === "/privacy") return <LegalPage kind="privacy" />;
   if (path === "/terms") return <LegalPage kind="terms" />;
+  // Public unlisted shareable video/web brief (/s/<slug>).
+  if (path.startsWith("/s/") && path.length > 3) return <SharedBriefPage slug={path.slice(3)} />;
   return <LinksApp />;
 }
 
@@ -287,11 +290,26 @@ function LinksApp() {
             {(page === "links" || page === "projects") && (
               <button
                 type="button"
-                className="app-btn-ghost"
+                className={loading ? "app-icon-btn spinning" : "app-icon-btn"}
                 onClick={() => void load()}
                 disabled={loading}
+                aria-label={loading ? t("loading") : t("refresh")}
+                title={loading ? t("loading") : t("refresh")}
               >
-                {loading ? t("loading") : t("refresh")}
+                <svg
+                  width={17}
+                  height={17}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
+                </svg>
               </button>
             )}
 

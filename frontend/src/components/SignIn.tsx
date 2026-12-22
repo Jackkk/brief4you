@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { demoBriefApi, type DemoBriefData } from "../api";
 import { signInWithGoogle } from "../auth";
 import { useI18n, type Language } from "../i18n";
+import { formatTime } from "./ChapterPanel";
 import { LegalFooter } from "./LegalPage";
 import "./landing.css";
 
@@ -234,6 +236,18 @@ export default function SignIn({ message }: Props) {
   const [authMode, setAuthMode] = useState<AuthMode>("signin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [demo, setDemo] = useState<DemoBriefData | null>(null);
+
+  // Silently wake up Render free tier and load a cached real demo brief (zero LLM cost).
+  useEffect(() => {
+    fetch("/health").catch(() => undefined);
+    demoBriefApi
+      .get()
+      .then((res) => {
+        if (res?.available && res.chapters && res.chapters.length > 0) setDemo(res);
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -261,7 +275,22 @@ export default function SignIn({ message }: Props) {
     }
   };
 
-  const activeChapter = CHAPTERS.find((ch) => ch.id === activeChapterId) ?? CHAPTERS[1];
+  const demoChapters =
+    demo?.chapters && demo.chapters.length > 0
+      ? demo.chapters.map((ch, idx) => ({
+          id: `demo-${idx}`,
+          time: formatTime(ch.start_seconds),
+          fullTime: `${formatTime(ch.start_seconds)}${demo.duration_seconds ? ` / ${formatTime(demo.duration_seconds)}` : ""}`,
+          progress: demo.duration_seconds
+            ? Math.min(96, Math.max(4, Math.round((ch.start_seconds / demo.duration_seconds) * 100)))
+            : (idx + 1) * 20,
+          label: ch.title,
+        }))
+      : null;
+
+  const activeChapter = demoChapters
+    ? demoChapters.find((ch) => ch.id === activeChapterId) ?? demoChapters[0]
+    : CHAPTERS.find((ch) => ch.id === activeChapterId) ?? CHAPTERS[1];
   const checkedItems = MIXER_ITEMS.filter((item) => selectedMixer[item.id]);
   const totalMins = checkedItems.reduce((sum, item) => sum + item.mins, 0);
   const podStyleLabel = podStyle === "two_hosts" ? c.styleTwo : c.styleNarrator;
@@ -400,7 +429,9 @@ export default function SignIn({ message }: Props) {
                     <span>{c.tabPodcast}</span>
                   </button>
                 </div>
-                <span className="lp-sample-tag">{c.sampleLabel}</span>
+                <span className="lp-sample-tag">
+                  {demoChapters ? (lang === "fr" ? "Exemple réel en cache" : "Live cached brief") : c.sampleLabel}
+                </span>
               </div>
 
               {previewTab === "video" && (
@@ -415,8 +446,8 @@ export default function SignIn({ message }: Props) {
                     </div>
                   </div>
                   <ul className="lp-chapter-list">
-                    {CHAPTERS.map((ch) => {
-                      const active = ch.id === activeChapterId;
+                    {(demoChapters ?? CHAPTERS.map((ch) => ({ ...ch, label: c[ch.id] }))).map((ch) => {
+                      const active = ch.id === activeChapter.id;
                       return (
                         <li key={ch.id}>
                           <button
@@ -426,7 +457,7 @@ export default function SignIn({ message }: Props) {
                             onClick={() => setActiveChapterId(ch.id)}
                           >
                             <span className="lp-chapter-ts lp-tabular">{ch.time}</span>
-                            <span className="lp-chapter-name">{c[ch.id]}</span>
+                            <span className="lp-chapter-name">{ch.label}</span>
                             {active && <span className="lp-chapter-state">{c.chActive}</span>}
                           </button>
                         </li>
@@ -678,8 +709,47 @@ export default function SignIn({ message }: Props) {
               <article className="lp-surface-item">
                 <h3>{c.surfChromeTitle}</h3>
                 <p>{c.surfChromeDesc}</p>
+                <a className="lp-btn lp-btn-primary lp-ext-download" href="/downloads/brief4you-chrome-extension.zip" download>
+                  {lang === "fr" ? "Télécharger l'extension (.zip)" : "Download extension (.zip)"}
+                </a>
                 <span className="lp-surface-tag">{c.surfChromeTag}</span>
               </article>
+            </div>
+
+            <div className="lp-ext-guide">
+              <div>
+                <h3>{lang === "fr" ? "Comment installer l'extension Chrome" : "How to install the Chrome extension"}</h3>
+                <p className="lp-ext-sub">
+                  {lang === "fr"
+                    ? "En attendant la publication sur le Chrome Web Store, l'installation manuelle prend moins d'une minute."
+                    : "Takes under a minute using Chrome's built-in Developer mode."}
+                </p>
+              </div>
+              <ol className="lp-ext-steps">
+                <li>
+                  <strong>{lang === "fr" ? "Téléchargez & dézippez" : "Download & unzip"}</strong> —{" "}
+                  {lang === "fr"
+                    ? "placez le dossier extrait dans un répertoire local fixe (hors OneDrive / iCloud pour éviter les conflits de synchronisation)."
+                    : "extract the zip to a permanent local folder (outside OneDrive / iCloud to avoid sync conflicts)."}
+                </li>
+                <li>
+                  <strong>{lang === "fr" ? "Ouvrez Chrome" : "Open Chrome extensions"}</strong> —{" "}
+                  {lang === "fr" ? "allez sur " : "navigate to "}
+                  <code>chrome://extensions</code>
+                </li>
+                <li>
+                  <strong>{lang === "fr" ? "Activez le mode développeur" : "Enable Developer mode"}</strong> —{" "}
+                  {lang === "fr"
+                    ? "interrupteur en haut à droite de la page."
+                    : "toggle the switch in the top-right corner."}
+                </li>
+                <li>
+                  <strong>{lang === "fr" ? "Chargez l'extension" : "Load unpacked"}</strong> —{" "}
+                  {lang === "fr"
+                    ? "cliquez sur « Charger l'extension non empaquetée » et sélectionnez le dossier dézippé (contenant manifest.json)."
+                    : "click “Load unpacked” and select the unzipped folder containing manifest.json."}
+                </li>
+              </ol>
             </div>
           </div>
         </section>
