@@ -10,9 +10,11 @@ struct SignInView: View {
             VStack(spacing: 24) {
                 VStack(spacing: 12) {
                     HStack(spacing: 10) {
-                        Image(systemName: "sparkles.rectangle.stack.fill")
-                            .font(.title2)
-                            .foregroundStyle(Theme.accent)
+                        Image("BrandMark")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 30, height: 30)
+                            .clipShape(RoundedRectangle(cornerRadius: 7))
                         Text(verbatim: "Brief4you")
                             .font(.title2.bold())
                             .foregroundStyle(Theme.text)
