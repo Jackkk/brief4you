@@ -145,18 +145,16 @@ struct LinkCollection: View {
     }
 
     private var list: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(links.enumerated()), id: \.element.id) { index, link in
-                if index > 0 {
-                    Divider().overlay(Theme.border)
-                }
+        LazyVStack(spacing: 12) {
+            ForEach(links) { link in
                 LinkRow(link: link, library: library, project: project,
                         style: library.layout == .thumbnails ? .thumbnails(thumbnailWidth) : .list)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.border, lineWidth: 1))
+                    .shadow(color: Color.black.opacity(0.04), radius: 6, x: 0, y: 2)
             }
         }
-        .background(.white, in: RoundedRectangle(cornerRadius: 12))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
     }
 
     /// As many columns as fit (each at least the administrator's card width), at least one.
@@ -168,8 +166,10 @@ struct LinkCollection: View {
         return LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
             ForEach(links) { link in
                 LinkRow(link: link, library: library, project: project, style: .gallery)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
+                    .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.border, lineWidth: 1))
+                    .shadow(color: Color.black.opacity(0.04), radius: 6, x: 0, y: 2)
             }
         }
         .accessibilityIdentifier("gallery")
@@ -211,6 +211,7 @@ struct LinkRow: View {
             if style == .gallery {
                 MediaThumbnail(link: link, size: .large) { library.open(link) }
             }
+            // Full width for the document title (no action buttons crowding the right edge).
             HStack(alignment: .top, spacing: 12) {
                 if case .thumbnails(let width) = style {
                     MediaThumbnail(link: link, size: .small) { library.open(link) }
@@ -221,30 +222,17 @@ struct LinkRow: View {
                 }
                 details
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if style == .list {
-                    HStack(spacing: 6) {
-                        copyLinkButton
-                        actionButton
-                    }
-                }
             }
 
-            if style == .list {
+            // Secondary row: project tags on the left, compact icon actions on the right.
+            HStack(alignment: .center, spacing: 8) {
                 if project == nil {
                     projectTags
-                }
-            } else if project == nil {
-                HStack(alignment: .top, spacing: 8) {
-                    projectTags
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: 6) {
-                        copyLinkButton
-                        actionButton
-                    }
-                }
-            } else {
-                HStack(spacing: 6) {
+                } else {
                     Spacer()
+                }
+                HStack(spacing: 6) {
                     copyLinkButton
                     actionButton
                 }
@@ -346,8 +334,8 @@ struct LinkRow: View {
                 Image(systemName: copiedLink ? "checkmark" : "link")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(copiedLink ? Theme.success : Theme.muted)
-                    .frame(width: 30, height: 30)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 8))
+                    .frame(width: 32, height: 32)
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(copiedLink ? Theme.success.opacity(0.4) : Theme.border))
             }
             .buttonStyle(.plain)
@@ -358,19 +346,37 @@ struct LinkRow: View {
     @ViewBuilder
     private var actionButton: some View {
         if let project {
-            Button(L("Remove")) {
+            Button {
                 Task { await model.projects.remove(link, from: project, model) }
+            } label: {
+                Image(systemName: "folder.badge.minus")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 32, height: 32)
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
             }
-            .buttonStyle(.web(.secondary, small: true))
+            .buttonStyle(.plain)
             .disabled(model.projects.isBusy)
+            .accessibilityLabel(L("Remove"))
             .accessibilityIdentifier("removeFromProject")
         } else {
-            Button(L("Delete")) { confirmDelete = true }
-                .buttonStyle(.web(.danger, small: true))
+            Button {
+                confirmDelete = true
+            } label: {
+                Image(systemName: "trash")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.danger)
+                    .frame(width: 32, height: 32)
+                    .background(Theme.dangerBackground.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.danger.opacity(0.25)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("Delete"))
         }
     }
 
-    /// The link's projects as small tags, and a button to change them.
+    /// The link's projects as small tags, and a compact folder icon button to change them.
     private var projectTags: some View {
         FlowLayout(spacing: 6) {
             ForEach(link.projectIDs, id: \.self) { id in
@@ -381,12 +387,14 @@ struct LinkRow: View {
             Button {
                 isEditingProjects = true
             } label: {
-                Label(link.projectIDs.isEmpty ? L("Add to a project") : L("Edit projects"), systemImage: "folder.badge.plus")
-                    .font(.caption.weight(.medium))
+                Image(systemName: "folder.badge.plus")
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.accent)
-                    .padding(.vertical, 3)
+                    .frame(width: 30, height: 26)
+                    .background(Theme.accentSoft, in: Capsule())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(link.projectIDs.isEmpty ? L("Add to a project") : L("Edit projects"))
             .accessibilityIdentifier("editProjects")
         }
     }

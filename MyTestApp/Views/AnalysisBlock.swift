@@ -100,73 +100,121 @@ struct AnalysisBlock: View {
     }
 
     private func analysisView(_ analysis: SavedLink.Analysis) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.muted)
-                        .frame(width: 12)
-                    Badge(text: L("AI analysis"), kind: .success)
-                    Text(meta(analysis))
-                        .font(.caption)
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isExpanded ? .white : Theme.violet)
+                        .frame(width: 28, height: 28)
+                        .background(isExpanded ? Theme.violet : Theme.violetBackground, in: RoundedRectangle(cornerRadius: 8))
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L("AI Summary"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                        Text(meta(analysis))
+                            .font(.caption2)
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Theme.violet)
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(
+                    isExpanded ? Theme.violetBackground : Theme.background,
+                    in: RoundedRectangle(cornerRadius: 10)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(isExpanded ? Theme.violet.opacity(0.35) : Theme.border)
+                )
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("analysisToggle")
 
             if isExpanded {
-                ForEach(Array(analysis.sections.enumerated()), id: \.offset) { _, section in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(section.title)
-                            .font(.headline)
-                        MarkdownText(section.content)
-                    }
-                    .padding(.top, 10)
-                }
-                if link.analysisStatus != .error && canForceAnalysis {
-                    analyzeButton
-                        .padding(.top, 12)
-                }
-                HStack(spacing: 8) {
-                    Button {
-                        copyMarkdown(analysis)
-                    } label: {
-                        Label(copiedMarkdown ? L("Copied") : L("Copy Markdown"), systemImage: copiedMarkdown ? "checkmark" : "doc.on.doc")
-                    }
-                    .buttonStyle(.web(.secondary, small: true))
-
-                    if !link.isPDF {
-                        Button {
-                            Task { await shareBrief() }
-                        } label: {
-                            HStack(spacing: 4) {
-                                if isSharing {
-                                    ProgressView().scaleEffect(0.7)
-                                } else {
-                                    Image(systemName: shareFeedback != nil ? "checkmark" : "link")
-                                }
-                                Text(shareFeedback ?? L("Share brief"))
-                            }
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(analysis.sections.enumerated()), id: \.offset) { index, section in
+                        if index > 0 {
+                            Divider().overlay(Theme.border)
                         }
-                        .buttonStyle(.web(.secondary, small: true))
-                        .disabled(isSharing)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(section.title)
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(Theme.text)
+                            MarkdownText(section.content)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        Button {
+                            copyMarkdown(analysis)
+                        } label: {
+                            Image(systemName: copiedMarkdown ? "checkmark" : "doc.on.doc")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(copiedMarkdown ? Theme.success : Theme.text)
+                                .frame(width: 32, height: 32)
+                                .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(copiedMarkdown ? Theme.success.opacity(0.4) : Theme.border))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(copiedMarkdown ? L("Copied") : L("Copy Markdown"))
+
+                        if !link.isPDF {
+                            Button {
+                                Task { await shareBrief() }
+                            } label: {
+                                Group {
+                                    if isSharing {
+                                        ProgressView().scaleEffect(0.7)
+                                    } else {
+                                        Image(systemName: shareFeedback != nil ? "checkmark" : "square.and.arrow.up")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(shareFeedback != nil ? Theme.success : Theme.accent)
+                                    }
+                                }
+                                .frame(width: 32, height: 32)
+                                .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.accent.opacity(0.25)))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isSharing)
+                            .accessibilityLabel(shareFeedback ?? L("Share brief"))
+                        }
+
+                        if link.analysisStatus != .error && canForceAnalysis {
+                            Button(action: onAnalyze) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.muted)
+                                    .frame(width: 32, height: 32)
+                                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isAnalyzing)
+                            .accessibilityLabel(L("Re-analyze"))
+                        }
+                    }
+                    .padding(.top, 4)
+
+                    if let shareError {
+                        Text(shareError)
+                            .font(.caption)
+                            .foregroundStyle(Theme.danger)
                     }
                 }
-                .padding(.top, 10)
-
-                if let shareError {
-                    Text(shareError)
-                        .font(.caption)
-                        .foregroundStyle(Theme.danger)
-                        .padding(.top, 4)
-                }
+                .padding(.top, 6)
             }
         }
     }
