@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "build:extension": "tsc -p tsconfig.extension.json && vite build -c vite.extension.config.ts && EXT_PART=content vite build -c vite.extension.config.ts"
+    "build:extension": "tsc -p tsconfig.extension.json && vite build -c vite.extension.config.ts && EXT_PART=content vite build -c vite.extension.config.ts",
+    "build:extension:store": "tsc -p tsconfig.extension.json && EXT_STORE=1 vite build -c vite.extension.config.ts && EXT_STORE=1 EXT_PART=content vite build -c vite.extension.config.ts"
   },
   "dependencies": {
     "@neon/auth": "^0.8.2",

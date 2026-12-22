@@ -10,6 +10,7 @@ import { appVersion, buildCommit } from "./build-info.ts";
 // The server the extension talks to. Override with VITE_EXTENSION_BACKEND=http://localhost:8000 to test locally.
 const backend = (process.env.VITE_EXTENSION_BACKEND || "https://links-app-m5g7.onrender.com").replace(/\/+$/, "");
 const contentPass = process.env.EXT_PART === "content";
+const storeBuild = process.env.EXT_STORE === "1";
 
 // Chrome wants a plain "1.2.3" version.
 const chromeVersion = /^\d+(\.\d+){0,3}$/.test(appVersion()) ? appVersion() : "0.0.0";
@@ -18,10 +19,17 @@ function manifest(): Plugin {
   return {
     name: "brief4you-manifest",
     generateBundle() {
-      const text = readFileSync(new URL("./extension/manifest.json", import.meta.url), "utf8")
+      const raw = readFileSync(new URL("./extension/manifest.json", import.meta.url), "utf8")
         .replace("__VERSION__", chromeVersion)
         .replace("__BACKEND__", backend);
-      this.emitFile({ type: "asset", fileName: "manifest.json", source: text });
+      let source = raw;
+      if (storeBuild) {
+        // Chrome Web Store forbids the `key` field (it assigns and signs its own key).
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        delete parsed.key;
+        source = `${JSON.stringify(parsed, null, 2)}\n`;
+      }
+      this.emitFile({ type: "asset", fileName: "manifest.json", source });
     },
   };
 }
