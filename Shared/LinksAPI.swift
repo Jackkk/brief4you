@@ -221,6 +221,110 @@ nonisolated enum LinksAPI {
         _ = try await send("DELETE", "/api/podcasts/rss-config")
     }
 
+    // MARK: - RSS Feed Reader, Podcast Schedules & Messages
+
+    struct FeedCreateBody: Encodable, Sendable {
+        let url: String
+        var title: String?
+        var project_ids: [Int]?
+        var priority_weight: Int = 2
+    }
+
+    struct FeedUpdateBody: Encodable, Sendable {
+        var title: String?
+        var enabled: Bool?
+        var priority_weight: Int?
+        var project_ids: [Int]?
+    }
+
+    struct PollResult: Decodable, Sendable {
+        let new_posts: Int
+    }
+
+    struct ScheduleRunResult: Decodable, Sendable {
+        let created_podcast_ids: [Int]
+        let skipped_reason: String?
+    }
+
+    static func discoverFeeds(url: String) async throws -> [RssDiscoveredFeed] {
+        try decode(await send("POST", "/api/rss/discover", body: ["url": url]))
+    }
+
+    static func rssFeeds(projectID: String? = nil) async throws -> [RssFeed] {
+        if let projectID, let pid = Int(projectID) {
+            return try decode(await send("GET", "/api/rss/feeds?project_id=\(pid)"))
+        }
+        return try decode(await send("GET", "/api/rss/feeds"))
+    }
+
+    static func createRssFeed(url: String, title: String? = nil, projectIDs: [String] = [], priorityWeight: Int = 2) async throws -> RssFeed {
+        let pids = projectIDs.compactMap(Int.init)
+        return try decode(await send("POST", "/api/rss/feeds", body: FeedCreateBody(
+            url: url, title: title, project_ids: pids, priority_weight: priorityWeight
+        )))
+    }
+
+    static func updateRssFeed(id: Int, title: String? = nil, enabled: Bool? = nil, priorityWeight: Int? = nil, projectIDs: [String]? = nil) async throws -> RssFeed {
+        let pids = projectIDs?.compactMap(Int.init)
+        return try decode(await send("PATCH", "/api/rss/feeds/\(id)", body: FeedUpdateBody(
+            title: title, enabled: enabled, priority_weight: priorityWeight, project_ids: pids
+        )))
+    }
+
+    static func deleteRssFeed(id: Int) async throws {
+        _ = try await send("DELETE", "/api/rss/feeds/\(id)")
+    }
+
+    static func pollAllRssFeeds() async throws -> PollResult {
+        try decode(await send("POST", "/api/rss/feeds/poll"))
+    }
+
+    static func pollRssFeed(id: Int) async throws -> PollResult {
+        try decode(await send("POST", "/api/rss/feeds/\(id)/poll"))
+    }
+
+    static func rssPosts(feedID: Int? = nil, limit: Int = 150) async throws -> [RssPostHeader] {
+        var path = "/api/rss/posts?limit=\(limit)"
+        if let feedID { path += "&feed_id=\(feedID)" }
+        return try decode(await send("GET", path))
+    }
+
+    static func rssPost(id: Int) async throws -> RssPostDetail {
+        try decode(await send("GET", "/api/rss/posts/\(id)"))
+    }
+
+    static func summarizeRssPost(id: Int) async throws -> RssPostDetail {
+        try decode(await send("POST", "/api/rss/posts/\(id)/summarize"))
+    }
+
+    static func podcastSchedule() async throws -> PodcastScheduleConfig {
+        try decode(await send("GET", "/api/podcast-schedule"))
+    }
+
+    static func savePodcastSchedule(_ config: PodcastScheduleConfig) async throws -> PodcastScheduleConfig {
+        try decode(await send("PUT", "/api/podcast-schedule", body: config))
+    }
+
+    static func runPodcastScheduleNow() async throws -> ScheduleRunResult {
+        try decode(await send("POST", "/api/podcast-schedule/run-now"))
+    }
+
+    static func messages() async throws -> MessagesInbox {
+        try decode(await send("GET", "/api/messages"))
+    }
+
+    static func markMessageRead(id: Int) async throws {
+        _ = try await send("POST", "/api/messages/\(id)/read")
+    }
+
+    static func markAllMessagesRead() async throws {
+        _ = try await send("POST", "/api/messages/read-all")
+    }
+
+    static func deleteMessage(id: Int) async throws {
+        _ = try await send("DELETE", "/api/messages/\(id)")
+    }
+
     // MARK: - Plumbing
 
     static let session: URLSession = {

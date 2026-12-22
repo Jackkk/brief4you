@@ -34,16 +34,25 @@ struct ShareView: View {
     @State private var projectsMessage: String?
     @State private var newProjectName = ""
 
+    // Channel / RSS feed subscription mode (when sharing a YouTube channel or subscribing a site feed)
+    @State private var isChannelMode = false
+    @State private var discoveredFeed: RssDiscoveredFeed?
+    @State private var isDiscoveringFeed = false
+    @State private var isSubscribingFeed = false
+    @State private var subscribedFeed: RssFeed?
+    @State private var rssError: String?
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
+                    let isChannel = isChannelMode || (content?.url?.absoluteString.isYouTubeChannelURL ?? false)
                     let isYT = content?.url?.isYouTube ?? true
-                    Image(systemName: isYT ? "play.rectangle.fill" : "globe")
+                    Image(systemName: isChannel ? "dot.radiowaves.up.forward" : (isYT ? "play.rectangle.fill" : "globe"))
                         .font(.system(size: 56))
-                        .foregroundStyle(isYT ? .red : Color(hex: 0x0055EB))
+                        .foregroundStyle(isChannel ? Color(hex: 0x6D28FC) : (isYT ? .red : Color(hex: 0x0055EB)))
 
-                    Text(isYT ? L("Shared video") : L("Shared link"))
+                    Text(isChannel ? L("Channel / RSS Feed") : (isYT ? L("Shared video") : L("Shared link")))
                         .font(.headline)
 
                     if let content {
@@ -55,7 +64,11 @@ struct ShareView: View {
                             .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
 
                         if let url = content.url {
-                            saveSection(for: url)
+                            if isChannelMode || url.absoluteString.isYouTubeChannelURL {
+                                rssChannelSection(for: url)
+                            } else {
+                                saveSection(for: url)
+                            }
                         } else {
                             debugSection(content.debugLines)
                         }
@@ -84,7 +97,12 @@ struct ShareView: View {
             content = found
             if let url = found.url {
                 async let list: Void = loadProjects()
-                await save(url)
+                if url.absoluteString.isYouTubeChannelURL {
+                    isChannelMode = true
+                    await discoverChannelFeed(url)
+                } else {
+                    await save(url)
+                }
                 await list
             }
         }
@@ -160,6 +178,132 @@ struct ShareView: View {
                     projectsError = L("A project was deleted meanwhile, so nothing was added. Check your choice and try again.")
                 }
                 selectedProjects.formIntersection(remaining)
+            }
+        }
+    }
+
+    private func discoverChannelFeed(_ url: URL) async {
+        guard LinksAPI.hasCredentials else {
+            saveState = .signedOut
+            return
+        }
+        isDiscoveringFeed = true
+        rssError = nil
+        defer { isDiscoveringFeed = false }
+        do {
+            discoveredFeed = try await LinksAPI.discoverFeeds(url: url.absoluteString).first
+        } catch LinksAPI.APIError.signedOut {
+            saveState = .signedOut
+        } catch {
+            rssError = LinksAPI.message(for: error)
+        }
+    }
+
+    private func subscribeChannelFeed(_ url: URL) async {
+        guard LinksAPI.hasCredentials else {
+            saveState = .signedOut
+            return
+        }
+        isSubscribingFeed = true
+        rssError = nil
+        defer { isSubscribingFeed = false }
+        do {
+            let feed = try await LinksAPI.createRssFeed(
+                url: discoveredFeed?.feedURL ?? url.absoluteString,
+                title: discoveredFeed?.title,
+                projectIDs: Array(selectedProjects)
+            )
+            subscribedFeed = feed
+        } catch {
+            rssError = LinksAPI.message(for: error)
+        }
+    }
+
+    @ViewBuilder
+    private func rssChannelSection(for url: URL) -> some View {
+        if case .signedOut = saveState {
+            VStack(spacing: 10) {
+                Label(L("Open Brief4you to sign in."), systemImage: "person.crop.circle.badge.exclamationmark")
+                    .font(.headline)
+                Text(L("Sign in once with your Google account in the app, then share the channel again."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        } else if let feed = subscribedFeed {
+            VStack(spacing: 12) {
+                Label(L("Subscribed to “\(feed.title)” ✓"), systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(.green)
+                    .multilineTextAlignment(.center)
+                Text(L("New videos and posts from this feed will automatically arrive in Brief4you for your scheduled podcasts."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding()
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        } else {
+            VStack(spacing: 14) {
+                if isDiscoveringFeed {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text(L("Discovering RSS feed…"))
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                } else if let disc = discoveredFeed {
+                    VStack(spacing: 4) {
+                        Text(disc.title)
+                            .font(.headline)
+                        Text(L("\(disc.weekTotal) items published in the last 7 days"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L("Connect to projects (for podcasts)"))
+                        .font(.headline)
+                    if let projects {
+                        if !projects.isEmpty {
+                            ProjectChecklist(
+                                projects: projects,
+                                selection: $selectedProjects,
+                                locked: [],
+                                isDisabled: isUpdatingProjects || isSubscribingFeed
+                            )
+                        }
+                        NewProjectField(name: $newProjectName, isBusy: isUpdatingProjects || isSubscribingFeed) { name in
+                            await createProject(name)
+                        }
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .padding()
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+
+                if let rssError {
+                    Text(rssError)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+
+                Button {
+                    Task { await subscribeChannelFeed(url) }
+                } label: {
+                    HStack(spacing: 8) {
+                        if isSubscribingFeed { ProgressView().tint(.white) }
+                        Text(L("Subscribe to RSS feed"))
+                            .fontWeight(.semibold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(hex: 0x6D28FC))
+                .disabled(isSubscribingFeed || isDiscoveringFeed)
             }
         }
     }
@@ -264,6 +408,17 @@ struct ShareView: View {
 
             if let link {
                 projectsSection(link)
+            }
+
+            if let link, !link.isVideo, let pageURL = content?.url, pageURL.isWebURL {
+                Button {
+                    isChannelMode = true
+                    Task { await discoverChannelFeed(pageURL) }
+                } label: {
+                    Label(L("Follow this site's RSS feed instead"), systemImage: "dot.radiowaves.up.forward")
+                        .font(.footnote.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
             }
 
             if let link {

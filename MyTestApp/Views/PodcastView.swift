@@ -18,6 +18,9 @@ struct PodcastView: View {
             PodcastProjectView(project: project, podcasts: podcasts, library: library)
         } else {
             projectPicker
+            PodcastScheduleCardView(projects: projects.projects) {
+                await podcasts.load(model)
+            }
             PodcastList(title: L("Your podcasts"), items: podcasts.podcasts, podcasts: podcasts, showsProject: true)
             RssFeedCard()
         }

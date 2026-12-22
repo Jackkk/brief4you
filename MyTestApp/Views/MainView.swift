@@ -2,7 +2,7 @@ import SwiftUI
 
 /// "Brief4you" header with the tabs (Links | Projects | Podcast | Prompts | Profile), like the web app.
 struct MainView: View {
-    enum Page: Hashable { case links, projects, podcast, prompts, profile }
+    enum Page: Hashable { case links, rss, projects, podcast, prompts, messages, profile }
 
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -21,12 +21,16 @@ struct MainView: View {
                     switch page {
                     case .links:
                         LibraryView(library: model.library)
+                    case .rss:
+                        RssStreamView()
                     case .projects:
                         ProjectsView(projects: model.projects, library: model.library)
                     case .podcast:
                         PodcastView(podcasts: model.podcasts, projects: model.projects, library: model.library)
                     case .prompts:
                         PromptsView(prompts: model.prompts)
+                    case .messages:
+                        MessagesView()
                     case .profile:
                         ProfileView()
                     }
@@ -113,31 +117,61 @@ struct MainView: View {
     }
 
     private var profileButton: some View {
-        let isActive = page == .profile
-        return Button {
-            page = .profile
+        let isActive = page == .profile || page == .messages
+        let unread = model.rss.unreadCount
+        return Menu {
+            Button {
+                page = .messages
+            } label: {
+                Label(
+                    unread > 0 ? L("Messages (\(unread))") : L("Messages"),
+                    systemImage: unread > 0 ? "envelope.badge" : "envelope"
+                )
+            }
+            Button {
+                page = .profile
+            } label: {
+                Label(L("Profile"), systemImage: "person.crop.circle")
+            }
+            Divider()
+            Button(role: .destructive) {
+                Task { await model.signOut() }
+            } label: {
+                Label(L("Sign out"), systemImage: "rectangle.portrait.and.arrow.right")
+            }
         } label: {
-            Group {
-                if let me = model.me, let url = me.image.flatMap(URL.init(string:)) {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
+            ZStack(alignment: .topTrailing) {
+                Group {
+                    if let me = model.me, let url = me.image.flatMap(URL.init(string:)) {
+                        AsyncImage(url: url) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            userInitialOrIcon
+                        }
+                    } else {
                         userInitialOrIcon
                     }
-                } else {
-                    userInitialOrIcon
+                }
+                .frame(width: 32, height: 32)
+                .clipShape(Circle())
+                .overlay(
+                    Circle().stroke(isActive ? Theme.accent : Theme.border, lineWidth: isActive ? 2 : 1)
+                )
+
+                if unread > 0 {
+                    Text(unread > 99 ? "99+" : "\(unread)")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: 16, minHeight: 16)
+                        .background(Color(hex: 0xE11D48), in: Capsule())
+                        .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+                        .offset(x: 5, y: -4)
                 }
             }
-            .frame(width: 32, height: 32)
-            .clipShape(Circle())
-            .overlay(
-                Circle().stroke(isActive ? Theme.accent : Theme.border, lineWidth: isActive ? 2 : 1)
-            )
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(L("Profile"))
         .accessibilityIdentifier("tab-profile")
-        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -160,6 +194,7 @@ struct MainView: View {
     @ViewBuilder
     private func tabButtons(compact: Bool) -> some View {
         tab(L("Links"), .links, compact: compact)
+        tab(L("From my RSS"), .rss, compact: compact)
         tab(L("Projects"), .projects, compact: compact)
         tab(L("Podcast"), .podcast, compact: compact)
         if model.isAdmin {
@@ -184,14 +219,20 @@ struct MainView: View {
         case .links:
             await model.library.load(model)
             await model.projects.load(model)
+            await model.rss.load(model)
+        case .rss:
+            await model.rss.load(model)
         case .projects:
             await model.projects.load(model)
             await model.library.load(model)
+            await model.rss.load(model)
         case .podcast:
             await model.podcasts.load(model)
             await model.projects.load(model)
             await model.library.load(model)
+            await model.rss.load(model)
         case .prompts: await model.prompts.load(model)
+        case .messages: await model.rss.refreshMessages()
         case .profile: await model.refreshProfile()
         }
     }

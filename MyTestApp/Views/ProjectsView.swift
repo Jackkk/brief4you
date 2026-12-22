@@ -21,6 +21,7 @@ struct ProjectsView: View {
             .task {
                 await projects.load(model)
                 if !library.hasLoaded { await library.load(model) }
+                await model.rss.load(model)
             }
     }
 }
@@ -170,6 +171,8 @@ private struct ProjectDetailView: View {
         if let error = library.error {
             ErrorBanner(message: error) { library.error = nil }
         }
+
+        RssFeedSectionView(projectID: project.id, showQuickAdd: true)
 
         VStack(alignment: .leading, spacing: 8) {
             Text(L("Videos and documents"))

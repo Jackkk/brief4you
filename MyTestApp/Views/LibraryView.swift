@@ -8,6 +8,9 @@ struct LibraryView: View {
 
     @State private var url = ""
     @State private var title = ""
+    @State private var followAsRss = false
+    @State private var isAddingRss = false
+    @State private var rssNotice: String?
     @State private var isImportingPDF = false
     @FocusState private var focusedField: Field?
 
@@ -29,7 +32,7 @@ struct LibraryView: View {
             .foregroundStyle(Theme.muted)
         }
 
-        if let notice = library.notice {
+        if let notice = library.notice ?? rssNotice {
             NoticeView(text: notice)
         }
 
@@ -42,11 +45,14 @@ struct LibraryView: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
             }
-        } else if library.links.isEmpty {
-            Text(L("No links yet. Share a video from your phone, or add a link or a PDF above."))
-                .foregroundStyle(Theme.muted)
         } else {
-            LinkCollection(links: library.links, library: library)
+            if library.links.isEmpty && model.rss.feeds.isEmpty {
+                Text(L("No links yet. Share a video from your phone, or add a link, RSS feed, or PDF above."))
+                    .foregroundStyle(Theme.muted)
+            } else if !library.links.isEmpty {
+                LinkCollection(links: library.links, library: library)
+            }
+            RssFeedSectionView()
         }
 
         Color.clear.frame(height: 0)
@@ -57,12 +63,23 @@ struct LibraryView: View {
                     await display
                 }
                 if !model.projects.hasLoaded { await model.projects.load(model) }
+                await model.rss.load(model)
             }
     }
 
+    private var isAutoRssURL: Bool {
+        let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        if trimmed.isYouTubeChannelURL { return true }
+        let lower = trimmed.lowercased()
+        return lower.hasSuffix(".xml") || lower.hasSuffix(".rss") || lower.hasSuffix(".atom") || lower.hasSuffix("/feed") || lower.hasSuffix("/rss")
+    }
+
     private var addForm: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(L("https://…"), text: $url)
+        let asRss = isAutoRssURL || followAsRss
+        let busy = library.isAdding || isAddingRss
+        return VStack(alignment: .leading, spacing: 8) {
+            TextField(L("https://… (video, webpage, or RSS / @channel)"), text: $url)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)
@@ -72,15 +89,28 @@ struct LibraryView: View {
                 .onSubmit { focusedField = .title }
                 .webField()
                 .accessibilityIdentifier("urlField")
+            if !url.trimmingCharacters(in: .whitespaces).isEmpty && !url.isYouTubeURL {
+                Toggle(L("Follow as RSS feed (auto-discover)"), isOn: Binding(
+                    get: { asRss },
+                    set: { followAsRss = $0 }
+                ))
+                .font(.caption)
+                .disabled(isAutoRssURL)
+            }
             TextField(L("Title (optional)"), text: $title)
                 .submitLabel(.done)
                 .focused($focusedField, equals: .title)
                 .onSubmit(add)
                 .webField()
-            Button(library.isAdding ? L("Saving…") : L("Add link"), action: add)
-                .buttonStyle(.primary)
-                .disabled(library.isAdding || url.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityIdentifier("addLinkButton")
+            Button(
+                busy
+                    ? L("Saving…")
+                    : (asRss ? L("Subscribe to RSS feed") : L("Add link")),
+                action: add
+            )
+            .buttonStyle(.primary)
+            .disabled(busy || url.trimmingCharacters(in: .whitespaces).isEmpty)
+            .accessibilityIdentifier("addLinkButton")
             Button {
                 isImportingPDF = true
             } label: {
@@ -98,8 +128,30 @@ struct LibraryView: View {
 
     private func add() {
         let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !library.isAdding else { return }
+        guard !trimmed.isEmpty, !library.isAdding, !isAddingRss else { return }
         focusedField = nil
+        rssNotice = nil
+        if isAutoRssURL || followAsRss {
+            isAddingRss = true
+            let customTitle = title.trimmingCharacters(in: .whitespaces)
+            Task {
+                defer { isAddingRss = false }
+                do {
+                    let feed = try await LinksAPI.createRssFeed(
+                        url: trimmed,
+                        title: customTitle.isEmpty ? nil : customTitle
+                    )
+                    url = ""
+                    title = ""
+                    followAsRss = false
+                    rssNotice = L("Subscribed to “\(feed.title)” ✓ (only new posts will be collected)")
+                    await model.rss.load(model)
+                } catch {
+                    library.error = LinksAPI.message(for: error)
+                }
+            }
+            return
+        }
         Task {
             if await library.add(url: trimmed, title: title.trimmingCharacters(in: .whitespaces), model) {
                 url = ""

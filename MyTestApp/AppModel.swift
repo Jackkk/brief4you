@@ -23,6 +23,7 @@ final class AppModel {
     private(set) var prompts = PromptsModel()
     private(set) var projects = ProjectsModel()
     private(set) var podcasts = PodcastModel()
+    private(set) var rss = RssModel()
     /// Kept for the whole session so a podcast keeps playing while moving between tabs.
     let player = PodcastPlayer()
     /// Pending video ID when opened via `linksapp://video/<id>` before sign-in finishes loading.
@@ -38,6 +39,7 @@ final class AppModel {
         }
         phase = .signedIn
         await refreshProfile()
+        await rss.refreshMessages()
         await openPendingVideoIfNeeded()
     }
 

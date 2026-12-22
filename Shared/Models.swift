@@ -368,6 +368,241 @@ nonisolated struct RssConfig: Decodable, Sendable, Equatable {
     }
 }
 
+// MARK: - RSS Reader, Podcast Schedules & User Inbox Messages
+
+nonisolated struct RssDailyCount: Decodable, Sendable, Equatable, Identifiable {
+    var id: String { date }
+    let date: String
+    let collected: Int
+    let published: Int
+    let count: Int
+}
+
+nonisolated struct RssFeed: Decodable, Sendable, Equatable, Identifiable {
+    let id: Int
+    let feedURL: String
+    let siteURL: String?
+    let title: String
+    let kind: String // "rss" | "youtube"
+    let enabled: Bool
+    let priorityWeight: Int
+    let projectIDs: [String]
+    let postCount: Int
+    let weekTotal: Int
+    let weekCollected: Int
+    let dailyCounts: [RssDailyCount]
+    let lastCheckedAt: Date?
+    let lastError: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, kind, enabled
+        case feedURL = "feed_url"
+        case siteURL = "site_url"
+        case priorityWeight = "priority_weight"
+        case projectIDs = "project_ids"
+        case postCount = "post_count"
+        case weekTotal = "week_total"
+        case weekCollected = "week_collected"
+        case dailyCounts = "daily_counts"
+        case lastCheckedAt = "last_checked_at"
+        case lastError = "last_error"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        feedURL = (try? c.decode(String.self, forKey: .feedURL)) ?? ""
+        siteURL = try? c.decodeIfPresent(String.self, forKey: .siteURL)
+        title = (try? c.decode(String.self, forKey: .title)) ?? "RSS"
+        kind = (try? c.decode(String.self, forKey: .kind)) ?? "rss"
+        enabled = (try? c.decode(Bool.self, forKey: .enabled)) ?? true
+        priorityWeight = (try? c.decode(Int.self, forKey: .priorityWeight)) ?? 2
+        let rawPIDs = (try? c.decode([Int].self, forKey: .projectIDs)) ?? []
+        projectIDs = rawPIDs.map(String.init)
+        postCount = (try? c.decode(Int.self, forKey: .postCount)) ?? 0
+        weekTotal = (try? c.decode(Int.self, forKey: .weekTotal)) ?? 0
+        weekCollected = (try? c.decode(Int.self, forKey: .weekCollected)) ?? 0
+        dailyCounts = (try? c.decode([RssDailyCount].self, forKey: .dailyCounts)) ?? []
+        lastCheckedAt = ServerDate.parse(try? c.decodeIfPresent(String.self, forKey: .lastCheckedAt))
+        lastError = try? c.decodeIfPresent(String.self, forKey: .lastError)
+    }
+}
+
+nonisolated struct RssDiscoveredFeed: Decodable, Sendable, Equatable {
+    let feedURL: String
+    let siteURL: String?
+    let title: String
+    let kind: String
+    let recentItems: Int
+    let weekTotal: Int
+
+    enum CodingKeys: String, CodingKey {
+        case title, kind
+        case feedURL = "feed_url"
+        case siteURL = "site_url"
+        case recentItems = "recent_items"
+        case weekTotal = "week_total"
+    }
+}
+
+nonisolated struct RssPostHeader: Decodable, Sendable, Equatable, Identifiable {
+    let id: Int
+    let feedID: Int
+    let feedTitle: String
+    let feedKind: String
+    let siteURL: String?
+    let projectIDs: [String]
+    let url: String
+    let title: String
+    let videoID: String?
+    let publishedAt: Date?
+    let summaryExcerpt: String?
+    let wordCount: Int
+    let analysisStatus: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, url, title
+        case feedID = "feed_id"
+        case feedTitle = "feed_title"
+        case feedKind = "feed_kind"
+        case siteURL = "site_url"
+        case projectIDs = "project_ids"
+        case videoID = "video_id"
+        case publishedAt = "published_at"
+        case summaryExcerpt = "summary_excerpt"
+        case wordCount = "word_count"
+        case analysisStatus = "analysis_status"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        feedID = (try? c.decode(Int.self, forKey: .feedID)) ?? 0
+        feedTitle = (try? c.decode(String.self, forKey: .feedTitle)) ?? "RSS"
+        feedKind = (try? c.decode(String.self, forKey: .feedKind)) ?? "rss"
+        siteURL = try? c.decodeIfPresent(String.self, forKey: .siteURL)
+        let rawPIDs = (try? c.decode([Int].self, forKey: .projectIDs)) ?? []
+        projectIDs = rawPIDs.map(String.init)
+        url = (try? c.decode(String.self, forKey: .url)) ?? ""
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        videoID = try? c.decodeIfPresent(String.self, forKey: .videoID)
+        publishedAt = ServerDate.parse(try? c.decodeIfPresent(String.self, forKey: .publishedAt))
+        summaryExcerpt = try? c.decodeIfPresent(String.self, forKey: .summaryExcerpt)
+        wordCount = (try? c.decode(Int.self, forKey: .wordCount)) ?? 0
+        analysisStatus = (try? c.decode(String.self, forKey: .analysisStatus)) ?? "none"
+    }
+}
+
+nonisolated struct RssPostDetail: Decodable, Sendable, Identifiable {
+    let id: Int
+    let feedTitle: String
+    let feedKind: String
+    let url: String
+    let title: String
+    let videoID: String?
+    let publishedAt: Date?
+    let contentText: String
+    let analysisStatus: String
+    let analysisError: String?
+    let analysis: SavedLink.Analysis?
+
+    enum CodingKeys: String, CodingKey {
+        case id, url, title, analysis
+        case feedTitle = "feed_title"
+        case feedKind = "feed_kind"
+        case videoID = "video_id"
+        case publishedAt = "published_at"
+        case contentText = "content_text"
+        case analysisStatus = "analysis_status"
+        case analysisError = "analysis_error"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        feedTitle = (try? c.decode(String.self, forKey: .feedTitle)) ?? "RSS"
+        feedKind = (try? c.decode(String.self, forKey: .feedKind)) ?? "rss"
+        url = (try? c.decode(String.self, forKey: .url)) ?? ""
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        videoID = try? c.decodeIfPresent(String.self, forKey: .videoID)
+        publishedAt = ServerDate.parse(try? c.decodeIfPresent(String.self, forKey: .publishedAt))
+        contentText = (try? c.decode(String.self, forKey: .contentText)) ?? ""
+        analysisStatus = (try? c.decode(String.self, forKey: .analysisStatus)) ?? "none"
+        analysisError = try? c.decodeIfPresent(String.self, forKey: .analysisError)
+        analysis = try? c.decodeIfPresent(SavedLink.Analysis.self, forKey: .analysis)
+    }
+}
+
+nonisolated struct PodcastScheduleConfig: Codable, Sendable, Equatable {
+    var enabled: Bool
+    var planAllowed: Bool
+    var timezone: String
+    var times: [String]
+    var groupingMode: String // "global" | "per_project"
+    var dayMode: String // "same_every_day" | "per_day"
+    var activeDays: [Int]
+    var projectIDs: [Int]
+    var dayProjects: [String: [Int]]
+    var provider: String
+    var style: String
+    var durationMinutes: Int
+    var priorityPrompt: String
+    var minPostWords: Int
+    var maxPostsPerEpisode: Int
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, timezone, times, provider, style
+        case planAllowed = "plan_allowed"
+        case groupingMode = "grouping_mode"
+        case dayMode = "day_mode"
+        case activeDays = "active_days"
+        case projectIDs = "project_ids"
+        case dayProjects = "day_projects"
+        case durationMinutes = "duration_minutes"
+        case priorityPrompt = "priority_prompt"
+        case minPostWords = "min_post_words"
+        case maxPostsPerEpisode = "max_posts_per_episode"
+    }
+}
+
+nonisolated struct UserMessage: Decodable, Sendable, Equatable, Identifiable {
+    let id: Int
+    let kind: String
+    let title: String
+    let body: String
+    let actionTarget: String?
+    let isRead: Bool
+    let createdAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, title, body
+        case actionTarget = "action_target"
+        case isRead = "is_read"
+        case createdAt = "created_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        kind = (try? c.decode(String.self, forKey: .kind)) ?? "system"
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        body = (try? c.decode(String.self, forKey: .body)) ?? ""
+        actionTarget = try? c.decodeIfPresent(String.self, forKey: .actionTarget)
+        isRead = (try? c.decode(Bool.self, forKey: .isRead)) ?? false
+        createdAt = ServerDate.parse(try? c.decodeIfPresent(String.self, forKey: .createdAt))
+    }
+}
+
+nonisolated struct MessagesInbox: Decodable, Sendable, Equatable {
+    let unreadCount: Int
+    let messages: [UserMessage]
+
+    enum CodingKeys: String, CodingKey {
+        case messages
+        case unreadCount = "unread_count"
+    }
+}
+
 /// The signed-in user, from GET /api/me.
 nonisolated struct Me: Decodable, Sendable, Equatable {
     let id: String
@@ -445,5 +680,16 @@ extension String {
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let range = Range(match.range(at: 1), in: text) else { return nil }
         return String(text[range])
+    }
+
+    /// True when the URL points to a YouTube channel (`/@handle`, `/channel/UC...`, `/c/...`, `/user/...`) rather than a video.
+    nonisolated var isYouTubeChannelURL: Bool {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isYouTubeURL, let u = URL(string: trimmed), let host = u.host?.lowercased() else { return false }
+        guard host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com" else { return false }
+        let p = u.path
+        if p.hasPrefix("/feeds/videos.xml") { return true }
+        if p.hasPrefix("/@") && p.count > 2 { return true }
+        return p.hasPrefix("/channel/") || p.hasPrefix("/c/") || p.hasPrefix("/user/")
     }
 }
