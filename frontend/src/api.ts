@@ -1,6 +1,6 @@
 import type {
-  AdminDashboard, AdminUser, DashboardPeriod, OwnerSettings, PricingConfig,
-  VersionInfo,
+  AdminDashboard, AdminUser, DashboardPeriod, MessagesResponse, OwnerSettings, PodcastSchedule, PricingConfig,
+  RssDiscoveredFeed, RssFeed, RssPolicies, RssPostDetail, RssPostHeader, UserMessage, VersionInfo,
   AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
   VoiceOption,
@@ -311,6 +311,12 @@ export const adminApi = {
       method: "PUT",
       body: JSON.stringify(body),
     }),
+  getRssPolicies: () => request<RssPolicies>("/api/admin/rss-policies"),
+  saveRssPolicies: (body: Partial<RssPolicies> | Record<string, unknown>) =>
+    request<RssPolicies>("/api/admin/rss-policies", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
 };
 
 export interface SharedBriefInfo {
@@ -368,4 +374,45 @@ export interface DemoBriefData {
 
 export const demoBriefApi = {
   get: () => request<DemoBriefData>("/api/demo-brief"),
+};
+
+export const rssFeedsApi = {
+  discover: (url: string) =>
+    request<RssDiscoveredFeed[]>("/api/rss/discover", { method: "POST", body: JSON.stringify({ url }) }),
+  list: (projectId?: number) =>
+    request<RssFeed[]>(`/api/rss/feeds${projectId != null ? `?project_id=${projectId}` : ""}`),
+  create: (body: { url: string; title?: string | null; project_ids?: number[]; priority_weight?: number }) =>
+    request<RssFeed>("/api/rss/feeds", { method: "POST", body: JSON.stringify(body) }),
+  update: (id: number, body: { title?: string; enabled?: boolean; priority_weight?: number; project_ids?: number[] }) =>
+    request<RssFeed>(`/api/rss/feeds/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  remove: (id: number) => request<void>(`/api/rss/feeds/${id}`, { method: "DELETE" }),
+  pollAll: () => request<{ checked_feeds: number; new_posts: number }>("/api/rss/feeds/poll", { method: "POST" }),
+  pollOne: (id: number) => request<{ new_posts: number; feed: RssFeed }>(`/api/rss/feeds/${id}/poll`, { method: "POST" }),
+  listPosts: (params?: { feedId?: number; projectId?: number; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.feedId != null) q.set("feed_id", String(params.feedId));
+    if (params?.projectId != null) q.set("project_id", String(params.projectId));
+    if (params?.limit != null) q.set("limit", String(params.limit));
+    const qs = q.toString();
+    return request<RssPostHeader[]>(`/api/rss/posts${qs ? `?${qs}` : ""}`);
+  },
+  getPost: (id: number) => request<RssPostDetail>(`/api/rss/posts/${id}`),
+  summarizePost: (id: number) => request<RssPostDetail>(`/api/rss/posts/${id}/summarize`, { method: "POST" }),
+};
+
+export const podcastScheduleApi = {
+  get: () => request<PodcastSchedule>("/api/podcast-schedule"),
+  save: (body: Partial<PodcastSchedule>) =>
+    request<PodcastSchedule>("/api/podcast-schedule", { method: "PUT", body: JSON.stringify(body) }),
+  runNow: () =>
+    request<{ created_podcast_ids: number[]; skipped_reason: string | null }>("/api/podcast-schedule/run-now", {
+      method: "POST",
+    }),
+};
+
+export const messagesApi = {
+  list: () => request<MessagesResponse>("/api/messages"),
+  markRead: (id: number) => request<UserMessage>(`/api/messages/${id}/read`, { method: "POST" }),
+  markAllRead: () => request<{ ok: boolean }>("/api/messages/read-all", { method: "POST" }),
+  remove: (id: number) => request<void>(`/api/messages/${id}`, { method: "DELETE" }),
 };

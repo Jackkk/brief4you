@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, authApi, extensionSettingsApi, linksApi, podcastQueueApi, projectsApi } from "../../src/api";
+import { ApiError, authApi, extensionSettingsApi, linksApi, podcastQueueApi, projectsApi, rssFeedsApi } from "../../src/api";
 import { useI18n } from "../../src/i18n";
-import type { ExtensionSettings, Link, Me, PodcastQueue, Project } from "../../src/types";
+import type { ExtensionSettings, Link, Me, PodcastQueue, Project, RssFeed } from "../../src/types";
+import { isYouTubeChannelUrl } from "../../src/types";
 import { VersionLine } from "../../src/components/LegalPage";
 import ItemView, { PdfImport } from "./ItemView";
 import { signIn, signOut } from "./auth";
@@ -170,12 +171,49 @@ function Page({ tab, ...props }: PageProps) {
   const [imported, setImported] = useState<Link | null>(null);
   const [savingWeb, setSavingWeb] = useState(false);
   const [webError, setWebError] = useState<string | null>(null);
+  const [subscribingRss, setSubscribingRss] = useState(false);
+  const [subscribedFeed, setSubscribedFeed] = useState<RssFeed | null>(null);
+  const [rssProjectIds, setRssProjectIds] = useState<number[]>([]);
+  const [newProjName, setNewProjName] = useState("");
   const kind = pageKind(tab.url);
+  const isYtChannel = Boolean(tab.url && isYouTubeChannelUrl(tab.url));
 
-  if (kind === "youtube" || kind === "pdf") return <ItemView {...props} tabId={tab.id} url={tab.url} />;
+  if ((kind === "youtube" && !isYtChannel) || kind === "pdf") return <ItemView {...props} tabId={tab.id} url={tab.url} />;
   if (imported) return <ItemView {...props} tabId={tab.id} initial={imported} />;
 
   const isWebPage = Boolean(tab.url && /^https?:\/\//i.test(tab.url) && kind !== "browser");
+
+  const subscribeRssFromTab = async () => {
+    if (!tab.url) return;
+    setSubscribingRss(true);
+    setWebError(null);
+    try {
+      const feed = await rssFeedsApi.create({
+        url: tab.url,
+        title: isYtChannel ? null : null,
+        project_ids: rssProjectIds,
+      });
+      setSubscribedFeed(feed);
+      props.onSaved();
+    } catch (err) {
+      setWebError(errorText(err));
+    } finally {
+      setSubscribingRss(false);
+    }
+  };
+
+  const createInlineProject = async () => {
+    const name = newProjName.trim();
+    if (!name) return;
+    try {
+      const created = await projectsApi.create(name);
+      props.onProjectsChange([...props.projects, created]);
+      setRssProjectIds((prev) => [...prev, created.id]);
+      setNewProjName("");
+    } catch (err) {
+      setWebError(errorText(err));
+    }
+  };
 
   const saveAndSummarizeWeb = async () => {
     if (!tab.url) return;
@@ -203,11 +241,72 @@ function Page({ tab, ...props }: PageProps) {
           <p className="muted small-text" style={{ marginBottom: 8 }}>
             {tab.title || tab.url}
           </p>
-          <button type="button" onClick={() => void saveAndSummarizeWeb()} disabled={savingWeb}>
-            {savingWeb
-              ? lang === "fr" ? "Analyse de la page…" : "Summarizing page…"
-              : lang === "fr" ? "Enregistrer & résumer cette page" : "Save & summarize this page"}
-          </button>
+          {!isYtChannel && (
+            <button type="button" onClick={() => void saveAndSummarizeWeb()} disabled={savingWeb || subscribingRss}>
+              {savingWeb
+                ? lang === "fr" ? "Analyse de la page…" : "Summarizing page…"
+                : lang === "fr" ? "Enregistrer & résumer cette page" : "Save & summarize this page"}
+            </button>
+          )}
+
+          <div style={{ marginTop: isYtChannel ? 0 : 10, padding: 10, borderRadius: 10, border: "1px solid #dde3ec", background: "#fafbfc" }}>
+            <div style={{ fontWeight: 600, fontSize: "0.85rem", marginBottom: 6 }}>
+              {isYtChannel
+                ? lang === "fr" ? "Chaîne YouTube détectée (Flux RSS)" : "YouTube Channel detected (RSS Feed)"
+                : lang === "fr" ? "Suivre le flux RSS de ce site" : "Follow this site's RSS feed"}
+            </div>
+            {props.projects.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
+                {props.projects.map((p) => (
+                  <label key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.8rem" }}>
+                    <input
+                      type="checkbox"
+                      checked={rssProjectIds.includes(p.id)}
+                      onChange={() =>
+                        setRssProjectIds((prev) =>
+                          prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id],
+                        )
+                      }
+                    />
+                    <span>{p.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
+              <input
+                type="text"
+                placeholder={lang === "fr" ? "+ Nouveau projet" : "+ New project"}
+                value={newProjName}
+                onChange={(e) => setNewProjName(e.target.value)}
+                style={{ flex: 1, fontSize: "0.8rem", padding: "4px 8px" }}
+              />
+              {newProjName.trim() && (
+                <button type="button" className="secondary small" onClick={() => void createInlineProject()}>
+                  {lang === "fr" ? "Créer" : "Add"}
+                </button>
+              )}
+            </div>
+            {subscribedFeed ? (
+              <p className="small-text" style={{ color: "#1a7f37", margin: 0, fontWeight: 600 }}>
+                ✓ {lang === "fr" ? `Abonné à « ${subscribedFeed.title} »` : `Subscribed to “${subscribedFeed.title}”`}
+              </p>
+            ) : (
+              <button
+                type="button"
+                className={isYtChannel ? "" : "secondary small"}
+                disabled={subscribingRss || savingWeb}
+                onClick={() => void subscribeRssFromTab()}
+              >
+                {subscribingRss
+                  ? lang === "fr" ? "Recherche du flux…" : "Discovering feed…"
+                  : isYtChannel
+                    ? lang === "fr" ? "S'abonner au flux RSS de la chaîne" : "Subscribe to channel RSS feed"
+                    : lang === "fr" ? "S'abonner au flux RSS" : "Subscribe to RSS feed"}
+              </button>
+            )}
+          </div>
+
           {webError && <p className="error small-text" role="alert">{webError}</p>}
         </div>
       )}

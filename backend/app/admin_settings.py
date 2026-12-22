@@ -10,6 +10,9 @@ from . import pricing
 
 ADMIN_COSTS_KEY = "owner_admin_can_see_costs"
 PRICING_KEY = "owner_pricing_overrides"
+RSS_POLICIES_KEY = "admin_rss_plan_policies"
+
+PLAN_TIERS = ("free", "admin", "owner")
 
 DEFAULT_TRANSCRIPT_CREDIT_USD = 0.005
 DEFAULT_S3_GB_MONTH_USD = 0.015
@@ -105,3 +108,95 @@ def set_pricing_overrides(db: Session, values: Optional[dict]) -> dict:
         row.value = payload
     db.commit()
     return get_effective_pricing(db)
+
+
+def default_rss_policies() -> dict:
+    """Default RSS & Auto-Podcast policies per plan.
+
+    - Starts with on-demand summarization (eager_mode_allowed = False).
+    - Retention in days per plan; None means infinite retention.
+    - Auto-podcast schedules enabled for all users now (ready to restrict to paid plans later).
+    """
+    return {
+        "eager_mode_allowed": False,
+        "eager_plans": {"free": False, "admin": False, "owner": False},
+        "retention_days": {"free": 60, "admin": 180, "owner": None},
+        "auto_podcast_plans": {"free": True, "admin": True, "owner": True},
+    }
+
+
+def _normalize_retention(val) -> Optional[int]:
+    if val is None or val == "infinite" or val == 0:
+        return None
+    if isinstance(val, (int, float)) and int(val) > 0:
+        return min(3650, int(val))
+    return 60
+
+
+def get_rss_policies(db: Session) -> dict:
+    base = default_rss_policies()
+    row = db.get(AppMeta, RSS_POLICIES_KEY)
+    if row is None:
+        return base
+    try:
+        parsed = json.loads(row.value)
+    except ValueError:
+        return base
+    if not isinstance(parsed, dict):
+        return base
+    if isinstance(parsed.get("eager_mode_allowed"), bool):
+        base["eager_mode_allowed"] = parsed["eager_mode_allowed"]
+    if isinstance(parsed.get("eager_plans"), dict):
+        for tier in PLAN_TIERS:
+            if tier in parsed["eager_plans"]:
+                base["eager_plans"][tier] = bool(parsed["eager_plans"][tier])
+    if isinstance(parsed.get("retention_days"), dict):
+        for tier in PLAN_TIERS:
+            if tier in parsed["retention_days"]:
+                base["retention_days"][tier] = _normalize_retention(parsed["retention_days"][tier])
+    if isinstance(parsed.get("auto_podcast_plans"), dict):
+        for tier in PLAN_TIERS:
+            if tier in parsed["auto_podcast_plans"]:
+                base["auto_podcast_plans"][tier] = bool(parsed["auto_podcast_plans"][tier])
+    return base
+
+
+def set_rss_policies(db: Session, updates: dict) -> dict:
+    current = get_rss_policies(db)
+    if "eager_mode_allowed" in updates and updates["eager_mode_allowed"] is not None:
+        current["eager_mode_allowed"] = bool(updates["eager_mode_allowed"])
+    if isinstance(updates.get("eager_plans"), dict):
+        for tier in PLAN_TIERS:
+            if tier in updates["eager_plans"]:
+                current["eager_plans"][tier] = bool(updates["eager_plans"][tier])
+    if isinstance(updates.get("retention_days"), dict):
+        for tier in PLAN_TIERS:
+            if tier in updates["retention_days"]:
+                current["retention_days"][tier] = _normalize_retention(updates["retention_days"][tier])
+    if isinstance(updates.get("auto_podcast_plans"), dict):
+        for tier in PLAN_TIERS:
+            if tier in updates["auto_podcast_plans"]:
+                current["auto_podcast_plans"][tier] = bool(updates["auto_podcast_plans"][tier])
+    row = db.get(AppMeta, RSS_POLICIES_KEY)
+    payload = json.dumps(current)
+    if row is None:
+        db.add(AppMeta(key=RSS_POLICIES_KEY, value=payload))
+    else:
+        row.value = payload
+    db.commit()
+    return current
+
+
+def is_eager_enabled_for_plan(db: Session, plan: str) -> bool:
+    pol = get_rss_policies(db)
+    return bool(pol["eager_mode_allowed"] and pol["eager_plans"].get(plan, False))
+
+
+def retention_days_for_plan(db: Session, plan: str) -> Optional[int]:
+    pol = get_rss_policies(db)
+    return pol["retention_days"].get(plan, 60)
+
+
+def is_auto_podcast_enabled_for_plan(db: Session, plan: str) -> bool:
+    pol = get_rss_policies(db)
+    return bool(pol["auto_podcast_plans"].get(plan, True))

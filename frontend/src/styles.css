@@ -2026,3 +2026,500 @@ button.secondary.queue-on { background: #ddf4ff; border-color: var(--accent); co
   font-size: 0.85rem;
   color: #0041b3;
 }
+
+/* ---------- User Avatar Unread Messages Badge ---------- */
+.user-avatar-btn {
+  position: relative;
+}
+
+.user-unread-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.35);
+  pointer-events: none;
+}
+
+.dropdown-unread-pill {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- RSS Feeds, 7-day Info Modal, Stream & Reader ---------- */
+.source-type-icon.type-rss {
+  background: #f5f0ff;
+  color: #6d28fc;
+}
+
+.rss-feeds-section {
+  margin-top: 18px;
+}
+
+.rss-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.rss-quick-add {
+  margin-bottom: 12px;
+  gap: 8px;
+}
+
+.rss-quick-add input {
+  flex: 1;
+}
+
+.rss-info-modal {
+  max-width: 520px;
+}
+
+.rss-info-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rss-info-links {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.rss-info-link-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rss-site-link {
+  color: #0055eb;
+  font-weight: 600;
+  font-size: 0.9rem;
+  word-break: break-all;
+}
+
+.rss-url-copy-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f8fafc;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.rss-url-copy-box code {
+  flex: 1;
+  font-size: 0.78rem;
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rss-activity-box {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #fafbfc;
+  border: 1px solid #dde3ec;
+}
+
+.rss-activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.rss-bars-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  height: 110px;
+  align-items: end;
+}
+
+.rss-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  gap: 4px;
+}
+
+.rss-bar-num {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.rss-bar-track {
+  flex: 1;
+  width: 100%;
+  max-width: 28px;
+  background: #eef2f6;
+  border-radius: 6px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.rss-bar-fill {
+  width: 100%;
+  background: #cbd5e1;
+  border-radius: 6px;
+  transition: height 0.2s ease;
+}
+
+.rss-bar-fill.active {
+  background: linear-gradient(180deg, #6d28fc 0%, #0055eb 100%);
+}
+
+.rss-bar-day {
+  font-size: 0.7rem;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.rss-info-stats {
+  margin-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Stream ("From my RSS") & Feed Posts Overlay */
+.rss-stream-list,
+.rss-post-list,
+.messages-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.rss-stream-item,
+.rss-post-card {
+  background: #ffffff;
+  border: 1px solid #dde3ec;
+  border-radius: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rss-stream-item:hover,
+.rss-post-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 8px 22px -16px rgba(0, 85, 235, 0.24);
+}
+
+.rss-stream-btn,
+.rss-post-row-btn {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  padding: 14px 16px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rss-stream-btn:hover,
+.rss-post-row-btn:hover {
+  background: transparent;
+}
+
+.rss-stream-top,
+.rss-post-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.rss-origin-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f5f0ff;
+  color: #5518d4;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+.rss-origin-pill.yt {
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.rss-stream-title,
+.rss-post-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.rss-stream-excerpt,
+.rss-post-excerpt {
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Reader Overlay */
+.rss-reader-modal,
+.rss-feed-posts-modal {
+  max-width: 780px;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.rss-overlay-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eef2f6;
+  margin-bottom: 14px;
+}
+
+.rss-reader-origin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rss-reader-title {
+  margin: 0 0 14px;
+  font-size: 1.35rem;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.rss-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+  margin-bottom: 16px;
+}
+
+.rss-video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.rss-ai-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #faf7ff;
+  border: 1px solid rgba(109, 40, 252, 0.22);
+  margin-bottom: 18px;
+}
+
+.rss-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.rss-reader-content {
+  font-size: 0.96rem;
+  line-height: 1.65;
+  color: #1e293b;
+}
+
+.rss-reader-content p {
+  margin: 0 0 14px;
+}
+
+.rss-empty-box {
+  padding: 24px 16px;
+  text-align: center;
+  background: #f8fafc;
+  border-radius: 12px;
+  border: 1px dashed #cbd5e1;
+}
+
+/* Podcast Schedule Configuration */
+.rss-schedule-card {
+  margin-top: 16px;
+  border-color: rgba(0, 85, 235, 0.22);
+}
+
+.rss-schedule-form {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #eef2f6;
+  display: grid;
+  gap: 16px;
+}
+
+.rss-sched-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.rss-sched-block {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.time-slot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #0041b3;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.time-slot-pill button {
+  background: transparent;
+  border: 0;
+  color: #0041b3;
+  padding: 0 2px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.radio-card {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #dde3ec;
+  cursor: pointer;
+}
+
+.per-day-matrix {
+  display: grid;
+  gap: 8px;
+}
+
+.per-day-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.per-day-name {
+  min-width: 48px;
+  color: #0055eb;
+}
+
+.feed-priority-list {
+  display: grid;
+  gap: 6px;
+}
+
+.feed-priority-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  font-size: 0.88rem;
+}
+
+/* Messages Page */
+.message-card.unread {
+  border-color: rgba(225, 29, 72, 0.35);
+  background: linear-gradient(180deg, #fff5f7 0%, #ffffff 100%);
+}
+
+.message-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.unread-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e11d48;
+  display: inline-block;
+}
+
+.message-body {
+  white-space: pre-line;
+  font-size: 0.92rem;
+  color: #334155;
+  line-height: 1.5;
+  margin: 10px 0 12px;
+}
+
+.btn-link-inline {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+

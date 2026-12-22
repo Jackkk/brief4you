@@ -6,9 +6,12 @@ import type {
   PodcastVoices, Project,
 } from "../types";
 
+import PodcastScheduleCard from "./PodcastScheduleCard";
+
 interface Props {
   projects: Project[];
   defaultLanguage: Language;
+  autoOpenSchedule?: boolean;
   onQueueChange?: (linkIds: number[]) => void;
   onError: (err: unknown) => void;
 }
@@ -126,7 +129,7 @@ async function download(id: number) {
 }
 
 /** My podcast list or a project → pick videos → create; plus the user's podcasts (followed until ready). */
-export default function PodcastPage({ projects, defaultLanguage, onQueueChange, onError }: Props) {
+export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedule = false, onQueueChange, onError }: Props) {
   const { t } = useI18n();
   const [options, setOptions] = useState<PodcastOptions | null>(null);
   const [podcasts, setPodcasts] = useState<Podcast[] | null>(null);
@@ -287,6 +290,13 @@ export default function PodcastPage({ projects, defaultLanguage, onQueueChange, 
           )}
         </section>
       )}
+
+      <PodcastScheduleCard
+        projects={projects}
+        autoOpen={autoOpenSchedule}
+        onPodcastTriggered={loadList}
+        onError={onError}
+      />
 
       <RssFeedCard onError={onError} />
 

@@ -13,7 +13,18 @@ from .database import Base, SessionLocal, engine
 from .auth_routes import public_router
 from .migrations import (add_link_columns, add_podcast_columns, add_transcript_columns, add_user_columns,
                          copy_legacy_analyses)
-from . import admin_routes, document_routes, player_routes, podcast_queue, podcast_routes, podcast_worker, rss_routes, share_routes
+from . import (
+    admin_routes,
+    document_routes,
+    feed_routes,
+    player_routes,
+    podcast_queue,
+    podcast_routes,
+    podcast_worker,
+    rss_routes,
+    scheduler,
+    share_routes,
+)
 from .models import DEFAULT_PROMPTS, Prompt
 from .podcast_messages import ApiError
 from .routes import prompts_router, router
@@ -39,7 +50,9 @@ async def lifespan(_app: FastAPI):
             db.commit()
     podcast_worker.recover()  # jobs cut by a restart become "interrupted"; queued ones start again
     podcast_worker.start()
+    scheduler.start()
     yield
+    scheduler.shutdown()
     podcast_worker.shutdown()
 
 
@@ -90,6 +103,7 @@ app.include_router(prompts_router)
 app.include_router(document_routes.router)
 app.include_router(rss_routes.router)
 app.include_router(rss_routes.public_router)
+app.include_router(feed_routes.router)
 app.include_router(podcast_routes.router)
 app.include_router(podcast_queue.router)
 app.include_router(podcast_routes.admin_router)

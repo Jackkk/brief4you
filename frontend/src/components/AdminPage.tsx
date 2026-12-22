@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "../api";
 import { useI18n } from "../i18n";
-import type { AdminDashboard, AdminUser, DashboardPeriod, Me, OwnerSettings, PricingConfig } from "../types";
+import type { AdminDashboard, AdminUser, DashboardPeriod, Me, OwnerSettings, PlanTier, PricingConfig, RssPolicies } from "../types";
 import PromptsPage from "./PromptsPage";
 
 interface Props {
@@ -10,7 +10,7 @@ interface Props {
   onMeChanged?: () => Promise<unknown> | void;
 }
 
-type AdminTab = "dashboard" | "prompts" | "users" | "owner";
+type AdminTab = "dashboard" | "prompts" | "rss_plans" | "users" | "owner";
 
 const fmtUsd = (val?: number | null) => (val == null ? "—" : `$${val.toFixed(4)}`);
 const fmtShortUsd = (val?: number | null) => (val == null ? "—" : val >= 1 ? `$${val.toFixed(2)}` : `$${val.toFixed(4)}`);
@@ -652,6 +652,187 @@ function OwnerSettingsView({
   );
 }
 
+const RETENTION_CHOICES: { value: string; en: string; fr: string }[] = [
+  { value: "7", en: "7 days", fr: "7 jours" },
+  { value: "14", en: "14 days", fr: "14 jours" },
+  { value: "30", en: "30 days", fr: "30 jours" },
+  { value: "60", en: "60 days", fr: "60 jours" },
+  { value: "90", en: "90 days", fr: "90 jours" },
+  { value: "180", en: "180 days", fr: "180 jours" },
+  { value: "365", en: "1 year", fr: "1 an" },
+  { value: "infinite", en: "Infinite (never expire)", fr: "Infini (aucune expiration)" },
+];
+
+function RssPoliciesView({ onError }: { onError: (err: unknown) => void }) {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const [policies, setPolicies] = useState<RssPolicies | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedOk, setSavedOk] = useState(false);
+
+  useEffect(() => {
+    adminApi.getRssPolicies().then(setPolicies).catch(onError);
+  }, [onError]);
+
+  if (!policies) return <p className="muted">{fr ? "Chargement…" : "Loading…"}</p>;
+
+  const tiers: { key: PlanTier; en: string; fr: string }[] = [
+    { key: "free", en: "Free plan", fr: "Offre Free" },
+    { key: "admin", en: "Admin", fr: "Admin" },
+    { key: "owner", en: "Owner", fr: "Propriétaire" },
+  ];
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setSavedOk(false);
+    try {
+      const payload = {
+        eager_mode_allowed: policies.eager_mode_allowed,
+        eager_plans: policies.eager_plans,
+        retention_days: {
+          free: policies.retention_days.free ?? "infinite",
+          admin: policies.retention_days.admin ?? "infinite",
+          owner: policies.retention_days.owner ?? "infinite",
+        },
+        auto_podcast_plans: policies.auto_podcast_plans,
+      };
+      const updated = await adminApi.saveRssPolicies(payload);
+      setPolicies(updated);
+      setSavedOk(true);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="admin-section" onSubmit={(e) => void save(e)}>
+      <div className="card">
+        <h3 className="admin-table-title">
+          {fr ? "1. Synthèse IA automatique des flux RSS (mode Eager)" : "1. Eager AI Summarization for RSS Posts"}
+        </h3>
+        <p className="muted small-text">
+          {fr
+            ? "Par défaut, les articles RSS sont résumés à la demande (lorsqu'un utilisateur les ouvre ou lors d'un podcast). Activez le mode Eager uniquement pour les offres autorisées."
+            : "By default, RSS posts use on-demand summarization (zero LLM cost until read or podcasted). Enable Eager mode below and choose which plans automatically summarize every incoming post."}
+        </p>
+        <label className="checkbox-inline" style={{ marginTop: 8 }}>
+          <input
+            type="checkbox"
+            checked={policies.eager_mode_allowed}
+            onChange={(e) => {
+              setPolicies({ ...policies, eager_mode_allowed: e.target.checked });
+              setSavedOk(false);
+            }}
+          />
+          <strong>
+            {fr ? "Autoriser le mode Eager (synthèse automatique dès réception)" : "Allow Eager mode (auto-summarize new RSS posts on arrival)"}
+          </strong>
+        </label>
+
+        <div className="row" style={{ gap: 16, marginTop: 12, flexWrap: "wrap" }}>
+          {tiers.map((tier) => (
+            <label key={tier.key} className="checkbox-inline">
+              <input
+                type="checkbox"
+                disabled={!policies.eager_mode_allowed}
+                checked={policies.eager_plans[tier.key]}
+                onChange={(e) => {
+                  setPolicies({
+                    ...policies,
+                    eager_plans: { ...policies.eager_plans, [tier.key]: e.target.checked },
+                  });
+                  setSavedOk(false);
+                }}
+              />
+              <span>{fr ? tier.fr : tier.en}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 className="admin-table-title">
+          {fr ? "2. Durée de rétention des articles RSS par offre" : "2. RSS Post Retention Period per Plan"}
+        </h3>
+        <p className="muted small-text">
+          {fr
+            ? "Définit combien de temps les publications collectées via RSS sont conservées en base de données (inclut l'option Infini)."
+            : "Controls how long collected RSS posts are kept in the database per plan (includes an Infinite option)."}
+        </p>
+        <div className="pricing-grid" style={{ marginTop: 10 }}>
+          {tiers.map((tier) => {
+            const currentVal =
+              policies.retention_days[tier.key] == null ? "infinite" : String(policies.retention_days[tier.key]);
+            return (
+              <label key={tier.key} className="pricing-field">
+                <span className="pricing-label">
+                  <strong>{fr ? tier.fr : tier.en}</strong>
+                </span>
+                <select
+                  value={currentVal}
+                  onChange={(e) => {
+                    const nextVal = e.target.value === "infinite" ? null : Number(e.target.value);
+                    setPolicies({
+                      ...policies,
+                      retention_days: { ...policies.retention_days, [tier.key]: nextVal },
+                    });
+                    setSavedOk(false);
+                  }}
+                >
+                  {RETENTION_CHOICES.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {fr ? c.fr : c.en}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 className="admin-table-title">
+          {fr ? "3. Podcasts RSS automatiques par offre" : "3. Scheduled Auto-Podcasts per Plan"}
+        </h3>
+        <p className="muted small-text">
+          {fr
+            ? "Activé pour tous les utilisateurs aujourd'hui ; prêt à être réservé aux offres payantes plus tard."
+            : "Enabled for all users today; ready to restrict when paid plans launch."}
+        </p>
+        <div className="row" style={{ gap: 16, marginTop: 10, flexWrap: "wrap" }}>
+          {tiers.map((tier) => (
+            <label key={tier.key} className="checkbox-inline">
+              <input
+                type="checkbox"
+                checked={policies.auto_podcast_plans[tier.key]}
+                onChange={(e) => {
+                  setPolicies({
+                    ...policies,
+                    auto_podcast_plans: { ...policies.auto_podcast_plans, [tier.key]: e.target.checked },
+                  });
+                  setSavedOk(false);
+                }}
+              />
+              <span>{fr ? tier.fr : tier.en}</span>
+            </label>
+          ))}
+        </div>
+
+        <div className="row" style={{ marginTop: 16, gap: 10, alignItems: "center" }}>
+          <button type="submit" disabled={saving}>
+            {saving ? (fr ? "Enregistrement…" : "Saving…") : fr ? "Enregistrer les règles RSS" : "Save RSS policies"}
+          </button>
+          {savedOk && <span className="saved-ok">{fr ? "Enregistré ✓" : "Saved ✓"}</span>}
+        </div>
+      </div>
+    </form>
+  );
+}
+
 export default function AdminPage({ me, onError, onMeChanged }: Props) {
   const { lang } = useI18n();
   const fr = lang === "fr";
@@ -661,6 +842,7 @@ export default function AdminPage({ me, onError, onMeChanged }: Props) {
   const tabs: [AdminTab, string][] = [
     ["dashboard", fr ? "Tableau de bord" : "Dashboard"],
     ["prompts", fr ? "Prompts & réglages" : "Prompts & settings"],
+    ["rss_plans", fr ? "RSS & offres" : "RSS & plans"],
     ["users", fr ? "Utilisateurs & rôles" : "Users & roles"],
     ...(isOwner ? ([["owner", fr ? "Propriétaire & tarifs" : "Owner & pricing"]] as [AdminTab, string][]) : []),
   ];
@@ -698,6 +880,7 @@ export default function AdminPage({ me, onError, onMeChanged }: Props) {
 
       {tab === "dashboard" && <DashboardView onError={onError} />}
       {tab === "prompts" && <PromptsPage onError={onError} />}
+      {tab === "rss_plans" && <RssPoliciesView onError={onError} />}
       {tab === "users" && <UsersView isOwner={isOwner} onError={onError} />}
       {tab === "owner" && isOwner && <OwnerSettingsView onError={onError} onSaved={onMeChanged} />}
     </div>

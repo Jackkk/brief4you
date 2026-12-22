@@ -1,0 +1,289 @@
+"""Tests for RSS discovery (including YouTube channels), 'only new posts' polling, admin policies,
+scheduled podcasts (global/per-project, per-day, short post filtering, header prioritization), and messages.
+"""
+from datetime import timedelta
+
+from app import article, feed_discovery, feed_service, gemini, podcast_worker
+from app.database import SessionLocal
+from app.models import RssPost, utcnow
+from .conftest import login
+
+
+def _sample_rss_xml(items):
+    rows = []
+    for guid, title, url, pub_iso, body in items:
+        rows.append(
+            f"<item><guid>{guid}</guid><title>{title}</title><link>{url}</link>"
+            f"<pubDate>{pub_iso}</pubDate><description><![CDATA[{body}]]></description></item>"
+        )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        "<rss version=\"2.0\"><channel>"
+        "<title>Tech Signals</title><link>https://techsignals.example.com</link>"
+        + "".join(rows)
+        + "</channel></rss>"
+    ).encode("utf-8")
+
+
+def _sample_yt_atom_xml(channel_id: str, videos):
+    entries = []
+    for vid, title, pub_iso in videos:
+        entries.append(
+            f"<entry><id>yt:video:{vid}</id><yt:videoId>{vid}</yt:videoId><title>{title}</title>"
+            f"<link rel=\"alternate\" href=\"https://www.youtube.com/watch?v={vid}\"/>"
+            f"<published>{pub_iso}</published>"
+            f"<media:group><media:description>Deep dive into {title}</media:description></media:group></entry>"
+        )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" '
+        'xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">'
+        f"<title>Fireship Test</title><link rel=\"alternate\" href=\"https://www.youtube.com/channel/{channel_id}\"/>"
+        + "".join(entries)
+        + "</feed>"
+    ).encode("utf-8")
+
+
+def test_youtube_channel_and_website_rss_discovery(monkeypatch):
+    cid = "UCsBjURrPoezykLs9EqgamOA"
+    now = utcnow()
+    yt_xml = _sample_yt_atom_xml(cid, [("dQw4w9WgXcQ", "100 Seconds of Rust", now.isoformat())])
+    blog_xml = _sample_rss_xml([("g1", "Old Post", "https://blog.example.com/p1", (now - timedelta(days=1)).isoformat(), "Body " * 50)])
+
+    def fake_safe_get(url, resolver=None, transport=None, total_seconds=18.0):
+        if "youtube.com/@fireship" in url:
+            html = f'<html><head><link rel="alternate" type="application/rss+xml" href="https://www.youtube.com/feeds/videos.xml?channel_id={cid}"></head></html>'
+            return url, "text/html", html.encode("utf-8")
+        if f"channel_id={cid}" in url:
+            return url, "application/atom+xml", yt_xml
+        if url == "https://blog.example.com":
+            html = '<html><head><link rel="alternate" type="application/rss+xml" href="/feed.xml" /></head></html>'
+            return url, "text/html", html.encode("utf-8")
+        if url == "https://blog.example.com/feed.xml":
+            return url, "application/rss+xml", blog_xml
+        raise AssertionError(f"Unexpected URL {url}")
+
+    monkeypatch.setattr(feed_discovery, "_safe_get", fake_safe_get)
+    assert feed_discovery.is_youtube_channel_url("https://www.youtube.com/@fireship")
+    assert not feed_discovery.is_youtube_channel_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+
+    yt_found = feed_discovery.discover_feeds("https://www.youtube.com/@fireship")
+    assert len(yt_found) == 1
+    assert yt_found[0].kind == "youtube"
+    assert yt_found[0].title == "Fireship Test"
+    assert yt_found[0].week_counts[now.date().isoformat()] == 1
+
+    blog_found = feed_discovery.discover_feeds("https://blog.example.com")
+    assert len(blog_found) == 1
+    assert blog_found[0].kind == "rss"
+    assert blog_found[0].title == "Tech Signals"
+
+
+def test_subscribe_imports_only_new_posts_and_tracks_7day_stats(client, monkeypatch):
+    now = utcnow()
+    yesterday = (now - timedelta(days=1)).isoformat()
+    state = {
+        "items": [
+            ("old-1", "Yesterday Story", "https://techsignals.example.com/old", yesterday, "Old content " * 40),
+        ]
+    }
+
+    monkeypatch.setattr(
+        feed_discovery,
+        "_safe_get",
+        lambda url, **kw: ("https://techsignals.example.com/rss.xml", "application/rss+xml", _sample_rss_xml(state["items"])),
+    )
+    monkeypatch.setattr(
+        article,
+        "fetch_article",
+        lambda url, **kw: article.ExtractedArticle(title="Fetched", text=("Full article paragraph with plenty of substantive words. " * 35)),
+    )
+
+    proj = client.post("/api/projects", json={"name": "Morning Tech"}).json()
+    sub = client.post(
+        "/api/rss/feeds",
+        json={"url": "https://techsignals.example.com/rss.xml", "project_ids": [proj["id"]], "priority_weight": 3},
+    )
+    assert sub.status_code == 201
+    feed = sub.json()
+    assert feed["title"] == "Tech Signals"
+    assert feed["project_ids"] == [proj["id"]]
+    assert feed["post_count"] == 0  # 0 old posts imported!
+    assert feed["week_total"] >= 1  # `i` info icon immediately sees 7-day XML rhythm!
+    assert len(feed["daily_counts"]) == 7
+
+    # Polling when nothing new arrived imports 0 posts
+    p1 = client.post("/api/rss/feeds/poll").json()
+    assert p1["new_posts"] == 0
+    assert client.get("/api/rss/posts").json() == []
+
+    # Now a brand-new post arrives after subscription
+    future_ts = (utcnow() + timedelta(seconds=5)).isoformat()
+    state["items"].insert(
+        0,
+        ("new-1", "Breaking AI Architecture", "https://techsignals.example.com/new-1", future_ts, "Short RSS teaser"),
+    )
+    p2 = client.post(f"/api/rss/feeds/{feed['id']}/poll")
+    assert p2.status_code == 200
+    assert p2.json()["new_posts"] == 1
+
+    # Appears in "From my RSS" with full extracted text, and on-demand (not eagerly summarized!)
+    stream = client.get("/api/rss/posts").json()
+    assert len(stream) == 1
+    assert stream[0]["title"] == "Breaking AI Architecture"
+    assert stream[0]["analysis_status"] == "none"
+
+    detail = client.get(f"/api/rss/posts/{stream[0]['id']}").json()
+    assert "Full article paragraph" in detail["content_text"]
+
+    # On-demand summarize works cleanly
+    monkeypatch.setattr(
+        gemini,
+        "generate_document_sections",
+        lambda req, prompts, pdf=None: [{"prompt_id": p.id, "title": p.title, "content": f"RSS summary {p.title}"} for p in prompts],
+    )
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    summed = client.post(f"/api/rss/posts/{stream[0]['id']}/summarize")
+    assert summed.status_code == 200
+    assert summed.json()["analysis_status"] == "done"
+    assert len(summed.json()["analysis"]["sections"]) >= 1
+
+
+def test_admin_rss_policies_eager_and_retention_infinite(client, monkeypatch):
+    # Admin reads default policies: eager_mode_allowed is False, owner retention is None (infinite)
+    pol = client.get("/api/admin/rss-policies")
+    assert pol.status_code == 200
+    assert pol.json()["eager_mode_allowed"] is False
+    assert pol.json()["retention_days"]["owner"] is None
+
+    # Update retention for free users to 7 days and owner to infinite
+    updated = client.put(
+        "/api/admin/rss-policies",
+        json={
+            "eager_mode_allowed": True,
+            "eager_plans": {"free": False, "admin": True, "owner": True},
+            "retention_days": {"free": 7, "admin": 30, "owner": "infinite"},
+            "auto_podcast_plans": {"free": True, "admin": True, "owner": True},
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["eager_mode_allowed"] is True
+    assert updated.json()["retention_days"]["free"] == 7
+    assert updated.json()["retention_days"]["owner"] is None
+
+    # Verify non-admin free user has 7-day retention pruning applied while infinite keeps old posts
+    free_headers = login(client, "reader@example.com")
+    now = utcnow()
+    monkeypatch.setattr(
+        feed_discovery,
+        "_safe_get",
+        lambda url, **kw: ("https://r.example.com/rss.xml", "application/rss+xml", _sample_rss_xml([])),
+    )
+    f_res = client.post("/api/rss/feeds", json={"url": "https://r.example.com/rss.xml"}, headers=free_headers).json()
+    free_me = client.get("/api/me", headers=free_headers).json()
+
+    with SessionLocal() as db:
+        db.add(
+            RssPost(
+                feed_id=f_res["id"],
+                user_id=free_me["id"],
+                guid="expired-guid",
+                url="https://r.example.com/old",
+                title="10 Days Old",
+                published_at=now - timedelta(days=10),
+                collected_at=now - timedelta(days=10),
+                content_text="words " * 50,
+                word_count=50,
+            )
+        )
+        db.commit()
+
+    client.post("/api/rss/feeds/poll", headers=free_headers)
+    assert client.get("/api/rss/posts", headers=free_headers).json() == []
+
+
+def test_scheduled_podcast_filters_short_posts_and_sends_overflow_message(client, monkeypatch):
+    # Configure schedule with max_posts_per_episode=2 and min_post_words=50
+    monkeypatch.setattr(podcast_worker, "submit", lambda pid: None)
+    monkeypatch.setattr(feed_service.podcast_routes, "provider_missing", lambda prov: False)
+    monkeypatch.setattr(feed_service.storage, "get_storage", lambda: object())
+
+    monkeypatch.setattr(
+        feed_discovery,
+        "_safe_get",
+        lambda url, **kw: ("https://news.example.com/rss.xml", "application/rss+xml", _sample_rss_xml([])),
+    )
+    proj = client.post("/api/projects", json={"name": "Daily AI"}).json()
+    feed = client.post(
+        "/api/rss/feeds",
+        json={"url": "https://news.example.com/rss.xml", "project_ids": [proj["id"]], "priority_weight": 3},
+    ).json()
+    me = client.get("/api/me").json()
+
+    now = utcnow()
+    with SessionLocal() as db:
+        # 1 tiny post (should be eliminated!) + 4 substantive posts (> max_posts_per_episode=2 -> triggers overflow message!)
+        db.add(
+            RssPost(
+                feed_id=feed["id"],
+                user_id=me["id"],
+                guid="tiny-1",
+                url="https://news.example.com/tiny",
+                title="Tiny stub",
+                published_at=now,
+                collected_at=now,
+                content_text="Too short.",
+                word_count=2,
+            )
+        )
+        for i in range(4):
+            db.add(
+                RssPost(
+                    feed_id=feed["id"],
+                    user_id=me["id"],
+                    guid=f"story-{i}",
+                    url=f"https://news.example.com/story-{i}",
+                    title=f"Major Story {i}",
+                    published_at=now + timedelta(seconds=i),
+                    collected_at=now,
+                    content_text=("Detailed substantive journalism content about technology. " * 30),
+                    word_count=210,
+                )
+            )
+        db.commit()
+
+    sched = client.put(
+        "/api/podcast-schedule",
+        json={
+            "enabled": True,
+            "timezone": "Europe/Paris",
+            "times": ["07:30", "18:30"],
+            "grouping_mode": "global",
+            "day_mode": "same_every_day",
+            "active_days": [0, 1, 2, 3, 4, 5, 6],
+            "project_ids": [proj["id"]],
+            "max_posts_per_episode": 2,
+            "min_post_words": 50,
+            "priority_prompt": "Focus on deep architecture stories.",
+        },
+    )
+    assert sched.status_code == 200
+    assert sched.json()["timezone"] == "Europe/Paris"
+
+    ran = client.post("/api/podcast-schedule/run-now")
+    assert ran.status_code == 200
+    assert len(ran.json()["created_podcast_ids"]) == 1
+
+    # Verify unread overflow message was delivered to user's inbox!
+    inbox = client.get("/api/messages").json()
+    assert inbox["unread_count"] == 1
+    msg = inbox["messages"][0]
+    assert msg["kind"] == "rss_overflow"
+    assert msg["action_target"] == "podcast_schedule"
+    assert msg["meta"]["total_candidates"] == 4
+    assert msg["meta"]["selected_count"] == 2
+
+    # Mark read & delete
+    client.post(f"/api/messages/{msg['id']}/read")
+    assert client.get("/api/messages").json()["unread_count"] == 0
+    assert client.delete(f"/api/messages/{msg['id']}").status_code == 204

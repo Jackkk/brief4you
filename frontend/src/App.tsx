@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, authApi, linksApi, podcastQueueApi, projectsApi, tokenStore } from "./api";
+import { ApiError, authApi, linksApi, messagesApi, podcastQueueApi, projectsApi, rssFeedsApi, tokenStore } from "./api";
 import { getNeonJwt, neonSignOut } from "./auth";
 import { useI18n, type Language } from "./i18n";
-import type { Link, LinkInput, Me, Project } from "./types";
+import type { Link, LinkInput, Me, Project, RssFeed, UserMessage } from "./types";
 import { isYouTubeUrl } from "./types";
 import AddSource from "./components/AddSource";
 import AdminPage from "./components/AdminPage";
 import LegalPage, { LegalFooter } from "./components/LegalPage";
 import LinkList from "./components/LinkList";
+import MessagesPage from "./components/MessagesPage";
 import MobileLogin from "./components/MobileLogin";
 import PodcastPage from "./components/PodcastPage";
 import ProfilePage from "./components/ProfilePage";
 import ProjectsPage from "./components/ProjectsPage";
+import { RssFeedSection } from "./components/RssComponents";
+import RssStreamPage from "./components/RssStreamPage";
 import SharedBriefPage from "./components/SharedBriefPage";
 import SignIn from "./components/SignIn";
 
@@ -27,8 +30,8 @@ export default function App() {
   return <LinksApp />;
 }
 
-type Page = "links" | "projects" | "podcasts" | "extension" | "admin" | "profile";
-const PAGES: Page[] = ["links", "projects", "podcasts", "extension", "admin", "profile"];
+type Page = "links" | "rss" | "projects" | "podcasts" | "messages" | "extension" | "admin" | "profile";
+const PAGES: Page[] = ["links", "rss", "projects", "podcasts", "messages", "extension", "admin", "profile"];
 
 const isChromeBrowser = () => {
   if (typeof navigator === "undefined") return false;
@@ -50,6 +53,10 @@ function LinksApp() {
   const [me, setMe] = useState<Me | null>(null);
   const [links, setLinks] = useState<Link[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [rssFeeds, setRssFeeds] = useState<RssFeed[]>([]);
+  const [messages, setMessages] = useState<UserMessage[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [openScheduleFromMsg, setOpenScheduleFromMsg] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<Page>(startPage);
@@ -85,6 +92,9 @@ function LinksApp() {
     setMe(null);
     setLinks([]);
     setProjects([]);
+    setRssFeeds([]);
+    setMessages([]);
+    setUnreadCount(0);
     setQueueIds([]);
     setPage("links");
     setAuthMessage(message);
@@ -137,17 +147,32 @@ function LinksApp() {
     }
   }, [handleError]);
 
+  const loadMessages = useCallback(async () => {
+    try {
+      const inbox = await messagesApi.list();
+      setMessages(inbox.messages);
+      setUnreadCount(inbox.unread_count);
+    } catch {
+      // ignore on older servers
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [allLinks, allProjects, queue] = await Promise.all([
+      const [allLinks, allProjects, queue, allFeeds, inbox] = await Promise.all([
         linksApi.list(),
         projectsApi.list(),
         podcastQueueApi.get().catch(() => null), // an older server has no podcast list
+        rssFeedsApi.list().catch(() => []),
+        messagesApi.list().catch(() => ({ unread_count: 0, messages: [] })),
       ]);
       setLinks(allLinks);
       setProjects(allProjects);
+      setRssFeeds(allFeeds);
+      setMessages(inbox.messages);
+      setUnreadCount(inbox.unread_count);
       if (queue) setQueueIds(queue.link_ids);
     } catch (err) {
       handleError(err);
@@ -291,6 +316,7 @@ function LinksApp() {
 
           <nav className="app-nav" aria-label="Primary">
             {tab("links", t("tabLinks"))}
+            {tab("rss", lang === "fr" ? "De mes RSS" : "From my RSS")}
             {tab("projects", t("tabProjects"))}
             {tab("podcasts", t("tabPodcasts"))}
             {inChrome && tab("extension", lang === "fr" ? "Extension Chrome" : "Chrome extension")}
@@ -298,7 +324,7 @@ function LinksApp() {
           </nav>
 
           <div className="app-topbar-right">
-            {(page === "links" || page === "projects") && (
+            {(page === "links" || page === "rss" || page === "projects") && (
               <button
                 type="button"
                 className={loading ? "app-icon-btn spinning" : "app-icon-btn"}
@@ -339,6 +365,11 @@ function LinksApp() {
                 ) : (
                   <span>{userInitial}</span>
                 )}
+                {unreadCount > 0 && (
+                  <span className="user-unread-badge" aria-label={`${unreadCount} unread messages`}>
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </button>
 
               {userMenuOpen && (
@@ -348,6 +379,23 @@ function LinksApp() {
                     {me?.email && <div className="user-dropdown-email">{me.email}</div>}
                   </div>
                   <div className="user-dropdown-sep" />
+                  <button
+                    type="button"
+                    className="user-dropdown-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setPage("messages");
+                      setUserMenuOpen(false);
+                      void loadMessages();
+                    }}
+                  >
+                    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2Z" />
+                      <polyline points="22,6 12,13 2,6" />
+                    </svg>
+                    <span>{lang === "fr" ? "Messages" : "Messages"}</span>
+                    {unreadCount > 0 && <span className="dropdown-unread-pill">{unreadCount}</span>}
+                  </button>
                   <button
                     type="button"
                     className="user-dropdown-item"
@@ -423,7 +471,26 @@ function LinksApp() {
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      {page === "projects" ? (
+      {page === "rss" ? (
+        <RssStreamPage
+          feeds={rssFeeds}
+          projects={projects}
+          onFeedsChanged={load}
+          onGoToLibrary={() => setPage("links")}
+          onError={handleError}
+        />
+      ) : page === "messages" ? (
+        <MessagesPage
+          messages={messages}
+          unreadCount={unreadCount}
+          onChanged={loadMessages}
+          onOpenSchedule={() => {
+            setOpenScheduleFromMsg(true);
+            setPage("podcasts");
+          }}
+          onError={handleError}
+        />
+      ) : page === "projects" ? (
         <ProjectsPage
           projects={projects}
           library={links}
@@ -436,6 +503,7 @@ function LinksApp() {
         <PodcastPage
           projects={projects}
           defaultLanguage={me?.language ?? "en"}
+          autoOpenSchedule={openScheduleFromMsg}
           onQueueChange={setQueueIds}
           onError={handleError}
         />
@@ -508,31 +576,48 @@ function LinksApp() {
           {loading && links.length === 0 ? (
             <p className="muted">{t("loadingSlow")}</p>
           ) : (
-            <LinkList
-              links={links}
-              openId={openId}
-              isAdmin={!!me?.is_admin}
-              projects={projects}
-              onSetProjects={(id, ids) => run(() => linksApi.setProjects(id, ids))}
-              onUpdate={(id, input) => run(() => linksApi.update(id, input))}
-              onDelete={(id) => run(() => linksApi.remove(id))}
-              onReanalyze={reanalyze}
-              queueIds={queueIds}
-              onToggleQueue={toggleQueue}
-              onError={handleError}
-              onChanged={load}
-              onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
-              toolbarStart={
-                <AddSource
-                  projects={projects}
-                  existingIds={links.map((l) => l.id)}
-                  onAddLink={addLink}
-                  onPdfImported={pdfImported}
-                  onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
-                  onError={handleError}
-                />
-              }
-            />
+            <>
+              <LinkList
+                links={links}
+                openId={openId}
+                isAdmin={!!me?.is_admin}
+                projects={projects}
+                onSetProjects={(id, ids) => run(() => linksApi.setProjects(id, ids))}
+                onUpdate={(id, input) => run(() => linksApi.update(id, input))}
+                onDelete={(id) => run(() => linksApi.remove(id))}
+                onReanalyze={reanalyze}
+                queueIds={queueIds}
+                onToggleQueue={toggleQueue}
+                onError={handleError}
+                onChanged={load}
+                onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
+                toolbarStart={
+                  <AddSource
+                    projects={projects}
+                    existingIds={links.map((l) => l.id)}
+                    onAddLink={addLink}
+                    onPdfImported={pdfImported}
+                    onRssAdded={async (feed) => {
+                      setNotice(
+                        lang === "fr"
+                          ? `Flux RSS « ${feed.title} » ajouté ✓ (seules les nouvelles publications seront collectées)`
+                          : `RSS feed “${feed.title}” added ✓ (only new posts will be collected)`,
+                      );
+                      await load();
+                    }}
+                    onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
+                    onError={handleError}
+                  />
+                }
+              />
+              <RssFeedSection
+                feeds={rssFeeds}
+                projects={projects}
+                onChanged={load}
+                onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
+                onError={handleError}
+              />
+            </>
           )}
         </>
       )}

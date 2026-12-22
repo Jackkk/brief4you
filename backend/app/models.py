@@ -626,3 +626,115 @@ class SharedBrief(Base):
     link_id: Mapped[int] = mapped_column(ForeignKey("links.id", ondelete="CASCADE"), nullable=False, unique=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class RssFeed(Base):
+    """A user's subscribed RSS/Atom or YouTube channel feed (collects only new posts after watermark_at)."""
+
+    __tablename__ = "rss_feeds"
+    __table_args__ = (UniqueConstraint("user_id", "feed_url", name="uq_user_rss_feed"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    feed_url: Mapped[str] = mapped_column(Text, nullable=False)
+    site_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    title: Mapped[str] = mapped_column(String(250), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="rss")  # "rss" | "youtube"
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # 1 = Low, 2 = Normal, 3 = High (used when prioritizing posts for scheduled podcasts)
+    priority_weight: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    watermark_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    seen_guids: Mapped[List[str]] = mapped_column(JSON, default=list, nullable=False)
+    # {"YYYY-MM-DD": count} sampled from XML <pubDate> so the `i` info icon shows 7-day activity immediately
+    source_week_counts: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    last_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    project_feeds: Mapped[List["ProjectRssFeed"]] = relationship(
+        back_populates="feed", cascade="all, delete-orphan", lazy="selectin",
+    )
+
+
+class ProjectRssFeed(Base):
+    """Links an RssFeed subscription to a Project."""
+
+    __tablename__ = "project_rss_feeds"
+    __table_args__ = (UniqueConstraint("project_id", "feed_id", name="uq_project_rss_feed"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    feed_id: Mapped[int] = mapped_column(ForeignKey("rss_feeds.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    feed: Mapped[RssFeed] = relationship(back_populates="project_feeds")
+
+
+class RssPost(Base):
+    """One post collected from a user's RssFeed after subscription."""
+
+    __tablename__ = "rss_posts"
+    __table_args__ = (UniqueConstraint("feed_id", "guid", name="uq_rss_feed_post_guid"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feed_id: Mapped[int] = mapped_column(ForeignKey("rss_feeds.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    guid: Mapped[str] = mapped_column(String(500), nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    video_id: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    summary_excerpt: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    content_text: Mapped[str] = mapped_column(Text, nullable=False, default="", deferred=True)
+    word_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    analysis_status: Mapped[str] = mapped_column(String(20), nullable=False, default="none")  # none | done | error
+    analysis_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    analysis_model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    analysis_generated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    analysis_sections: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True)
+    podcasted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PodcastSchedule(Base):
+    """Per-user automated Morning/Evening RSS podcast schedule (in the user's local IANA timezone)."""
+
+    __tablename__ = "podcast_schedules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
+    # Local delivery times ("HH:MM"), e.g. ["07:00"] or ["07:00", "18:30"]
+    times: Mapped[List[str]] = mapped_column(JSON, default=lambda: ["07:30"], nullable=False)
+    grouping_mode: Mapped[str] = mapped_column(String(20), nullable=False, default="global")  # "global" | "per_project"
+    day_mode: Mapped[str] = mapped_column(String(20), nullable=False, default="same_every_day")  # "same_every_day" | "per_day"
+    active_days: Mapped[List[int]] = mapped_column(JSON, default=lambda: [0, 1, 2, 3, 4, 5, 6], nullable=False)
+    project_ids: Mapped[List[int]] = mapped_column(JSON, default=list, nullable=False)  # empty = all RSS projects
+    day_projects: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)  # {"0": [1, 2], ...}
+    provider: Mapped[str] = mapped_column(String(20), nullable=False, default="google")
+    style: Mapped[str] = mapped_column(String(20), nullable=False, default="two_hosts")
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    priority_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    min_post_words: Mapped[int] = mapped_column(Integer, nullable=False, default=80)
+    max_posts_per_episode: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    last_slot_ran: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    last_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class UserMessage(Base):
+    """In-app user inbox message (e.g. RSS overflow prioritization prompt, schedule notifications)."""
+
+    __tablename__ = "user_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="rss_overflow")
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    action_target: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    meta: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)

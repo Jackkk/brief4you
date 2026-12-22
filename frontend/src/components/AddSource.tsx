@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { ApiError, documentsApi, projectsApi } from "../api";
-import type { Link, LinkInput, Project } from "../types";
-import { isYouTubeUrl } from "../types";
+import { ApiError, documentsApi, projectsApi, rssFeedsApi } from "../api";
+import type { Link, LinkInput, Project, RssFeed } from "../types";
+import { isYouTubeChannelUrl, isYouTubeUrl } from "../types";
 import { useI18n } from "../i18n";
 import ProjectPicker from "./ProjectPicker";
 
@@ -11,6 +11,7 @@ interface Props {
   existingIds: number[];
   onAddLink: (input: LinkInput) => Promise<boolean>;
   onPdfImported: (link: Link, created: boolean) => Promise<void> | void;
+  onRssAdded?: (feed: RssFeed) => Promise<void> | void;
   onProjectCreated?: (project: Project) => void;
   onError: (err: unknown) => void;
 }
@@ -23,8 +24,26 @@ const isPdfUrl = (value: string) => {
   }
 };
 
-/** Unified Gemini-Notebook-style "+ Add source" button + modal for YouTube, webpages, and PDFs. */
-export default function AddSource({ projects, projectId, existingIds, onAddLink, onPdfImported, onProjectCreated, onError }: Props) {
+const looksLikeFeedUrl = (value: string) => {
+  if (isYouTubeChannelUrl(value)) return true;
+  try {
+    const p = new URL(value).pathname.toLowerCase();
+    return (
+      p.endsWith(".xml") ||
+      p.endsWith(".rss") ||
+      p.endsWith(".atom") ||
+      p.endsWith("/feed") ||
+      p.endsWith("/feed/") ||
+      p.endsWith("/rss") ||
+      p.endsWith("/rss/")
+    );
+  } catch {
+    return false;
+  }
+};
+
+/** Unified Gemini-Notebook-style "+ Add source" button + modal for YouTube, webpages, PDFs, and RSS/YouTube channels. */
+export default function AddSource({ projects, projectId, existingIds, onAddLink, onPdfImported, onRssAdded, onProjectCreated, onError }: Props) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
@@ -32,6 +51,7 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
   const [file, setFile] = useState<File | null>(null);
   const [projectIds, setProjectIds] = useState<number[]>(projectId ? [projectId] : []);
   const [forcePdfUrl, setForcePdfUrl] = useState(false);
+  const [forceRssUrl, setForceRssUrl] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -63,15 +83,18 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
   };
 
   const trimmedUrl = url.trim();
-  const detectedKind: "pdf-file" | "youtube" | "pdf-url" | "web" | null = file
+  const autoFeed = Boolean(trimmedUrl && looksLikeFeedUrl(trimmedUrl));
+  const detectedKind: "pdf-file" | "youtube" | "rss" | "pdf-url" | "web" | null = file
     ? "pdf-file"
     : !trimmedUrl
       ? null
       : isYouTubeUrl(trimmedUrl)
         ? "youtube"
-        : forcePdfUrl || isPdfUrl(trimmedUrl)
-          ? "pdf-url"
-          : "web";
+        : autoFeed || forceRssUrl
+          ? "rss"
+          : forcePdfUrl || isPdfUrl(trimmedUrl)
+            ? "pdf-url"
+            : "web";
 
   useEffect(() => {
     if (!open) return;
@@ -87,6 +110,7 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
     setTitle("");
     setFile(null);
     setForcePdfUrl(false);
+    setForceRssUrl(false);
     setProblem(null);
     setProjectIds(projectId ? [projectId] : []);
     if (fileInput.current) fileInput.current.value = "";
@@ -134,6 +158,15 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
         reset();
         setOpen(false);
         await onPdfImported(link, created);
+      } else if (detectedKind === "rss") {
+        const feed = await rssFeedsApi.create({
+          url: trimmedUrl,
+          title: title.trim() || null,
+          project_ids: ids,
+        });
+        reset();
+        setOpen(false);
+        await onRssAdded?.(feed);
       } else {
         const input: LinkInput = { url: trimmedUrl, title: title.trim() || null };
         if (ids.length > 0) input.project_ids = ids;
@@ -159,35 +192,41 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
       ? {
           trigger: "Ajouter une source",
           title: "Ajouter une source",
-          subtitle: "Collez un lien YouTube, une page web ou un PDF — ou déposez un fichier.",
+          subtitle: "Collez une vidéo/chaîne YouTube, une page web, un flux RSS ou un PDF — ou déposez un fichier.",
           dropTitle: "Déposez un PDF ici",
           dropSub: "ou cliquez pour choisir un fichier sur votre appareil",
-          or: "ou collez un lien",
+          or: "ou collez un lien / flux RSS",
           forcePdf: "Importer cette URL comme PDF",
+          forceRss: "Suivre ce site ou cette chaîne comme flux RSS (découverte auto)",
           titleOptional: "Titre (optionnel)",
           detectedYoutube: "Vidéo YouTube détectée",
+          detectedRss: isYouTubeChannelUrl(trimmedUrl) ? "Chaîne YouTube (flux RSS) détectée" : "Flux RSS / Atom détecté",
           detectedPdfUrl: "PDF public détecté",
           detectedWeb: "Page web détectée",
           detectedPdfFile: "Fichier PDF prêt à importer",
           removeFile: "Retirer",
           submitPdf: "Importer le PDF",
+          submitRss: "S'abonner au flux RSS",
           submitLink: "Ajouter",
         }
       : {
           trigger: "Add source",
           title: "Add a source",
-          subtitle: "Paste a YouTube video, webpage, or PDF URL — or drop a local PDF.",
+          subtitle: "Paste a YouTube video/channel, webpage, RSS feed, or PDF URL — or drop a local PDF.",
           dropTitle: "Drop a PDF here",
           dropSub: "or click to browse from your device",
-          or: "or paste a link",
+          or: "or paste a link / RSS feed",
           forcePdf: "Import this URL as a PDF document",
+          forceRss: "Follow this site or channel as an RSS feed (auto-discover)",
           titleOptional: "Title (optional)",
           detectedYoutube: "YouTube video detected",
+          detectedRss: isYouTubeChannelUrl(trimmedUrl) ? "YouTube channel RSS feed detected" : "RSS / Atom feed detected",
           detectedPdfUrl: "Public PDF URL detected",
           detectedWeb: "Webpage link detected",
           detectedPdfFile: "PDF file ready to import",
           removeFile: "Remove",
           submitPdf: "Import PDF",
+          submitRss: "Subscribe to RSS feed",
           submitLink: "Add source",
         };
 
@@ -196,11 +235,13 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
       ? copy.detectedPdfFile
       : detectedKind === "youtube"
         ? copy.detectedYoutube
-        : detectedKind === "pdf-url"
-          ? copy.detectedPdfUrl
-          : detectedKind === "web"
-            ? copy.detectedWeb
-            : null;
+        : detectedKind === "rss"
+          ? copy.detectedRss
+          : detectedKind === "pdf-url"
+            ? copy.detectedPdfUrl
+            : detectedKind === "web"
+              ? copy.detectedWeb
+              : null;
 
   return (
     <>
@@ -305,18 +346,34 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
               />
 
               {trimmedUrl && !isYouTubeUrl(trimmedUrl) && (
-                <label className="checkbox-inline">
-                  <input
-                    type="checkbox"
-                    checked={forcePdfUrl || isPdfUrl(trimmedUrl)}
-                    disabled={isPdfUrl(trimmedUrl)}
-                    onChange={(e) => setForcePdfUrl(e.target.checked)}
-                  />
-                  <span>{copy.forcePdf}</span>
-                </label>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <label className="checkbox-inline">
+                    <input
+                      type="checkbox"
+                      checked={autoFeed || forceRssUrl}
+                      disabled={autoFeed || isPdfUrl(trimmedUrl)}
+                      onChange={(e) => {
+                        setForceRssUrl(e.target.checked);
+                        if (e.target.checked) setForcePdfUrl(false);
+                      }}
+                    />
+                    <span>{copy.forceRss}</span>
+                  </label>
+                  {!autoFeed && !forceRssUrl && (
+                    <label className="checkbox-inline">
+                      <input
+                        type="checkbox"
+                        checked={forcePdfUrl || isPdfUrl(trimmedUrl)}
+                        disabled={isPdfUrl(trimmedUrl)}
+                        onChange={(e) => setForcePdfUrl(e.target.checked)}
+                      />
+                      <span>{copy.forcePdf}</span>
+                    </label>
+                  )}
+                </div>
               )}
 
-              {(detectedKind === "youtube" || detectedKind === "web") && (
+              {(detectedKind === "youtube" || detectedKind === "web" || detectedKind === "rss") && (
                 <input
                   type="text"
                   placeholder={copy.titleOptional}
@@ -383,7 +440,13 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
                   {t("cancel")}
                 </button>
                 <button type="submit" disabled={busy || !detectedKind}>
-                  {busy ? t("saving") : detectedKind === "pdf-file" || detectedKind === "pdf-url" ? copy.submitPdf : copy.submitLink}
+                  {busy
+                    ? t("saving")
+                    : detectedKind === "pdf-file" || detectedKind === "pdf-url"
+                      ? copy.submitPdf
+                      : detectedKind === "rss"
+                        ? copy.submitRss
+                        : copy.submitLink}
                 </button>
               </div>
             </form>

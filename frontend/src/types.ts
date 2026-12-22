@@ -440,7 +440,130 @@ export interface ExtensionSettings {
   podcast_started_text: Localized;
   open_link_label: Localized;
   defaults: { podcast_started_text: Localized; open_link_label: Localized };
-  limits: { podcast_started_text: number; open_link_label: number };
+  limits: { podcast_started_text: number; open_link_label: Localized extends never ? never : number };
   is_default: boolean;
   updated_at: string | null;
+}
+
+// ---------- RSS Feeds, Posts, Schedules & Inbox Messages ----------
+
+export const isYouTubeChannelUrl = (value: string): boolean => {
+  try {
+    const u = new URL(value.trim());
+    const host = u.hostname.toLowerCase();
+    if (host !== "youtube.com" && host !== "www.youtube.com" && host !== "m.youtube.com") return false;
+    const p = u.pathname;
+    if (p.startsWith("/feeds/videos.xml")) return true;
+    if (p.startsWith("/@") && p.length > 2) return true;
+    return p.startsWith("/channel/") || p.startsWith("/c/") || p.startsWith("/user/");
+  } catch {
+    return false;
+  }
+};
+
+export interface RssDailyCount {
+  date: string; // YYYY-MM-DD
+  collected: number;
+  published: number;
+  count: number;
+}
+
+export interface RssFeed {
+  id: number;
+  feed_url: string;
+  site_url: string | null;
+  title: string;
+  kind: "rss" | "youtube";
+  enabled: boolean;
+  priority_weight: number; // 1 = Low, 2 = Normal, 3 = High
+  project_ids: number[];
+  post_count: number;
+  week_total: number;
+  week_collected: number;
+  daily_counts: RssDailyCount[];
+  last_checked_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface RssDiscoveredFeed {
+  feed_url: string;
+  site_url: string | null;
+  title: string;
+  kind: "rss" | "youtube";
+  recent_items: number;
+  week_total: number;
+}
+
+export interface RssPostHeader {
+  id: number;
+  feed_id: number;
+  feed_title: string;
+  feed_kind: "rss" | "youtube";
+  site_url: string | null;
+  project_ids: number[];
+  url: string;
+  title: string;
+  video_id: string | null;
+  published_at: string;
+  collected_at: string;
+  summary_excerpt: string | null;
+  word_count: number;
+  analysis_status: "none" | "done" | "error";
+  podcasted_at: string | null;
+}
+
+export interface RssPostDetail extends RssPostHeader {
+  content_text: string;
+  analysis_error: string | null;
+  analysis: {
+    model: string;
+    generated_at: string | null;
+    sections: { prompt_id: number; title: string; content: string }[];
+  } | null;
+}
+
+export interface PodcastSchedule {
+  enabled: boolean;
+  plan_allowed: boolean;
+  timezone: string;
+  times: string[];
+  grouping_mode: "global" | "per_project";
+  day_mode: "same_every_day" | "per_day";
+  active_days: number[]; // 0=Mon .. 6=Sun
+  project_ids: number[];
+  day_projects: Record<string, number[]>;
+  provider: PodcastProvider;
+  style: PodcastStyle;
+  duration_minutes: 5 | 10 | 15 | 20;
+  priority_prompt: string;
+  min_post_words: number;
+  max_posts_per_episode: number;
+  last_slot_ran: string | null;
+  last_run_at: string | null;
+}
+
+export interface UserMessage {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  action_target: string | null;
+  meta: Record<string, unknown> | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface MessagesResponse {
+  unread_count: number;
+  messages: UserMessage[];
+}
+
+export type PlanTier = "free" | "admin" | "owner";
+
+export interface RssPolicies {
+  eager_mode_allowed: boolean;
+  eager_plans: Record<PlanTier, boolean>;
+  retention_days: Record<PlanTier, number | null>;
+  auto_podcast_plans: Record<PlanTier, boolean>;
 }

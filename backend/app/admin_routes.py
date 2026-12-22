@@ -38,6 +38,13 @@ class OwnerSettingsUpdateIn(BaseModel):
     reset_pricing: bool = False
 
 
+class RssPoliciesUpdateIn(BaseModel):
+    eager_mode_allowed: Optional[bool] = None
+    eager_plans: Optional[dict] = None
+    retention_days: Optional[dict] = None
+    auto_podcast_plans: Optional[dict] = None
+
+
 def _user_row(u: User) -> dict:
     return {
         "id": u.id,
@@ -111,3 +118,16 @@ def update_owner_settings(payload: OwnerSettingsUpdateIn, db: Session = Depends(
         "default_pricing": admin_settings.default_pricing(),
         "monthly_budget_usd": get_podcast_monthly_budget_usd(),
     }
+
+
+@router.get("/rss-policies")
+def get_rss_policies(db: Session = Depends(get_db)):
+    """Admin & Owner: RSS eager summarization, retention period (days or infinite), and auto-podcast plan rules."""
+    return admin_settings.get_rss_policies(db)
+
+
+@router.put("/rss-policies")
+def update_rss_policies(payload: RssPoliciesUpdateIn, db: Session = Depends(get_db)):
+    """Admin & Owner: update RSS eager mode, retention per plan, and auto-podcast plan access."""
+    updates = {k: getattr(payload, k) for k in payload.model_fields_set}
+    return admin_settings.set_rss_policies(db, updates)

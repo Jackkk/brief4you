@@ -29,6 +29,12 @@ def is_admin(user: User) -> bool:
     return user_role(user) in ("owner", "admin")
 
 
+def user_plan(user: User) -> str:
+    """Effective plan tier key for policy lookups: 'owner', 'admin', or 'free'."""
+    role = user_role(user)
+    return role if role in ("owner", "admin") else "free"
+
+
 def language_from_header(accept_language: Optional[str]) -> str:
     """'fr-FR,fr;q=0.9,en;q=0.8' -> 'fr'. Only the first (preferred) language counts."""
     first = (accept_language or "").split(",")[0].strip().lower()

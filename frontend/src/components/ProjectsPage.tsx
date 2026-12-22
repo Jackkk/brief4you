@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Markdown from "react-markdown";
-import { projectsApi } from "../api";
+import { projectsApi, rssFeedsApi } from "../api";
 import { useI18n } from "../i18n";
 import PdfImport from "./PdfImport";
-import type { Link, Project } from "../types";
+import type { Link, Project, RssFeed } from "../types";
 import LinkList from "./LinkList";
+import { RssFeedSection } from "./RssComponents";
 
 interface Props {
   projects: Project[];
@@ -120,6 +121,7 @@ interface DetailProps {
 function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged, onReanalyze, onError }: DetailProps) {
   const { t, lang } = useI18n();
   const [items, setItems] = useState<Link[] | null>(null);
+  const [projectFeeds, setProjectFeeds] = useState<RssFeed[]>([]);
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState(project.name);
   const [summarizing, setSummarizing] = useState(false);
@@ -128,7 +130,12 @@ function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged,
 
   const loadItems = useCallback(async () => {
     try {
-      setItems(await projectsApi.links(project.id));
+      const [lnks, fds] = await Promise.all([
+        projectsApi.links(project.id),
+        rssFeedsApi.list(project.id).catch(() => []),
+      ]);
+      setItems(lnks);
+      setProjectFeeds(fds);
     } catch (err) {
       onError(err);
     }
@@ -275,6 +282,19 @@ function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged,
         )}
         {canSummarize && skipped > 0 && <p className="muted small-text">{t("summarySkipped", { count: skipped })}</p>}
       </section>
+
+      <div className="card" style={{ marginBottom: 16 }}>
+        <RssFeedSection
+          feeds={projectFeeds}
+          projects={projects}
+          projectId={project.id}
+          showQuickAdd
+          onChanged={async () => {
+            await Promise.all([loadItems(), onChanged()]);
+          }}
+          onError={onError}
+        />
+      </div>
 
       {items === null ? (
         <p className="muted">{t("loading")}</p>
