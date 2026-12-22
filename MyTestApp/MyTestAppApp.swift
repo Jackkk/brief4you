@@ -16,6 +16,9 @@ struct MyTestAppApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                .onOpenURL { url in
+                    model.handleDeepLink(url)
+                }
         }
     }
 }

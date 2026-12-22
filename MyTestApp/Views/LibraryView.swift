@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The "Links" tab: add a link, then the list of saved links with their AI analysis.
 struct LibraryView: View {
@@ -153,9 +154,9 @@ struct LinkCollection: View {
                         style: library.layout == .thumbnails ? .thumbnails(thumbnailWidth) : .list)
             }
         }
-        .background(.white, in: RoundedRectangle(cornerRadius: 8))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+        .background(.white, in: RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
     }
 
     /// As many columns as fit (each at least the administrator's card width), at least one.
@@ -167,8 +168,8 @@ struct LinkCollection: View {
         return LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
             ForEach(links) { link in
                 LinkRow(link: link, library: library, project: project, style: .gallery)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
             }
         }
         .accessibilityIdentifier("gallery")
@@ -203,6 +204,7 @@ struct LinkRow: View {
     @State private var confirmDelete = false
     @State private var highlight = false
     @State private var isEditingProjects = false
+    @State private var copiedLink = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -214,13 +216,16 @@ struct LinkRow: View {
                     MediaThumbnail(link: link, size: .small) { library.open(link) }
                         .frame(width: width)
                 }
-                if style == .list, link.isVideo || link.isPDF {
-                    PlayButton(link: link) { library.open(link) }
+                if style == .list {
+                    sourceTypeIcon
                 }
                 details
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if style == .list {
-                    actionButton
+                    HStack(spacing: 6) {
+                        copyLinkButton
+                        actionButton
+                    }
                 }
             }
 
@@ -232,11 +237,15 @@ struct LinkRow: View {
                 HStack(alignment: .top, spacing: 8) {
                     projectTags
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    actionButton
+                    HStack(spacing: 6) {
+                        copyLinkButton
+                        actionButton
+                    }
                 }
             } else {
-                HStack {
+                HStack(spacing: 6) {
                     Spacer()
+                    copyLinkButton
                     actionButton
                 }
             }
@@ -280,22 +289,69 @@ struct LinkRow: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             titleView
             if let document = link.document, link.isPDF {
                 documentInfo(document)
-            } else if let title = link.title, !title.isEmpty, let url = link.url {
-                Text(url)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(style == .list ? 2 : 1)
-                    .truncationMode(.middle)
             }
             if let date = link.createdAt {
                 Text(L("Added \(date.appFormatted)"))
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
             }
+        }
+    }
+
+    /// Source-type icon in List mode (matches the web app: YouTube, PDF, or web article).
+    @ViewBuilder
+    private var sourceTypeIcon: some View {
+        let config: (symbol: String, color: Color, bg: Color, label: String) = {
+            if link.isVideo {
+                return ("play.rectangle.fill", Color(hex: 0xE11D48), Color(hex: 0xFFF1F2), L("YouTube video"))
+            } else if link.isPDF {
+                return ("doc.text.fill", Theme.violet, Theme.violetBackground, L("PDF"))
+            } else {
+                return ("globe", Theme.accent, Theme.accentSoft, L("Web article"))
+            }
+        }()
+        Button {
+            if link.isVideo || link.isPDF {
+                library.open(link)
+            } else if let address = link.url, let url = URL(string: address) {
+                UIApplication.shared.open(url)
+            }
+        } label: {
+            Image(systemName: config.symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(config.color)
+                .frame(width: 34, height: 34)
+                .background(config.bg, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(config.label)
+    }
+
+    /// Compact icon button that copies the link URL to the clipboard instead of displaying raw URLs.
+    @ViewBuilder
+    private var copyLinkButton: some View {
+        if let url = link.url ?? link.document?.sourceURL, !url.isEmpty {
+            Button {
+                UIPasteboard.general.string = url
+                copiedLink = true
+                Task {
+                    try? await Task.sleep(for: .seconds(1.8))
+                    copiedLink = false
+                }
+            } label: {
+                Image(systemName: copiedLink ? "checkmark" : "link")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(copiedLink ? Theme.success : Theme.muted)
+                    .frame(width: 30, height: 30)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(copiedLink ? Theme.success.opacity(0.4) : Theme.border))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(copiedLink ? L("Copied") : L("Copy link"))
         }
     }
 
@@ -357,7 +413,7 @@ struct LinkRow: View {
         }
     }
 
-    /// "PDF · 12 pages · 1.4 MB", where it came from, and what could be read.
+    /// "PDF · 12 pages · 1.4 MB" and what could be read (raw source URLs stay hidden behind the copy-link icon).
     private func documentInfo(_ document: SavedLink.Document) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
@@ -367,17 +423,6 @@ struct LinkRow: View {
                     .foregroundStyle(Theme.muted)
             }
             .padding(.vertical, 2)
-            if let source = document.sourceURL, !source.isEmpty {
-                Text(source)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(2)
-            } else if let name = document.filename, name != link.displayName {
-                Text(name)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-            }
             if let reading = DocumentText.reading(document) {
                 Text(reading)
                     .font(.caption)

@@ -6,9 +6,15 @@ class ShareViewController: UIViewController {
         super.viewDidLoad()
 
         let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
-        let shareView = ShareView(items: items) { [weak self] in
-            self?.extensionContext?.completeRequest(returningItems: nil)
-        }
+        let shareView = ShareView(
+            items: items,
+            onOpenApp: { [weak self] url in
+                self?.openHostApp(url)
+            },
+            onDone: { [weak self] in
+                self?.extensionContext?.completeRequest(returningItems: nil)
+            }
+        )
 
         let host = UIHostingController(rootView: shareView)
         addChild(host)
@@ -21,5 +27,38 @@ class ShareViewController: UIViewController {
             host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         host.didMove(toParent: self)
+    }
+
+    /// Walks the responder chain to open a custom URL (`linksapp://video/<id>`) in the main Brief4you app.
+    private func openHostApp(_ url: URL) {
+        let openSelector = NSSelectorFromString("open:options:completionHandler:")
+        let legacySelector = NSSelectorFromString("openURL:")
+        var responder: UIResponder? = self
+        while let current = responder {
+            if let app = current as? UIApplication {
+                if app.responds(to: openSelector) {
+                    app.open(url, options: [:]) { [weak self] _ in
+                        self?.extensionContext?.completeRequest(returningItems: nil)
+                    }
+                    return
+                }
+            } else if current.responds(to: openSelector) {
+                typealias OpenFunc = @convention(c) (AnyObject, Selector, URL, [UIApplication.OpenExternalURLOptionsKey: Any], ((Bool) -> Void)?) -> Void
+                if let imp = current.method(for: openSelector) {
+                    let fn = unsafeBitCast(imp, to: OpenFunc.self)
+                    fn(current, openSelector, url, [:], nil)
+                    extensionContext?.completeRequest(returningItems: nil)
+                    return
+                }
+            } else if current.responds(to: legacySelector) {
+                current.perform(legacySelector, with: url)
+                extensionContext?.completeRequest(returningItems: nil)
+                return
+            }
+            responder = current.next
+        }
+        extensionContext?.open(url) { [weak self] _ in
+            self?.extensionContext?.completeRequest(returningItems: nil)
+        }
     }
 }

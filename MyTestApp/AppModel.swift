@@ -25,6 +25,8 @@ final class AppModel {
     private(set) var podcasts = PodcastModel()
     /// Kept for the whole session so a podcast keeps playing while moving between tabs.
     let player = PodcastPlayer()
+    /// Pending video ID when opened via `linksapp://video/<id>` before sign-in finishes loading.
+    private var pendingVideoLinkID: String?
 
     var isAdmin: Bool { me?.isAdmin ?? false }
 
@@ -36,6 +38,31 @@ final class AppModel {
         }
         phase = .signedIn
         await refreshProfile()
+        await openPendingVideoIfNeeded()
+    }
+
+    /// Handles deep links from the Share Extension (e.g., `linksapp://video/<linkID>`).
+    func handleDeepLink(_ url: URL) {
+        guard url.scheme?.lowercased() == Config.authCallbackScheme.lowercased(),
+              url.host?.lowercased() == "video" else { return }
+        let linkID = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard !linkID.isEmpty else { return }
+        pendingVideoLinkID = linkID
+        if phase == .signedIn {
+            Task { await openPendingVideoIfNeeded() }
+        }
+    }
+
+    private func openPendingVideoIfNeeded() async {
+        guard let linkID = pendingVideoLinkID, phase == .signedIn else { return }
+        page = .links
+        if !library.hasLoaded || !library.links.contains(where: { $0.id == linkID }) {
+            await library.load(self)
+        }
+        if let link = library.links.first(where: { $0.id == linkID }) {
+            pendingVideoLinkID = nil
+            library.open(link)
+        }
     }
 
     /// Reloads the profile (language, admin, daily usage). Errors other than 401 are ignored:

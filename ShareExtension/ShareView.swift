@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct ShareView: View {
     let items: [NSExtensionItem]
+    var onOpenApp: ((URL) -> Void)? = nil
     let onDone: () -> Void
 
     @State private var content: SharedContent?
@@ -239,13 +240,26 @@ struct ShareView: View {
                 }
             }
 
-            // A share extension can't switch to the app by itself, so just say where to watch it.
-            if link?.isVideo == true {
-                Label(L("Open Brief4you to watch it with chapters."), systemImage: "play.rectangle")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("openAppHint")
+            // Offer a direct button to open the video in Brief4you with chapters & summary ready.
+            if let link, link.isVideo {
+                Button {
+                    if let url = URL(string: "\(Config.authCallbackScheme)://video/\(link.id)") {
+                        onOpenApp?(url)
+                    }
+                } label: {
+                    Label(
+                        link.analysisStatus == .done
+                            ? L("Open in Brief4you (watch with chapters & summary)")
+                            : L("Open in Brief4you"),
+                        systemImage: "play.circle.fill"
+                    )
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color(hex: 0x0055EB))
+                .accessibilityIdentifier("openAppButton")
             }
 
             if let link {

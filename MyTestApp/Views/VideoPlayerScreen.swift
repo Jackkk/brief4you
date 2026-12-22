@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Loads a video's chapters: asks what the server has (free), makes them the first time (POST),
 /// and waits while another request is making them.
@@ -105,6 +106,15 @@ struct VideoPlayerScreen: View {
 
     @State private var player: YouTubePlayerController
     @State private var chapters: ChaptersLoader
+    @State private var copiedMarkdown = false
+    @State private var isSharing = false
+    @State private var shareFeedback: String?
+    @State private var shareError: String?
+
+    /// Always prefer the freshest copy in `model.library` so newly generated summaries appear live.
+    private var currentLink: SavedLink {
+        model.library.links.first(where: { $0.id == link.id }) ?? link
+    }
 
     init(link: SavedLink) {
         self.link = link
@@ -120,6 +130,7 @@ struct VideoPlayerScreen: View {
                     VStack(alignment: .leading, spacing: 16) {
                         header
                         chaptersCard
+                        summaryCard
                     }
                     .padding(16)
                     .frame(maxWidth: 860)
@@ -200,22 +211,26 @@ struct VideoPlayerScreen: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(link.displayName)
-                .font(.headline)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(currentLink.displayName)
+                .font(.title3.bold())
                 .foregroundStyle(Theme.text)
                 .accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
-                if let duration = link.durationSeconds ?? chapters.chapters?.duration {
-                    Text(TimeText.clock(duration))
-                        .font(.footnote.monospacedDigit())
+                if let duration = currentLink.durationSeconds ?? chapters.chapters?.duration {
+                    Label(TimeText.clock(duration), systemImage: "clock")
+                        .font(.caption.monospacedDigit().weight(.medium))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
                         .foregroundStyle(Theme.muted)
+                        .background(Theme.badgeBackground, in: Capsule())
                         .accessibilityLabel(L("Length: \(TimeText.spoken(duration))"))
                 }
                 Spacer()
                 openInYouTubeButton(at: Int(player.currentTime))
             }
         }
+        .card(padding: 14)
     }
 
     // MARK: - Chapters
@@ -294,11 +309,14 @@ struct VideoPlayerScreen: View {
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(TimeText.clock(chapter.start))
-                            .font(.subheadline.monospacedDigit().weight(.semibold))
+                            .font(.caption.monospacedDigit().weight(.bold))
                             .foregroundStyle(Theme.accent)
-                            .frame(minWidth: 52, alignment: .leading)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(isCurrent ? .white : Theme.accentSoft, in: RoundedRectangle(cornerRadius: 6))
+                            .frame(minWidth: 54, alignment: .center)
                         Text(chapter.title)
-                            .font(.subheadline)
+                            .font(.subheadline.weight(isCurrent ? .semibold : .regular))
                             .foregroundStyle(Theme.text)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -309,10 +327,10 @@ struct VideoPlayerScreen: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 9)
                     .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(isCurrent ? Theme.noticeBackground : .clear, in: RoundedRectangle(cornerRadius: 6))
+                    .background(isCurrent ? Theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: 8))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -324,6 +342,143 @@ struct VideoPlayerScreen: View {
                     Divider().overlay(Theme.border)
                 }
             }
+        }
+    }
+
+    // MARK: - AI Summary
+
+    private var summaryCard: some View {
+        let isAnalyzing = model.library.analyzingIDs.contains(currentLink.id)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.violet)
+                Text(L("AI Summary"))
+                    .font(.headline)
+                    .foregroundStyle(Theme.text)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let analysis = currentLink.analysis, let date = analysis.generatedAt {
+                    Text(date.appFormatted)
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+
+            if isAnalyzing {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(L("Getting the transcript and asking Gemini… (about 10 s)"))
+                }
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            } else if let analysis = currentLink.analysis, !analysis.sections.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Array(analysis.sections.enumerated()), id: \.offset) { index, section in
+                        if index > 0 {
+                            Divider().overlay(Theme.border)
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            if !section.title.isEmpty {
+                                Text(section.title)
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(Theme.text)
+                            }
+                            MarkdownText(section.content)
+                        }
+                    }
+                }
+
+                Divider().overlay(Theme.border)
+
+                HStack(spacing: 8) {
+                    Button {
+                        copyMarkdown(analysis)
+                    } label: {
+                        Label(copiedMarkdown ? L("Copied") : L("Copy Markdown"), systemImage: copiedMarkdown ? "checkmark" : "doc.on.doc")
+                    }
+                    .buttonStyle(.web(.secondary, small: true))
+
+                    Button {
+                        Task { await shareBrief() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            if isSharing {
+                                ProgressView().scaleEffect(0.7)
+                            } else {
+                                Image(systemName: shareFeedback != nil ? "checkmark" : "link")
+                            }
+                            Text(shareFeedback ?? L("Share brief"))
+                        }
+                    }
+                    .buttonStyle(.web(.secondary, small: true))
+                    .disabled(isSharing)
+                }
+
+                if let shareError {
+                    Text(shareError)
+                        .font(.caption)
+                        .foregroundStyle(Theme.danger)
+                }
+            } else if currentLink.analysisStatus == .error {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(currentLink.errorReason)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.danger)
+                    Button(L("Retry analysis")) {
+                        Task { await model.library.analyze(currentLink, model) }
+                    }
+                    .buttonStyle(.web(.secondary, small: true))
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L("No summary has been generated for this video yet."))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                    Button {
+                        Task { await model.library.analyze(currentLink, model) }
+                    } label: {
+                        Label(L("Generate AI summary"), systemImage: "sparkles")
+                    }
+                    .buttonStyle(.web(.primary, small: true))
+                }
+            }
+        }
+        .card(padding: 16)
+    }
+
+    private func copyMarkdown(_ analysis: SavedLink.Analysis) {
+        var lines: [String] = ["# \(currentLink.displayName)"]
+        if let url = currentLink.url, !url.isEmpty {
+            lines.append("\n\(url)")
+        }
+        for section in analysis.sections {
+            lines.append("\n## \(section.title)\n\n\(section.content)")
+        }
+        UIPasteboard.general.string = lines.joined(separator: "\n")
+        copiedMarkdown = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            copiedMarkdown = false
+        }
+    }
+
+    private func shareBrief() async {
+        isSharing = true
+        shareError = nil
+        defer { isSharing = false }
+        do {
+            let info = try await LinksAPI.shareBrief(linkID: currentLink.id)
+            let fullURL = Config.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + info.path
+            UIPasteboard.general.string = fullURL
+            shareFeedback = L("Link copied")
+            Task {
+                try? await Task.sleep(for: .seconds(2.5))
+                shareFeedback = nil
+            }
+        } catch {
+            shareError = LinksAPI.message(for: error)
         }
     }
 
