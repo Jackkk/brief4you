@@ -73,9 +73,6 @@ struct MainView: View {
                 Text(verbatim: "Brief4you")
                     .font(.title2.bold())
                     .foregroundStyle(Theme.text)
-                if let me = model.me {
-                    PlanBadge(me: me)
-                }
                 Spacer()
                 if page != .profile {
                     Button {
@@ -87,8 +84,12 @@ struct MainView: View {
                     .buttonStyle(.web(.secondary, small: true))
                     .accessibilityLabel(L("Refresh"))
                 }
+                if let me = model.me {
+                    PlanBadge(me: me)
+                }
+                profileButton
             }
-            // Five tabs don't fit on a small iPhone: try smaller tabs, then two rows.
+            // Tabs fit comfortably on one row now that Profile sits at the top right.
             ViewThatFits(in: .horizontal) {
                 tabs(compact: false)
                 tabs(compact: true)
@@ -106,6 +107,51 @@ struct MainView: View {
             .fixedSize()
     }
 
+    private var profileButton: some View {
+        let isActive = page == .profile
+        return Button {
+            page = .profile
+        } label: {
+            Group {
+                if let me = model.me, let url = me.image.flatMap(URL.init(string:)) {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        userInitialOrIcon
+                    }
+                } else {
+                    userInitialOrIcon
+                }
+            }
+            .frame(width: 32, height: 32)
+            .clipShape(Circle())
+            .overlay(
+                Circle().stroke(isActive ? Theme.accent : Theme.border, lineWidth: isActive ? 2 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("Profile"))
+        .accessibilityIdentifier("tab-profile")
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var userInitialOrIcon: some View {
+        if let me = model.me {
+            Text(String((me.name ?? me.email).prefix(1)).uppercased())
+                .font(.caption.bold())
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.accent)
+        } else {
+            Image(systemName: "person.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.white)
+        }
+    }
+
     @ViewBuilder
     private func tabButtons(compact: Bool) -> some View {
         tab(L("Links"), .links, compact: compact)
@@ -114,7 +160,6 @@ struct MainView: View {
         if model.isAdmin {
             tab(L("Prompts"), .prompts, compact: compact)
         }
-        tab(L("Profile"), .profile, compact: compact)
     }
 
     private func tab(_ title: String, _ target: Page, compact: Bool) -> some View {
