@@ -7,7 +7,7 @@ import LanguageSwitch from "./LanguageSwitch";
 // Public pages (no sign-in): /privacy and /terms. Google asks for both before an
 // OAuth app can be published. Keep them in sync with what the backend really stores.
 
-const CONTACT = "jack.roubaud@gmail.com";
+const CONTACT = "support.brief4you@gmail.com";
 const UPDATED: Record<Language, string> = { en: "Last updated: 9 December 2026", fr: "Dernière mise à jour : 9 décembre 2026" };
 
 const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
