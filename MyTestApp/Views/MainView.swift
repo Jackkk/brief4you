@@ -69,15 +69,23 @@ struct MainView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 8) {
                 Text(verbatim: "Brief4you")
                     .font(.title2.bold())
+                    .foregroundStyle(Theme.text)
+                if let me = model.me {
+                    PlanBadge(me: me)
+                }
                 Spacer()
                 if page != .profile {
-                    Button(L("Refresh")) {
+                    Button {
                         Task { await refresh() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.subheadline.weight(.semibold))
                     }
                     .buttonStyle(.web(.secondary, small: true))
+                    .accessibilityLabel(L("Refresh"))
                 }
             }
             // Five tabs don't fit on a small iPhone: try smaller tabs, then two rows.

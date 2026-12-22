@@ -37,11 +37,12 @@ struct ShareView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    Image(systemName: "play.rectangle.fill")
+                    let isYT = content?.url?.isYouTube ?? true
+                    Image(systemName: isYT ? "play.rectangle.fill" : "globe")
                         .font(.system(size: 56))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(isYT ? .red : Color(hex: 0x0055EB))
 
-                    Text(L("Shared video"))
+                    Text(isYT ? L("Shared video") : L("Shared link"))
                         .font(.headline)
 
                     if let content {
@@ -142,6 +143,7 @@ struct ShareView: View {
         guard !chosen.isEmpty else { return }
         do {
             // One atomic call: all chosen projects are added, or none if one was deleted meanwhile.
+            // Keep the current `saveState` so the displayed analysis summary stays visible.
             let updated = try await LinksAPI.addProjects(linkID: link.id, projectIDs: chosen.map(\.id))
             addedProjects.formUnion(updated.projectIDs)
             selectedProjects.subtract(chosen.map(\.id))
@@ -182,6 +184,11 @@ struct ShareView: View {
                 WaitingView(
                     title: L("Analyzing video…"),
                     detail: L("Getting the transcript and a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up.")
+                )
+            } else if url.isWebURL {
+                WaitingView(
+                    title: L("Analyzing webpage…"),
+                    detail: L("Reading the article and creating a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up.")
                 )
             } else {
                 WaitingView(title: L("Saving…"), detail: L("The server may take up to a minute to wake up."))

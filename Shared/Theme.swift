@@ -2,12 +2,15 @@ import SwiftUI
 
 /// The colours and shapes of the web app (links-app/frontend/src/styles.css).
 nonisolated enum Theme {
-    static let text = Color(hex: 0x1F2328)
-    static let background = Color(hex: 0xF6F8FA)
-    static let accent = Color(hex: 0x0969DA)
+    static let text = Color(hex: 0x0F172A)
+    static let background = Color(hex: 0xFAFBFC)
+    static let accent = Color(hex: 0x0055EB)
+    static let accentSoft = Color(hex: 0xEEF4FF)
+    static let violet = Color(hex: 0x6D28FC)
+    static let violetBackground = Color(hex: 0xF5F0FF)
     static let danger = Color(hex: 0xCF222E)
-    static let border = Color(hex: 0xD0D7DE)
-    static let muted = Color(hex: 0x59636E)
+    static let border = Color(hex: 0xDDE3EC)
+    static let muted = Color(hex: 0x5A6980)
     static let success = Color(hex: 0x1A7F37)
     static let successBackground = Color(hex: 0xDAFBE1)
     static let dangerBackground = Color(hex: 0xFFEBE9)
@@ -37,8 +40,8 @@ struct CardModifier: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+            .background(.white, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
     }
 }
 
@@ -62,8 +65,8 @@ struct WebButtonStyle: ButtonStyle {
             .padding(.horizontal, small ? 10 : 14)
             .padding(.vertical, small ? 4 : 8)
             .foregroundStyle(foreground)
-            .background(background, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(kind == .primary ? Theme.accent : Theme.border))
+            .background(background, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(kind == .primary ? Theme.accent : Theme.border))
             .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.6)
     }
 
@@ -135,7 +138,7 @@ extension View {
         self
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(.white, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border))
+            .background(.white, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
     }
 }

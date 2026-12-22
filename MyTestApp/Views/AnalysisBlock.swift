@@ -1,6 +1,7 @@
 import SwiftUI
+import UIKit
 
-/// The AI analysis of a YouTube video or a PDF (summary, insights, …), below a dashed line,
+/// The AI analysis of a YouTube video, web article, or PDF (summary, insights, …), below a dashed line,
 /// like the web app's LinkAnalysis component.
 struct AnalysisBlock: View {
     let link: SavedLink
@@ -10,8 +11,18 @@ struct AnalysisBlock: View {
     @Binding var isExpanded: Bool
     let onAnalyze: () -> Void
 
+    @State private var copiedMarkdown = false
+    @State private var isSharing = false
+    @State private var shareFeedback: String?
+    @State private var shareError: String?
+
+    private var isAnalyzableWebURL: Bool {
+        let trimmed = (link.url ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://")
+    }
+
     var body: some View {
-        if link.analysisStatus != .none || link.isPDF || (link.url ?? "").isYouTubeURL {
+        if link.analysisStatus != .none || link.isPDF || isAnalyzableWebURL {
             VStack(alignment: .leading, spacing: 8) {
                 DashedLine()
                 content
@@ -48,7 +59,9 @@ struct AnalysisBlock: View {
 
     private var analyzingText: String {
         guard let document = link.document else {
-            return L("Getting the transcript and asking Gemini… (about 10 s)")
+            return (link.url ?? "").isYouTubeURL
+                ? L("Getting the transcript and asking Gemini… (about 10 s)")
+                : L("Reading the article and asking Gemini… (about 10 s)")
         }
         return document.textLayer == "full"
             ? L("Reading the PDF and asking Gemini… (up to a minute)")
@@ -121,7 +134,76 @@ struct AnalysisBlock: View {
                     analyzeButton
                         .padding(.top, 12)
                 }
+                HStack(spacing: 8) {
+                    Button {
+                        copyMarkdown(analysis)
+                    } label: {
+                        Label(copiedMarkdown ? L("Copied") : L("Copy Markdown"), systemImage: copiedMarkdown ? "checkmark" : "doc.on.doc")
+                    }
+                    .buttonStyle(.web(.secondary, small: true))
+
+                    if !link.isPDF {
+                        Button {
+                            Task { await shareBrief() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if isSharing {
+                                    ProgressView().scaleEffect(0.7)
+                                } else {
+                                    Image(systemName: shareFeedback != nil ? "checkmark" : "link")
+                                }
+                                Text(shareFeedback ?? L("Share brief"))
+                            }
+                        }
+                        .buttonStyle(.web(.secondary, small: true))
+                        .disabled(isSharing)
+                    }
+                }
+                .padding(.top, 10)
+
+                if let shareError {
+                    Text(shareError)
+                        .font(.caption)
+                        .foregroundStyle(Theme.danger)
+                        .padding(.top, 4)
+                }
             }
+        }
+    }
+
+    private func copyMarkdown(_ analysis: SavedLink.Analysis) {
+        var lines: [String] = []
+        let title = link.displayName
+        lines.append("# \(title)")
+        if let url = link.url, !url.isEmpty {
+            lines.append("\n\(url)")
+        }
+        for section in analysis.sections {
+            lines.append("\n## \(section.title)\n\n\(section.content)")
+        }
+        UIPasteboard.general.string = lines.joined(separator: "\n")
+        copiedMarkdown = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            copiedMarkdown = false
+        }
+    }
+
+    private func shareBrief() async {
+        isSharing = true
+        shareError = nil
+        defer { isSharing = false }
+        do {
+            let info = try await LinksAPI.shareBrief(linkID: link.id)
+            let fullURL = Config.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + info.path
+            UIPasteboard.general.string = fullURL
+            shareFeedback = L("Link copied")
+            Task {
+                try? await Task.sleep(for: .seconds(2.5))
+                shareFeedback = nil
+            }
+        } catch {
+            shareError = LinksAPI.message(for: error)
         }
     }
 

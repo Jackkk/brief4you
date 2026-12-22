@@ -193,6 +193,34 @@ nonisolated enum LinksAPI {
         _ = try await send("DELETE", "/api/prompts/\(id)")
     }
 
+    // MARK: - Shareable Briefs
+
+    /// Creates (or returns existing) unlisted read-only share link for a video or web brief.
+    static func shareBrief(linkID id: String) async throws -> SharedBriefInfo {
+        try decode(await send("POST", "/api/links/\(escaped(id))/share"))
+    }
+
+    /// Revokes the unlisted share link for a video or web brief.
+    static func unshareBrief(linkID id: String) async throws {
+        _ = try await send("DELETE", "/api/links/\(escaped(id))/share")
+    }
+
+    // MARK: - Private Podcast RSS Feed
+
+    static func rssConfig() async throws -> RssConfig {
+        try decode(await send("GET", "/api/podcasts/rss-config"))
+    }
+
+    /// Enables or rotates the user's private Podcast RSS feed URL.
+    static func rotateRssConfig() async throws -> RssConfig {
+        try decode(await send("POST", "/api/podcasts/rss-config"))
+    }
+
+    /// Revokes the user's private Podcast RSS feed URL.
+    static func disableRssConfig() async throws {
+        _ = try await send("DELETE", "/api/podcasts/rss-config")
+    }
+
     // MARK: - Plumbing
 
     static let session: URLSession = {
@@ -212,13 +240,9 @@ nonisolated enum LinksAPI {
         return Config.baseURL
     }
 
-    /// True if a call can be made: someone signed in, or the temporary API key is set.
+    /// True if a signed-in Google session token is stored.
     static var hasCredentials: Bool {
-        TokenStore.token != nil || hasAPIKey
-    }
-
-    private static var hasAPIKey: Bool {
-        !Config.apiKey.isEmpty && !Config.apiKey.contains("PASTE-YOUR")
+        TokenStore.token != nil
     }
 
     static func escaped(_ id: String) -> String {
@@ -238,7 +262,7 @@ nonisolated enum LinksAPI {
         return (data, http.statusCode)
     }
 
-    /// A request to the server with the sign-in token (or the temporary API key) and the profile language.
+    /// A request to the server with the sign-in token and the profile language.
     static func makeRequest(
         _ method: String,
         _ path: String,
@@ -257,8 +281,6 @@ nonisolated enum LinksAPI {
         if authenticated {
             if let token = TokenStore.token {
                 request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            } else if hasAPIKey {
-                request.setValue(Config.apiKey, forHTTPHeaderField: "X-API-Key")
             } else {
                 throw APIError.signedOut
             }

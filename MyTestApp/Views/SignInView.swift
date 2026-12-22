@@ -7,15 +7,46 @@ struct SignInView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(verbatim: "Brief4you")
-                    .font(.title.bold())
+            VStack(spacing: 24) {
+                VStack(spacing: 12) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "sparkles.rectangle.stack.fill")
+                            .font(.title2)
+                            .foregroundStyle(Theme.accent)
+                        Text(verbatim: "Brief4you")
+                            .font(.title2.bold())
+                            .foregroundStyle(Theme.text)
+                    }
 
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(L("Save YouTube videos and get an AI summary, the main insights and the conclusion of each one."))
-                    Text(L("Sign in with your Google account to see your library. New here? Signing in creates your account."))
-                        .foregroundStyle(Theme.muted)
-                        .font(.subheadline)
+                    Text(L("Understand more. Your way."))
+                        .font(.largeTitle.bold())
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Theme.text)
+                        .padding(.top, 8)
+
+                    HStack(spacing: 6) {
+                        Text(L("VIDEOS"))
+                            .foregroundStyle(Theme.muted)
+                        Text("·")
+                            .foregroundStyle(Theme.border)
+                        Text(L("DOCUMENTS"))
+                            .foregroundStyle(Theme.muted)
+                        Text("·")
+                            .foregroundStyle(Theme.border)
+                        Text(L("PODCASTS"))
+                            .foregroundStyle(Theme.violet)
+                    }
+                    .font(.caption.weight(.bold))
+                    .tracking(1.1)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 20)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(L("Save YouTube videos, web articles, and PDFs. Get clear AI summaries, key insights, and private podcasts you can listen to anywhere."))
+                        .font(.body)
+                        .foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Button {
                         Task { await model.signIn(using: webAuthenticationSession) }
@@ -30,10 +61,16 @@ struct SignInView: View {
                                 .fontWeight(.semibold)
                         }
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
                     }
                     .buttonStyle(.primary)
                     .disabled(model.isSigningIn)
                     .accessibilityIdentifier("signInButton")
+
+                    Text(L("Google sign-in only — no password required."))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .center)
 
                     if let message = model.signInMessage {
                         Text(message)
@@ -41,13 +78,14 @@ struct SignInView: View {
                             .foregroundStyle(Theme.danger)
                     }
                 }
-                .card()
+                .card(padding: 20)
 
                 VersionFooter()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 24)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 28)
         }
+        .background(Theme.background)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

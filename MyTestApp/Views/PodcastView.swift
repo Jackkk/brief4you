@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The "Podcast" tab: pick a project, tick videos and documents, choose voices and length, create the podcast
 /// with Google or Fish Audio; below, the user's podcasts with a play button.
@@ -18,6 +19,7 @@ struct PodcastView: View {
         } else {
             projectPicker
             PodcastList(title: L("Your podcasts"), items: podcasts.podcasts, podcasts: podcasts, showsProject: true)
+            RssFeedCard()
         }
 
         Color.clear.frame(height: 0)
@@ -734,6 +736,137 @@ private struct PodcastRow: View {
         }
         .accessibilityLabel(L("More"))
         .accessibilityIdentifier("podcastMenu")
+    }
+}
+
+// MARK: - Private RSS Feed
+
+/// Enables, copies, opens in Apple Podcasts, rotates, or revokes the user's private Podcast RSS feed.
+private struct RssFeedCard: View {
+    @State private var config: RssConfig?
+    @State private var isLoading = false
+    @State private var isBusy = false
+    @State private var error: String?
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .foregroundStyle(Theme.violet)
+                Text(L("Private Podcast RSS Feed"))
+                    .font(.headline)
+            }
+            Text(L("Subscribe in Apple Podcasts, Overcast, or Pocket Casts to listen on your iPhone or CarPlay."))
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+
+            if isLoading && config == nil {
+                ProgressView()
+            } else if let config, config.enabled, let feedURL = config.feedURL {
+                Text(feedURL)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+
+                FlowLayout(spacing: 8) {
+                    Button {
+                        UIPasteboard.general.string = feedURL
+                        copied = true
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            copied = false
+                        }
+                    } label: {
+                        Label(copied ? L("Copied") : L("Copy URL"), systemImage: copied ? "checkmark" : "doc.on.doc")
+                    }
+                    .buttonStyle(.web(.primary, small: true))
+
+                    if let podcastURL = URL(string: feedURL.replacingOccurrences(of: "https://", with: "podcast://").replacingOccurrences(of: "http://", with: "podcast://")) {
+                        Link(destination: podcastURL) {
+                            Label(L("Apple Podcasts"), systemImage: "headphones")
+                                .font(.subheadline)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .foregroundStyle(Theme.text)
+                                .background(.white, in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
+                        }
+                    }
+
+                    Button(L("Rotate")) {
+                        Task { await rotate() }
+                    }
+                    .buttonStyle(.web(.secondary, small: true))
+                    .disabled(isBusy)
+
+                    Button(L("Revoke")) {
+                        Task { await disable() }
+                    }
+                    .buttonStyle(.web(.danger, small: true))
+                    .disabled(isBusy)
+                }
+            } else {
+                Button {
+                    Task { await rotate() }
+                } label: {
+                    HStack(spacing: 6) {
+                        if isBusy { ProgressView().tint(.white) }
+                        Text(L("Enable private RSS feed"))
+                    }
+                }
+                .buttonStyle(.web(.primary, small: true))
+                .disabled(isBusy)
+            }
+
+            if let error {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(Theme.danger)
+            }
+        }
+        .card()
+        .padding(.top, 8)
+        .task { await load() }
+    }
+
+    private func load() async {
+        isLoading = true
+        error = nil
+        defer { isLoading = false }
+        do {
+            config = try await LinksAPI.rssConfig()
+        } catch {
+            self.error = LinksAPI.message(for: error)
+        }
+    }
+
+    private func rotate() async {
+        isBusy = true
+        error = nil
+        defer { isBusy = false }
+        do {
+            config = try await LinksAPI.rotateRssConfig()
+        } catch {
+            self.error = LinksAPI.message(for: error)
+        }
+    }
+
+    private func disable() async {
+        isBusy = true
+        error = nil
+        defer { isBusy = false }
+        do {
+            try await LinksAPI.disableRssConfig()
+            config = RssConfig(enabled: false, feedURL: nil)
+        } catch {
+            self.error = LinksAPI.message(for: error)
+        }
     }
 }
 

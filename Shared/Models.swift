@@ -345,6 +345,29 @@ nonisolated struct Prompt: Codable, Sendable, Identifiable, Equatable {
     var enabled: Bool
 }
 
+/// Unlisted share link returned by POST /api/links/{id}/share.
+nonisolated struct SharedBriefInfo: Decodable, Sendable, Equatable {
+    let slug: String
+    let path: String
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case slug, path
+        case createdAt = "created_at"
+    }
+}
+
+/// Private Podcast RSS feed configuration from /api/podcasts/rss-config.
+nonisolated struct RssConfig: Decodable, Sendable, Equatable {
+    let enabled: Bool
+    let feedURL: String?
+
+    enum CodingKeys: String, CodingKey {
+        case enabled
+        case feedURL = "feed_url"
+    }
+}
+
 /// The signed-in user, from GET /api/me.
 nonisolated struct Me: Decodable, Sendable, Equatable {
     let id: String
@@ -353,13 +376,25 @@ nonisolated struct Me: Decodable, Sendable, Equatable {
     let image: String?
     let language: AppLanguage
     let isAdmin: Bool
+    let role: String
+    let isOwner: Bool
+    let canSeeCosts: Bool
     /// nil means unlimited (admins).
     let dailyLimit: Int?
     let analysesToday: Int
 
+    /// Compact role / plan label shown next to the user profile ("Owner", "Admin", or "Free").
+    var planLabel: String {
+        if isOwner || role == "owner" { return "Owner" }
+        if isAdmin || role == "admin" { return "Admin" }
+        return "Free"
+    }
+
     enum CodingKeys: String, CodingKey {
-        case id, email, name, image, language
+        case id, email, name, image, language, role
         case isAdmin = "is_admin"
+        case isOwner = "is_owner"
+        case canSeeCosts = "can_see_costs"
         case dailyLimit = "daily_limit"
         case analysesToday = "analyses_today"
     }
@@ -377,6 +412,9 @@ nonisolated struct Me: Decodable, Sendable, Equatable {
         let code = (try? container.decodeIfPresent(String.self, forKey: .language)) ?? nil
         language = code.flatMap(AppLanguage.init(rawValue:)) ?? .english
         isAdmin = (try? container.decodeIfPresent(Bool.self, forKey: .isAdmin)) ?? false
+        isOwner = (try? container.decodeIfPresent(Bool.self, forKey: .isOwner)) ?? false
+        role = (try? container.decodeIfPresent(String.self, forKey: .role)) ?? (isOwner ? "owner" : (isAdmin ? "admin" : "user"))
+        canSeeCosts = (try? container.decodeIfPresent(Bool.self, forKey: .canSeeCosts)) ?? isOwner
         dailyLimit = try? container.decodeIfPresent(Int.self, forKey: .dailyLimit)
         analysesToday = (try? container.decodeIfPresent(Int.self, forKey: .analysesToday)) ?? 0
     }

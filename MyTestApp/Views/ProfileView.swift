@@ -46,9 +46,7 @@ struct ProfileView: View {
                 HStack(spacing: 8) {
                     Text(me.name.flatMap { $0.isEmpty ? nil : $0 } ?? me.email)
                         .font(.headline)
-                    if me.isAdmin {
-                        Badge(text: L("Admin"))
-                    }
+                    PlanBadge(me: me)
                 }
                 Text(me.email)
                     .font(.subheadline)
@@ -121,5 +119,38 @@ private struct Avatar: View {
         }
         .frame(width: 48, height: 48)
         .clipShape(Circle())
+    }
+}
+
+/// Compact pill showing "OWNER", "ADMIN", or "FREE" aligned with the web app.
+struct PlanBadge: View {
+    let me: Me
+
+    private var label: String {
+        if me.isOwner || me.role == "owner" { return L("Owner") }
+        if me.isAdmin || me.role == "admin" { return L("Admin") }
+        return L("Free")
+    }
+
+    var body: some View {
+        Text(label.uppercased())
+            .font(.caption2.weight(.bold))
+            .tracking(0.5)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .foregroundStyle(colors.text)
+            .background(colors.fill, in: Capsule())
+    }
+
+    private var colors: (text: Color, fill: Color) {
+        if me.isOwner || me.role == "owner" {
+            return (Theme.violet, Theme.violetBackground)
+        }
+        if me.isAdmin || me.role == "admin" {
+            return (Theme.accent, Theme.accentSoft)
+        }
+        return (Theme.muted, Theme.badgeBackground)
     }
 }
