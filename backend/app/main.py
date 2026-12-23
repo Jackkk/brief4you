@@ -15,6 +15,7 @@ from .migrations import (add_link_columns, add_podcast_columns, add_schedule_col
                          add_user_columns, copy_legacy_analyses)
 from . import (
     admin_routes,
+    chat_routes,
     document_routes,
     feed_routes,
     player_routes,
@@ -101,6 +102,7 @@ def version():
 app.include_router(public_router)
 app.include_router(router)
 app.include_router(prompts_router)
+app.include_router(chat_routes.router)
 app.include_router(document_routes.router)
 app.include_router(rss_routes.router)
 app.include_router(rss_routes.public_router)

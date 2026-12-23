@@ -583,3 +583,21 @@ export interface RssPolicies {
   retention_days: Record<PlanTier, number | null>;
   auto_podcast_plans: Record<PlanTier, boolean>;
 }
+
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  model: string | null;
+  created_at: string;
+}
+
+export interface ChatHistory {
+  model: string;
+  messages: ChatMessage[];
+}
+
+export interface ChatModelsConfig {
+  models: Record<PlanTier, string>;
+  default_model: string;
+}

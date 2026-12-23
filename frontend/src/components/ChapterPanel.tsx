@@ -143,19 +143,37 @@ export default function ChapterPanel({
       <p className="muted">{t("loading")}</p>
     );
 
-  // The side panel of the Chrome extension: the list can be folded away (open at first).
+  // The side panel of the Chrome extension: explicit collapse/expand toggle button.
   if (collapsible) {
-    return (
-      <details className="chapters chapters-collapsible" open aria-busy={working}>
-        <summary>{head}</summary>
-        {body}
-      </details>
-    );
+    return <CollapsibleChapters head={head} body={body} working={working} />;
   }
   return (
     <section className="chapters" aria-labelledby={`chapters-${link.id}`} aria-busy={working}>
       {head}
       {body}
+    </section>
+  );
+}
+
+function CollapsibleChapters({ head, body, working }: { head: React.ReactNode; body: React.ReactNode; working: boolean }) {
+  const { lang } = useI18n();
+  const [open, setOpen] = useState(true);
+  return (
+    <section className="chapters chapters-collapsible" aria-busy={working}>
+      <div className="chapters-collapse-bar">
+        <div className="chapters-collapse-head">{head}</div>
+        <button
+          type="button"
+          className="secondary small chapters-collapse-btn"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          title={open ? (lang === "fr" ? "Replier les chapitres" : "Collapse chapters") : lang === "fr" ? "Déplier les chapitres" : "Expand chapters"}
+        >
+          <span>{open ? "▾" : "▸"}</span>
+          <span>{open ? (lang === "fr" ? "Replier" : "Collapse") : lang === "fr" ? "Déplier" : "Expand"}</span>
+        </button>
+      </div>
+      {open && body}
     </section>
   );
 }

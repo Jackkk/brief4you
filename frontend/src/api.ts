@@ -1,5 +1,5 @@
 import type {
-  AdminDashboard, AdminUser, DashboardPeriod, MessagesResponse, OwnerSettings, PodcastSchedule, PricingConfig,
+  AdminDashboard, AdminUser, ChatHistory, ChatModelsConfig, DashboardPeriod, MessagesResponse, OwnerSettings, PodcastSchedule, PricingConfig,
   RssDiscoveredFeed, RssFeed, RssPolicies, RssPostDetail, RssPostHeader, UserMessage, VersionInfo,
   AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastLanguage, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
@@ -310,6 +310,12 @@ export const adminApi = {
       body: JSON.stringify(body),
     }),
   getRssPolicies: () => request<RssPolicies>("/api/admin/rss-policies"),
+  getChatModels: () => request<ChatModelsConfig>("/api/admin/chat-models"),
+  saveChatModels: (body: Partial<Record<"free" | "admin" | "owner", string>>) =>
+    request<ChatModelsConfig>("/api/admin/chat-models", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
   saveRssPolicies: (body: Partial<RssPolicies> | Record<string, unknown>) =>
     request<RssPolicies>("/api/admin/rss-policies", {
       method: "PUT",
@@ -413,4 +419,14 @@ export const messagesApi = {
   markRead: (id: number) => request<UserMessage>(`/api/messages/${id}/read`, { method: "POST" }),
   markAllRead: () => request<{ ok: boolean }>("/api/messages/read-all", { method: "POST" }),
   remove: (id: number) => request<void>(`/api/messages/${id}`, { method: "DELETE" }),
+};
+
+export const chatApi = {
+  get: (linkId: number) => request<ChatHistory>(`/api/links/${linkId}/chat`),
+  send: (linkId: number, message: string) =>
+    request<ChatHistory>(`/api/links/${linkId}/chat`, {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }),
+  clear: (linkId: number) => request<void>(`/api/links/${linkId}/chat`, { method: "DELETE" }),
 };

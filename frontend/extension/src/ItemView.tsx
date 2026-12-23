@@ -3,6 +3,7 @@ import { documentsApi, linksApi, podcastQueueApi, podcastsApi, projectsApi } fro
 import { useI18n } from "../../src/i18n";
 import type { ExtensionSettings, Link, Me, Podcast, PodcastOptions, PodcastQueue, Project } from "../../src/types";
 import ChapterPanel from "../../src/components/ChapterPanel";
+import ChatPanel from "../../src/components/ChatPanel";
 import LinkAnalysis from "../../src/components/LinkAnalysis";
 import ProjectPicker from "../../src/components/ProjectPicker";
 import { PodcastBuilder } from "../../src/components/PodcastPage";
@@ -214,6 +215,8 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         isAdmin={me.is_admin}
         onReanalyze={() => void analyse(link)}
       />
+
+      <ChatPanel link={link} compact />
     </>
   );
 }

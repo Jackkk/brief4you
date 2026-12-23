@@ -45,6 +45,12 @@ class RssPoliciesUpdateIn(BaseModel):
     auto_podcast_plans: Optional[dict] = None
 
 
+class ChatModelsUpdateIn(BaseModel):
+    free: Optional[str] = Field(default=None, max_length=100)
+    admin: Optional[str] = Field(default=None, max_length=100)
+    owner: Optional[str] = Field(default=None, max_length=100)
+
+
 def _user_row(u: User) -> dict:
     return {
         "id": u.id,
@@ -131,3 +137,26 @@ def update_rss_policies(payload: RssPoliciesUpdateIn, db: Session = Depends(get_
     """Admin & Owner: update RSS eager mode, retention per plan, and auto-podcast plan access."""
     updates = {k: getattr(payload, k) for k in payload.model_fields_set}
     return admin_settings.set_rss_policies(db, updates)
+
+
+@router.get("/chat-models")
+def get_chat_models(db: Session = Depends(get_db)):
+    """Admin & Owner: Gemini model configured for document chat per plan tier (free / admin / owner)."""
+    from .config import get_gemini_model
+
+    return {
+        "models": admin_settings.get_chat_models(db),
+        "default_model": get_gemini_model(),
+    }
+
+
+@router.put("/chat-models")
+def update_chat_models(payload: ChatModelsUpdateIn, db: Session = Depends(get_db)):
+    """Admin & Owner: update the Gemini model used for document chat per plan tier."""
+    from .config import get_gemini_model
+
+    updates = {k: getattr(payload, k) for k in payload.model_fields_set}
+    return {
+        "models": admin_settings.set_chat_models(db, updates),
+        "default_model": get_gemini_model(),
+    }

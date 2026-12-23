@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "../api";
 import { useI18n } from "../i18n";
-import type { AdminDashboard, AdminUser, DashboardPeriod, Me, OwnerSettings, PlanTier, PricingConfig, RssPolicies } from "../types";
+import type { AdminDashboard, AdminUser, ChatModelsConfig, DashboardPeriod, Me, OwnerSettings, PlanTier, PricingConfig, RssPolicies } from "../types";
 import PromptsPage from "./PromptsPage";
 
 interface Props {
@@ -833,6 +833,78 @@ function RssPoliciesView({ onError }: { onError: (err: unknown) => void }) {
   );
 }
 
+function ChatModelsCard({ onError }: { onError: (err: unknown) => void }) {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const [cfg, setCfg] = useState<ChatModelsConfig | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedOk, setSavedOk] = useState(false);
+
+  const tiers: { key: PlanTier; en: string; fr: string }[] = [
+    { key: "free", en: "Free", fr: "Gratuit" },
+    { key: "admin", en: "Admin", fr: "Admin" },
+    { key: "owner", en: "Owner", fr: "Propriétaire" },
+  ];
+
+  useEffect(() => {
+    adminApi.getChatModels().then(setCfg).catch(onError);
+  }, [onError]);
+
+  if (!cfg) return null;
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setSavedOk(false);
+    try {
+      setCfg(await adminApi.saveChatModels(cfg.models));
+      setSavedOk(true);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="card" style={{ marginTop: 14 }} onSubmit={(e) => void save(e)}>
+      <h3 className="admin-table-title">
+        {fr ? "4. Modèle IA du Chat documentaire par offre" : "4. Document Chat AI Model per Plan"}
+      </h3>
+      <p className="muted small-text">
+        {fr
+          ? `Définit le modèle Gemini utilisé pour discuter avec un document selon l'offre (défaut : ${cfg.default_model}).`
+          : `Sets the Gemini model used when chatting with a document for each plan (default: ${cfg.default_model}).`}
+      </p>
+      <div className="pricing-grid" style={{ marginTop: 10 }}>
+        {tiers.map((tier) => (
+          <label key={tier.key} className="pricing-field">
+            <span className="pricing-label">
+              <strong>{fr ? tier.fr : tier.en}</strong>
+            </span>
+            <input
+              type="text"
+              value={cfg.models[tier.key]}
+              maxLength={100}
+              placeholder={cfg.default_model}
+              onChange={(e) => {
+                setCfg({ ...cfg, models: { ...cfg.models, [tier.key]: e.target.value } });
+                setSavedOk(false);
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="row" style={{ marginTop: 12, gap: 10, alignItems: "center" }}>
+        <button type="submit" disabled={saving}>
+          {saving ? (fr ? "Enregistrement…" : "Saving…") : fr ? "Enregistrer les modèles" : "Save chat models"}
+        </button>
+        {savedOk && <span className="saved-ok">{fr ? "Enregistré ✓" : "Saved ✓"}</span>}
+      </div>
+    </form>
+  );
+}
+
 export default function AdminPage({ me, onError, onMeChanged }: Props) {
   const { lang } = useI18n();
   const fr = lang === "fr";
@@ -880,7 +952,12 @@ export default function AdminPage({ me, onError, onMeChanged }: Props) {
 
       {tab === "dashboard" && <DashboardView onError={onError} />}
       {tab === "prompts" && <PromptsPage onError={onError} />}
-      {tab === "rss_plans" && <RssPoliciesView onError={onError} />}
+      {tab === "rss_plans" && (
+        <>
+          <RssPoliciesView onError={onError} />
+          <ChatModelsCard onError={onError} />
+        </>
+      )}
       {tab === "users" && <UsersView isOwner={isOwner} onError={onError} />}
       {tab === "owner" && isOwner && <OwnerSettingsView onError={onError} onSaved={onMeChanged} />}
     </div>

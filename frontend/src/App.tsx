@@ -360,11 +360,13 @@ function LinksApp() {
                 title={me?.name || me?.email || t("tabProfile")}
                 onClick={() => setUserMenuOpen((o) => !o)}
               >
-                {me?.image ? (
-                  <img src={me.image} alt="" referrerPolicy="no-referrer" />
-                ) : (
-                  <span>{userInitial}</span>
-                )}
+                <span className="user-avatar-inner">
+                  {me?.image ? (
+                    <img src={me.image} alt="" referrerPolicy="no-referrer" />
+                  ) : (
+                    <span>{userInitial}</span>
+                  )}
+                </span>
                 {unreadCount > 0 && (
                   <span className="user-unread-badge" aria-label={`${unreadCount} unread messages`}>
                     {unreadCount > 99 ? "99+" : unreadCount}

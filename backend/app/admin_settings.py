@@ -11,6 +11,7 @@ from . import pricing
 ADMIN_COSTS_KEY = "owner_admin_can_see_costs"
 PRICING_KEY = "owner_pricing_overrides"
 RSS_POLICIES_KEY = "admin_rss_plan_policies"
+CHAT_MODELS_KEY = "admin_chat_models_by_plan"
 
 PLAN_TIERS = ("free", "admin", "owner")
 
@@ -200,3 +201,51 @@ def retention_days_for_plan(db: Session, plan: str) -> Optional[int]:
 def is_auto_podcast_enabled_for_plan(db: Session, plan: str) -> bool:
     pol = get_rss_policies(db)
     return bool(pol["auto_podcast_plans"].get(plan, True))
+
+
+def default_chat_models() -> dict:
+    """Default Gemini model used for document chat, per plan tier."""
+    default_model = get_gemini_model()
+    return {tier: default_model for tier in PLAN_TIERS}
+
+
+def get_chat_models(db: Session) -> dict:
+    base = default_chat_models()
+    row = db.get(AppMeta, CHAT_MODELS_KEY)
+    if row is None:
+        return base
+    try:
+        parsed = json.loads(row.value)
+    except ValueError:
+        return base
+    if isinstance(parsed, dict):
+        for tier in PLAN_TIERS:
+            val = parsed.get(tier)
+            if isinstance(val, str) and val.strip():
+                base[tier] = val.strip()[:100]
+    return base
+
+
+def set_chat_models(db: Session, updates: dict) -> dict:
+    current = get_chat_models(db)
+    default_model = get_gemini_model()
+    for tier in PLAN_TIERS:
+        if tier in updates:
+            val = updates[tier]
+            if val is None or (isinstance(val, str) and not val.strip()):
+                current[tier] = default_model
+            elif isinstance(val, str):
+                current[tier] = val.strip()[:100]
+    row = db.get(AppMeta, CHAT_MODELS_KEY)
+    payload = json.dumps(current)
+    if row is None:
+        db.add(AppMeta(key=CHAT_MODELS_KEY, value=payload))
+    else:
+        row.value = payload
+    db.commit()
+    return current
+
+
+def chat_model_for_plan(db: Session, plan: str) -> str:
+    models = get_chat_models(db)
+    return models.get(plan) or get_gemini_model()

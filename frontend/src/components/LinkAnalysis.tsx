@@ -3,6 +3,7 @@ import Markdown from "react-markdown";
 import { shareApi } from "../api";
 import type { Link } from "../types";
 import { useI18n } from "../i18n";
+import ChatPanel, { ChatIcon } from "./ChatPanel";
 import PdfNotes from "./PdfNotes";
 
 interface Props {
@@ -92,6 +93,7 @@ export function AnalysisBody({
   isAdmin: boolean;
 }) {
   const { t, lang } = useI18n();
+  const [chatOpen, setChatOpen] = useState(false);
   const isPdf = link.source_type === "pdf";
   const isWeb = link.source_type === "web";
   const label =
@@ -126,8 +128,20 @@ export function AnalysisBody({
             <span className="muted small-text">
               {link.analysis.model} · {new Date(link.analysis.generated_at).toLocaleString(lang)}
             </span>
-            <SummaryUtilityButtons link={link} />
+            <span className="summary-utils">
+              <button
+                type="button"
+                className={chatOpen ? "chat-toggle-btn active" : "chat-toggle-btn"}
+                aria-expanded={chatOpen}
+                onClick={() => setChatOpen((o) => !o)}
+              >
+                <ChatIcon size={13} />
+                <span>{lang === "fr" ? "Discuter" : "Chat"}</span>
+              </button>
+              <SummaryUtilityButtons link={link} />
+            </span>
           </div>
+          {chatOpen && <ChatPanel link={link} onClose={() => setChatOpen(false)} />}
           {link.analysis.sections.map((section) => (
             <section key={section.prompt_id} className="analysis-section">
               <h3>{section.title}</h3>
@@ -155,6 +169,7 @@ export function AnalysisBody({
  */
 export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze, isAdmin, compact, onOpenModal }: Props) {
   const { t, lang } = useI18n();
+  const [chatOpen, setChatOpen] = useState(false);
   const isPdf = link.source_type === "pdf";
   const isWeb = link.source_type === "web";
 
@@ -225,27 +240,43 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
     <>
       {errorRow}
       {notes}
-      <details className="analysis" open={defaultOpen}>
-        <summary className="analysis-summary">
-          <span className="status-dot ready" aria-hidden="true" />
-          <span className="analysis-summary-title">{t("analysisTitle")}</span>
-          <span className="muted small-text analysis-summary-meta">
-            {analysis.model} · {new Date(analysis.generated_at).toLocaleString(lang)}
-          </span>
-        </summary>
-        <div className="analysis-inline-utils">
-          <SummaryUtilityButtons link={link} />
-          {!errorRow && button}
-        </div>
-        {analysis.sections.map((section) => (
-          <section key={section.prompt_id} className="analysis-section">
-            <h3>{section.title}</h3>
-            <div className="markdown">
-              <Markdown>{section.content}</Markdown>
-            </div>
-          </section>
-        ))}
-      </details>
+      <div className="analysis-header-row">
+        <details className="analysis" open={defaultOpen}>
+          <summary className="analysis-summary">
+            <span className="status-dot ready" aria-hidden="true" />
+            <span className="analysis-summary-title">{t("analysisTitle")}</span>
+            <span className="muted small-text analysis-summary-meta">
+              {analysis.model} · {new Date(analysis.generated_at).toLocaleString(lang)}
+            </span>
+            <button
+              type="button"
+              className={chatOpen ? "chat-toggle-btn active push-right" : "chat-toggle-btn push-right"}
+              aria-expanded={chatOpen}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setChatOpen((o) => !o);
+              }}
+            >
+              <ChatIcon size={13} />
+              <span>{lang === "fr" ? "Discuter" : "Chat"}</span>
+            </button>
+          </summary>
+          <div className="analysis-inline-utils">
+            <SummaryUtilityButtons link={link} />
+            {!errorRow && button}
+          </div>
+          {analysis.sections.map((section) => (
+            <section key={section.prompt_id} className="analysis-section">
+              <h3>{section.title}</h3>
+              <div className="markdown">
+                <Markdown>{section.content}</Markdown>
+              </div>
+            </section>
+          ))}
+        </details>
+      </div>
+      {chatOpen && <ChatPanel link={link} onClose={() => setChatOpen(false)} />}
     </>
   );
 }
