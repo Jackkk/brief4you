@@ -260,6 +260,21 @@ export interface AppConfig {
 
 export type PodcastProvider = "google" | "fish";
 export type PodcastStyle = "narrator" | "two_hosts";
+export type PodcastLanguage = "fr" | "en-GB" | "en" | "it" | "nl-BE" | "pt" | "es-ES" | "es-LA" | "de" | "sv" | "pl";
+
+export const PODCAST_LANGUAGES: { code: PodcastLanguage; labelEn: string; labelFr: string }[] = [
+  { code: "fr", labelEn: "French", labelFr: "Français" },
+  { code: "en-GB", labelEn: "English (Great Britain)", labelFr: "Anglais (Royaume-Uni)" },
+  { code: "en", labelEn: "English (USA)", labelFr: "Anglais (États-Unis)" },
+  { code: "it", labelEn: "Italian", labelFr: "Italien" },
+  { code: "nl-BE", labelEn: "Flemish", labelFr: "Flamand" },
+  { code: "pt", labelEn: "Portuguese", labelFr: "Portugais" },
+  { code: "es-ES", labelEn: "Spanish (Spain)", labelFr: "Espagnol (Espagne)" },
+  { code: "es-LA", labelEn: "Spanish (South America)", labelFr: "Espagnol (Amérique du Sud)" },
+  { code: "de", labelEn: "German", labelFr: "Allemand" },
+  { code: "sv", labelEn: "Swedish", labelFr: "Suédois" },
+  { code: "pl", labelEn: "Polish", labelFr: "Polonais" },
+];
 
 export interface PodcastBudget {
   month: string; // "2026-05"
@@ -285,7 +300,7 @@ export interface PodcastRequest {
   provider: PodcastProvider;
   style: PodcastStyle;
   duration_minutes: number;
-  language?: "en" | "fr";
+  language?: PodcastLanguage;
 }
 
 export interface PodcastEstimate {
@@ -319,7 +334,7 @@ export type VoiceRole = "narrator" | "A" | "B";
 /** The voices a podcast was (or will be) spoken with. `direction` is the delivery style sent to the provider. */
 export interface PodcastVoices {
   provider: PodcastProvider;
-  language: "en" | "fr";
+  language: PodcastLanguage;
   speed: number | null;
   roles: { role: VoiceRole; name: string; voice_id: string; label: string; direction: string }[];
 }
@@ -349,7 +364,7 @@ export interface Podcast {
   model: string;
   style: PodcastStyle;
   duration_minutes: number;
-  language: "en" | "fr";
+  language: PodcastLanguage;
   status: "queued" | "running" | "done" | "error";
   stage: string;
   progress: { percent: number; completed_chunks: number; total_chunks: number | null };
@@ -393,14 +408,14 @@ export interface VoiceEntry {
   speed: number | null; // Fish Audio only
 }
 
-export type TtsSettings = Record<PodcastProvider, Record<"en" | "fr", VoiceEntry>>;
+export type TtsSettings = Record<PodcastProvider, Record<PodcastLanguage, VoiceEntry>>;
 
 export interface TtsSettingsResponse {
   settings: TtsSettings;
   defaults: TtsSettings;
   updated_at: string | null;
-  previews: Record<PodcastProvider, Record<"en" | "fr", Record<PodcastStyle, unknown>>>;
-  rates: Record<PodcastProvider, Record<"en" | "fr", Record<PodcastStyle, number>>>;
+  previews: Record<PodcastProvider, Record<PodcastLanguage, Record<PodcastStyle, unknown>>>;
+  rates: Record<PodcastProvider, Record<PodcastLanguage, Record<PodcastStyle, number>>>;
   notes: Record<PodcastProvider, string>;
   warnings: string[];
 }
@@ -536,6 +551,7 @@ export interface PodcastSchedule {
   provider: PodcastProvider;
   style: PodcastStyle;
   duration_minutes: 5 | 10 | 15 | 20;
+  language?: PodcastLanguage;
   priority_prompt: string;
   min_post_words: number;
   max_posts_per_episode: number;

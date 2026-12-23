@@ -1,7 +1,7 @@
 import type {
   AdminDashboard, AdminUser, DashboardPeriod, MessagesResponse, OwnerSettings, PodcastSchedule, PricingConfig,
   RssDiscoveredFeed, RssFeed, RssPolicies, RssPostDetail, RssPostHeader, UserMessage, VersionInfo,
-  AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastOptions, PodcastPrompt, PodcastProvider,
+  AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastLanguage, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
   VoiceOption,
 } from "./types";
@@ -250,21 +250,19 @@ export const podcastPromptApi = {
   reset: () => request<PodcastPrompt>("/api/podcast-prompt", { method: "DELETE" }),
 };
 
-type Lang = "en" | "fr";
-
 /** Admin: voices, delivery direction and speed sent to the text-to-speech providers. */
 export const ttsSettingsApi = {
   get: () => request<TtsSettingsResponse>("/api/podcast-tts-settings"),
-  save: (provider: PodcastProvider, language: Lang, entry: Partial<VoiceEntry>) =>
+  save: (provider: PodcastProvider, language: PodcastLanguage, entry: Partial<VoiceEntry>) =>
     request<TtsSettingsResponse>("/api/podcast-tts-settings", {
       method: "PUT",
       body: JSON.stringify({ [provider]: { [language]: entry } } as Partial<TtsSettings>),
     }),
-  reset: (provider: PodcastProvider, language: Lang) =>
+  reset: (provider: PodcastProvider, language: PodcastLanguage) =>
     request<TtsSettingsResponse>(`/api/podcast-tts-settings?provider=${provider}&language=${language}`, {
       method: "DELETE",
     }),
-  voices: (provider: PodcastProvider, language: Lang, q: string, official: boolean) =>
+  voices: (provider: PodcastProvider, language: PodcastLanguage, q: string, official: boolean) =>
     request<{ voices: VoiceOption[]; note: string | null }>(
       `/api/podcast-voices?provider=${provider}&language=${language}&q=${encodeURIComponent(q)}&official=${official}`,
     ),

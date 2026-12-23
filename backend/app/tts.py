@@ -15,11 +15,11 @@ from .audio import SAMPLE_RATE, pcm_rate, strip_wav_header
 from .config import get_fish_api_key, get_gemini_api_key
 from .podcast_messages import JobError
 from .podcast_script import google_job_error
-from .podcast_voice import clean_spoken, clean_style, role_map
+from .podcast_voice import FISH_LOCALES, GOOGLE_LOCALES, clean_spoken, clean_style, role_map
 
 TTS_TIMEOUT_SECONDS = 300
 FISH_URL = "https://api.fish.audio/v1/tts"
-GEMINI_LANGUAGES = {"en": "en-US", "fr": "fr-FR"}
+GEMINI_LANGUAGES = GOOGLE_LOCALES
 
 
 @dataclass
@@ -117,7 +117,7 @@ def fish_body(segments: List[dict], style: str, language: str, voices: dict) -> 
     """The JSON body of one Fish Audio request (shown to the admin as a preview)."""
     roles = role_map(voices)
     body = {"text": fish_text(segments, style, voices), "format": "pcm", "sample_rate": SAMPLE_RATE,
-            "normalize": True, "latency": "normal", "language": language}
+            "normalize": True, "latency": "normal", "language": FISH_LOCALES.get(language, language)}
     if style == "two_hosts":
         body["reference_id"] = [roles["A"]["voice_id"], roles["B"]["voice_id"]]
     elif roles["narrator"]["voice_id"]:

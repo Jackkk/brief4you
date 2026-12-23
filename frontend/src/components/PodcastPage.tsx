@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiUrl, podcastQueueApi, podcastsApi, projectsApi, rssApi, type RssConfig } from "../api";
 import { useI18n, type Language, type Translate } from "../i18n";
-import type {
-  Link, Podcast, PodcastEstimate, PodcastOptions, PodcastProvider, PodcastQueue, PodcastRequest, PodcastStyle,
-  PodcastVoices, Project,
+import {
+  PODCAST_LANGUAGES,
+  type Link,
+  type Podcast,
+  type PodcastEstimate,
+  type PodcastLanguage,
+  type PodcastOptions,
+  type PodcastProvider,
+  type PodcastQueue,
+  type PodcastRequest,
+  type PodcastStyle,
+  type PodcastVoices,
+  type Project,
 } from "../types";
 
 import PodcastScheduleCard from "./PodcastScheduleCard";
@@ -342,14 +352,14 @@ interface BuilderProps {
 export function PodcastBuilder({
   project, queue, onRemoveFromQueue, options, defaultLanguage, onBack, onCreated, onError, compact = false,
 }: BuilderProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [projectVideos, setProjectVideos] = useState<Link[] | null>(null);
   const videos = queue ? queue.items.map((i) => i.link) : projectVideos;
   const [selected, setSelected] = useState<number[]>(() => queue?.link_ids ?? []);
   const projectId = project?.id ?? null;
   const [style, setStyle] = useState<PodcastStyle>("two_hosts");
   const [duration, setDuration] = useState(10);
-  const [language, setLanguage] = useState<Language>(defaultLanguage);
+  const [language, setLanguage] = useState<PodcastLanguage>(defaultLanguage);
   const [estimates, setEstimates] = useState<Partial<Record<PodcastProvider, PodcastEstimate>>>({});
   const [creating, setCreating] = useState<PodcastProvider | null>(null);
 
@@ -500,8 +510,17 @@ export function PodcastBuilder({
           </div>
           <div className="chip-picker" role="group" aria-label={t("podcastLanguage")}>
             <span className="muted small-text">{t("podcastLanguage")}</span>
-            {choice<Language>("en", language, setLanguage, "English")}
-            {choice<Language>("fr", language, setLanguage, "Français")}
+            <select
+              value={language}
+              aria-label={t("podcastLanguage")}
+              onChange={(e) => setLanguage(e.target.value as PodcastLanguage)}
+            >
+              {PODCAST_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {lang === "fr" ? l.labelFr : l.labelEn}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

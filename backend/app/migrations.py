@@ -58,6 +58,16 @@ def add_user_columns() -> None:
             conn.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user'"))
 
 
+def add_schedule_columns() -> None:
+    """Add `language` column on existing `podcast_schedules` tables (NULL = user's profile language)."""
+    if not inspect(engine).has_table("podcast_schedules"):
+        return
+    columns = {c["name"] for c in inspect(engine).get_columns("podcast_schedules")}
+    if "language" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE podcast_schedules ADD COLUMN language VARCHAR(10)"))
+
+
 def add_transcript_columns() -> None:
     """Timestamped captions and video length on saved transcripts (NULL for the ones saved before)."""
     if not inspect(engine).has_table("video_transcripts"):

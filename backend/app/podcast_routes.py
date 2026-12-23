@@ -38,6 +38,9 @@ ACTIVE = ("queued", "running")
 URL_SECRET_KEY = "podcast_url_secret"
 
 
+PodcastLanguage = Literal["fr", "en-GB", "en", "it", "nl-BE", "pt", "es-ES", "es-LA", "de", "sv", "pl"]
+
+
 class PodcastIn(BaseModel):
     # A project: every item must be in it. None: the user's own items from any projects ("My selection").
     project_id: Optional[int] = None
@@ -45,7 +48,7 @@ class PodcastIn(BaseModel):
     provider: Literal["google", "fish"]
     style: Literal["narrator", "two_hosts"]
     duration_minutes: Literal[5, 10, 15, 20]
-    language: Optional[Literal["en", "fr"]] = None
+    language: Optional[PodcastLanguage] = None
 
     @field_validator("link_ids")
     @classmethod
@@ -74,7 +77,7 @@ class VoiceEntryIn(BaseModel):
     speed: Optional[float] = Field(default=None, ge=podcast_voice.SPEED_MIN, le=podcast_voice.SPEED_MAX)
 
 
-TtsSettingsIn = Dict[Literal["google", "fish"], Dict[Literal["en", "fr"], VoiceEntryIn]]
+TtsSettingsIn = Dict[Literal["google", "fish"], Dict[PodcastLanguage, VoiceEntryIn]]
 
 
 # ---------- Setup checks ----------
@@ -305,7 +308,7 @@ def options(user: User = Depends(current_user), db: Session = Depends(get_db)):
         if reason is None and podcast_costs.audio_pre_max(provider, tts_model(provider), "two_hosts", 5) is None:
             reason = "pricing_unknown"
         providers.append({"id": provider, "available": reason is None, "model": tts_model(provider),
-                          "styles": list(STYLES), "languages": ["en", "fr"], "reason": reason})
+                          "styles": list(STYLES), "languages": list(podcast_voice.LANGUAGES), "reason": reason})
     return {"providers": providers, "durations": list(DURATIONS), "styles": list(STYLES),
             "storage_configured": storage_ok,
             "can_generate": storage_ok and any(p["available"] for p in providers),
@@ -616,7 +619,19 @@ def reset_podcast_prompt(db: Session = Depends(get_db)):
 
 # ---------- Admin: what is sent to the text-to-speech providers ----------
 
-PREVIEW_TEXT = {"en": "(text of the podcast)", "fr": "(texte du podcast)"}
+PREVIEW_TEXT = {
+    "en": "(text of the podcast)",
+    "en-GB": "(text of the podcast)",
+    "fr": "(texte du podcast)",
+    "it": "(testo del podcast)",
+    "nl-BE": "(tekst van de podcast)",
+    "pt": "(texto do podcast)",
+    "es-ES": "(texto del pódcast)",
+    "es-LA": "(texto del pódcast)",
+    "de": "(Text des Podcasts)",
+    "sv": "(text i podden)",
+    "pl": "(tekst podcastu)",
+}
 
 
 def _previews(settings: dict) -> dict:
@@ -627,7 +642,7 @@ def _previews(settings: dict) -> dict:
             for style in STYLES:
                 names = podcast_script.speakers(style, language)
                 voices = podcast_voice.snapshot(settings, provider, language, style, names)
-                text = PREVIEW_TEXT[language]
+                text = PREVIEW_TEXT.get(language, PREVIEW_TEXT["en"])
                 segments = [{"speaker": "A", "text": text}, {"speaker": "B", "text": text}] \
                     if style == "two_hosts" else [{"speaker": "A", "text": text}]
                 if provider == "fish":
@@ -692,13 +707,13 @@ def put_tts_settings(body: TtsSettingsIn, user: User = Depends(current_user), db
 
 @admin_router.delete("/podcast-tts-settings")
 def reset_tts_settings(provider: Optional[Literal["google", "fish"]] = None,
-                       language: Optional[Literal["en", "fr"]] = None, db: Session = Depends(get_db)):
+                       language: Optional[PodcastLanguage] = None, db: Session = Depends(get_db)):
     podcast_voice.reset(db, provider, language)
     return _tts_settings_out(db)
 
 
 @admin_router.get("/podcast-voices")
-def list_voices(provider: Literal["google", "fish"], language: Literal["en", "fr"], q: str = "",
+def list_voices(provider: Literal["google", "fish"], language: PodcastLanguage, q: str = "",
                 official: bool = False, user: User = Depends(current_user)):
     try:
         voices = podcast_voice.list_voices(provider, language, q.strip()[:100], official)

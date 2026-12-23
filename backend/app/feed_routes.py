@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import feed_discovery, feed_service
+from . import feed_discovery, feed_service, podcast_routes
 from .auth import current_user
 from .database import get_db
 from .errors import AnalysisError
@@ -49,6 +49,7 @@ class ScheduleUpdateIn(BaseModel):
     provider: Optional[Literal["google", "fish"]] = None
     style: Optional[Literal["narrator", "two_hosts"]] = None
     duration_minutes: Optional[Literal[5, 10, 15, 20]] = None
+    language: Optional[podcast_routes.PodcastLanguage] = None
     priority_prompt: Optional[str] = Field(default=None, max_length=2000)
     min_post_words: Optional[int] = Field(default=None, ge=10, le=2000)
     max_posts_per_episode: Optional[int] = Field(default=None, ge=1, le=20)
@@ -271,6 +272,8 @@ def update_podcast_schedule(
         sched.style = body.style
     if body.duration_minutes is not None:
         sched.duration_minutes = body.duration_minutes
+    if body.language is not None:
+        sched.language = body.language
     if body.priority_prompt is not None:
         sched.priority_prompt = body.priority_prompt.strip()
     if body.min_post_words is not None:

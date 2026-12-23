@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ttsSettingsApi } from "../api";
 import { useI18n } from "../i18n";
-import type { PodcastProvider, TtsSettingsResponse, VoiceEntry, VoiceOption, VoiceRole } from "../types";
+import { PODCAST_LANGUAGES, type PodcastLanguage, type PodcastProvider, type TtsSettingsResponse, type VoiceEntry, type VoiceOption, type VoiceRole } from "../types";
 
-type Lang = "en" | "fr";
+type Lang = PodcastLanguage;
 const ROLES: VoiceRole[] = ["narrator", "A", "B"];
 const MAX_DIRECTION = 120;
 
@@ -74,7 +74,9 @@ export default function TtsSettingsEditor({ onError }: Props) {
   };
 
   const reset = () => {
-    const label = `${provider === "google" ? "Google" : "Fish Audio"} · ${language === "fr" ? "Français" : "English"}`;
+    const langEntry = PODCAST_LANGUAGES.find((l) => l.code === language);
+    const langName = langEntry ? (lang === "fr" ? langEntry.labelFr : langEntry.labelEn) : language;
+    const label = `${provider === "google" ? "Google" : "Fish Audio"} · ${langName}`;
     if (confirm(t("confirmResetTts", { label }))) void run(() => ttsSettingsApi.reset(provider, language));
   };
 
@@ -106,8 +108,17 @@ export default function TtsSettingsEditor({ onError }: Props) {
             {chip<PodcastProvider>("fish", provider, setProvider, "Fish Audio")}
           </div>
           <div className="chip-picker" role="group" aria-label={t("podcastLanguage")}>
-            {chip<Lang>("en", language, setLanguage, "English")}
-            {chip<Lang>("fr", language, setLanguage, "Français")}
+            <select
+              value={language}
+              aria-label={t("podcastLanguage")}
+              onChange={(e) => setLanguage(e.target.value as Lang)}
+            >
+              {PODCAST_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {lang === "fr" ? l.labelFr : l.labelEn}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <p className="muted small-text tts-note">{t(provider === "google" ? "ttsNoteGoogle" : "ttsNoteFish")}</p>

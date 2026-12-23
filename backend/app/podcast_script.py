@@ -31,7 +31,33 @@ CHUNK_MAX_CHARS = 6_000
 SEGMENT_WORDS = {"narrator": 110, "two_hosts": 50}  # one paragraph / one speaking turn
 MAX_ENFORCED_SEGMENTS = 12  # Gemini enforces minItems, but large values make the schema too complex
 
-HOSTS = {"en": ("Alex", "Sam"), "fr": ("Camille", "Hugo")}
+HOSTS = {
+    "en": ("Alex", "Sam"),
+    "en-GB": ("Freya", "James"),
+    "fr": ("Camille", "Hugo"),
+    "it": ("Chiara", "Lorenzo"),
+    "nl-BE": ("Marie", "Wout"),
+    "pt": ("Matilde", "Diogo"),
+    "es-ES": ("Alba", "Javier"),
+    "es-LA": ("Isabela", "Julián"),
+    "de": ("Amelie", "Markus"),
+    "sv": ("Astrid", "Henrik"),
+    "pl": ("Zofia", "Marek"),
+}
+
+PODCAST_LANGUAGE_NAMES = {
+    "en": "English",
+    "en-GB": "British English (Great Britain — use natural UK phrasing, spelling, and vocabulary)",
+    "fr": "French",
+    "it": "Italian",
+    "nl-BE": "Flemish (Belgian Dutch — use natural Vlaams phrasing and vocabulary)",
+    "pt": "Portuguese (European Portuguese)",
+    "es-ES": "Spanish (Spain — use natural Peninsular / Castilian Spanish phrasing)",
+    "es-LA": "Spanish (South America — use natural Latin American Spanish phrasing with 'ustedes')",
+    "de": "German",
+    "sv": "Swedish",
+    "pl": "Polish",
+}
 PROMPT_KEY = "podcast_prompt"
 PROMPT_UPDATED_KEY = "podcast_prompt_updated_at"
 
@@ -300,7 +326,7 @@ def build_request(project_name: str, style: str, duration_minutes: int, language
     else:
         cast = f"One narrator (speaker A, named {hosts['A']}; no name needed in the text)."
     return (
-        f"Output language: {LANGUAGE_NAMES.get(language, language)}\n"
+        f"Output language: {PODCAST_LANGUAGE_NAMES.get(language, LANGUAGE_NAMES.get(language, language))}\n"
         f"Format: {cast}\n"
         f"Target length: about {target_words(duration_minutes, wpm)} words ({duration_minutes} minutes of audio at "
         f"{wpm} words per minute). Minimum: {min_words(duration_minutes, wpm)} words.\n"

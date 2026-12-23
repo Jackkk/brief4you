@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import admin_settings, analysis, article, budget, feed_discovery, gemini, podcast_costs, podcast_routes, podcast_script, podcast_worker, storage, usage
+from . import admin_settings, analysis, article, budget, feed_discovery, gemini, podcast_costs, podcast_routes, podcast_script, podcast_voice, podcast_worker, storage, usage
 from .config import get_gemini_api_key, get_gemini_model, get_podcast_script_model
 from .errors import AnalysisError
 from .models import (
@@ -644,6 +644,7 @@ def schedule_out(db: Session, user: User, sched: PodcastSchedule) -> dict:
         "provider": sched.provider,
         "style": sched.style,
         "duration_minutes": sched.duration_minutes,
+        "language": sched.language or user.language or "en",
         "priority_prompt": sched.priority_prompt or "",
         "min_post_words": sched.min_post_words,
         "max_posts_per_episode": sched.max_posts_per_episode,
@@ -662,7 +663,7 @@ def _enqueue_rss_podcast(
     episode_label: str,
 ) -> Optional[Podcast]:
     """Build source material from selected RSS posts, reserve budget, and submit to podcast_worker."""
-    lang = user.language or "en"
+    lang = sched.language if sched.language in podcast_voice.LANGUAGES else (user.language or "en")
     if podcast_routes.provider_missing(sched.provider) or storage.get_storage() is None:
         return None
     # Skip if user already has an active podcast running

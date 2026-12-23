@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { podcastScheduleApi, rssFeedsApi } from "../api";
 import { useI18n } from "../i18n";
-import type { PodcastProvider, PodcastSchedule, PodcastStyle, Project, RssFeed } from "../types";
+import { PODCAST_LANGUAGES, type PodcastLanguage, type PodcastProvider, type PodcastSchedule, type PodcastStyle, type Project, type RssFeed } from "../types";
 
 interface Props {
   projects: Project[];
@@ -387,6 +387,20 @@ export default function PodcastScheduleCard({ projects, autoOpen = false, onPodc
                 <option value={10}>10 min</option>
                 <option value={15}>15 min</option>
                 <option value={20}>20 min</option>
+              </select>
+            </label>
+
+            <label className="field-label">
+              <span>{fr ? "Langue parlée" : "Podcast language"}</span>
+              <select
+                value={sched.language ?? (fr ? "fr" : "en")}
+                onChange={(e) => setSched({ ...sched, language: e.target.value as PodcastLanguage })}
+              >
+                {PODCAST_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {fr ? l.labelFr : l.labelEn}
+                  </option>
+                ))}
               </select>
             </label>
           </div>

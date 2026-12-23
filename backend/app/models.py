@@ -716,6 +716,7 @@ class PodcastSchedule(Base):
     provider: Mapped[str] = mapped_column(String(20), nullable=False, default="google")
     style: Mapped[str] = mapped_column(String(20), nullable=False, default="two_hosts")
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    language: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     priority_prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
     min_post_words: Mapped[int] = mapped_column(Integer, nullable=False, default=80)
     max_posts_per_episode: Mapped[int] = mapped_column(Integer, nullable=False, default=8)

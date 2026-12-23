@@ -287,3 +287,30 @@ def test_scheduled_podcast_filters_short_posts_and_sends_overflow_message(client
     client.post(f"/api/messages/{msg['id']}/read")
     assert client.get("/api/messages").json()["unread_count"] == 0
     assert client.delete(f"/api/messages/{msg['id']}").status_code == 204
+
+
+def test_eleven_native_podcast_languages_and_schedule_language(client):
+    from app import podcast_script, podcast_voice, tts
+
+    expected = {"fr", "en-GB", "en", "it", "nl-BE", "pt", "es-ES", "es-LA", "de", "sv", "pl"}
+    assert set(podcast_voice.LANGUAGES) == expected
+
+    segments = [{"speaker": "A", "text": "Hello world."}, {"speaker": "B", "text": "Indeed."}]
+    for lang in expected:
+        names = podcast_script.speakers("two_hosts", lang)
+        assert names["A"] and names["B"] and names["A"] != names["B"]
+
+        fish_snap = podcast_voice.snapshot(podcast_voice.DEFAULTS, "fish", lang, "two_hosts", names)
+        fish_req = tts.fish_body(segments, "two_hosts", lang, fish_snap)
+        assert len(fish_req["language"]) == 2
+        assert len(fish_req["reference_id"]) == 2
+        assert all(len(vid) == 32 for vid in fish_req["reference_id"])
+
+        google_snap = podcast_voice.snapshot(podcast_voice.DEFAULTS, "google", lang, "two_hosts", names)
+        google_req = tts.gemini_request(segments, "two_hosts", lang, google_snap)
+        speakers_cfg = google_req["generation_config"]["speech_config"]["speakers"]
+        assert speakers_cfg[0]["language"] == podcast_voice.GOOGLE_LOCALES[lang]
+
+    res = client.put("/api/podcast-schedule", json={"language": "nl-BE"})
+    assert res.status_code == 200
+    assert res.json()["language"] == "nl-BE"

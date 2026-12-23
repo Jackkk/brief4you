@@ -27,7 +27,7 @@ from .config import get_fish_voices, get_gemini_api_key, get_gemini_tts_voices
 from .models import AppMeta, Podcast, utcnow
 
 PROVIDERS = ("google", "fish")
-LANGUAGES = ("en", "fr")
+LANGUAGES = ("fr", "en-GB", "en", "it", "nl-BE", "pt", "es-ES", "es-LA", "de", "sv", "pl")
 ROLES = ("narrator", "A", "B")
 SETTINGS_KEY = "podcast_tts_settings"
 SETTINGS_UPDATED_KEY = "podcast_tts_settings_updated_at"
@@ -39,7 +39,32 @@ VOICE_ID_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,100}$")
 FISH_OFFICIAL_AUTHOR = "d8b0991f96b44e489422ca2ddf0bd31d"  # "Fish Official" account on fish.audio
 FISH_API = "https://api.fish.audio"
 GOOGLE_VOICES_URL = "https://generativelanguage.googleapis.com/v1beta/voices"
-GOOGLE_LOCALES = {"en": "en-US", "fr": "fr-FR"}
+GOOGLE_LOCALES = {
+    "fr": "fr-FR",
+    "en-GB": "en-GB",
+    "en": "en-US",
+    "it": "it-IT",
+    "nl-BE": "nl-BE",
+    "pt": "pt-PT",
+    "es-ES": "es-ES",
+    "es-LA": "es-419",
+    "de": "de-DE",
+    "sv": "sv-SE",
+    "pl": "pl-PL",
+}
+FISH_LOCALES = {
+    "fr": "fr",
+    "en-GB": "en",
+    "en": "en",
+    "it": "it",
+    "nl-BE": "nl",
+    "pt": "pt",
+    "es-ES": "es",
+    "es-LA": "es",
+    "de": "de",
+    "sv": "sv",
+    "pl": "pl",
+}
 LOOKUP_TIMEOUT = 10
 
 
@@ -49,21 +74,84 @@ def _role(voice_id: str, label: str, style: str = "") -> dict:
 
 DEFAULTS: Dict[str, Dict[str, dict]] = {
     "google": {
-        "en": {"roles": {"narrator": _role("Kore", "Kore (female, firm)"),
-                         "A": _role("Kore", "Kore (female, firm)"),
-                         "B": _role("Puck", "Puck (male, upbeat)")}, "speed": None},
+        "en": {"roles": {"narrator": _role("Kore", "Kore (female, US English)"),
+                         "A": _role("Kore", "Kore (female, US English)"),
+                         "B": _role("Puck", "Puck (male, US English)")}, "speed": None},
+        "en-GB": {"roles": {"narrator": _role("Aoede", "Aoede (female, British English)", "calm British radio narrator"),
+                            "A": _role("Aoede", "Aoede (female, British English)", "warm British podcast host"),
+                            "B": _role("Charon", "Charon (male, British English)", "clear British podcast co-host")}, "speed": None},
         "fr": {"roles": {"narrator": _role("fr-fr-podcaster-9", "Podcaster 9 (female, Paris French)"),
                          "A": _role("fr-fr-podcaster-9", "Podcaster 9 (female, Paris French)"),
                          "B": _role("fr-fr-podcaster-2", "Podcaster 2 (male, Paris French)")}, "speed": None},
+        "it": {"roles": {"narrator": _role("Leda", "Leda (female, Italian)", "warm native Italian radio narrator"),
+                         "A": _role("Leda", "Leda (female, Italian)", "clear native Italian podcast host"),
+                         "B": _role("Orus", "Orus (male, Italian)", "engaging native Italian podcast co-host")}, "speed": None},
+        "nl-BE": {"roles": {"narrator": _role("Despina", "Despina (female, Flemish)", "warm native Flemish Belgian Dutch narrator"),
+                            "A": _role("Despina", "Despina (female, Flemish)", "clear native Flemish Belgian Dutch host"),
+                            "B": _role("Schedar", "Schedar (male, Flemish)", "natural native Flemish Belgian Dutch co-host")}, "speed": None},
+        "pt": {"roles": {"narrator": _role("Sulafat", "Sulafat (female, European Portuguese)", "warm European Portuguese radio narrator"),
+                         "A": _role("Sulafat", "Sulafat (female, European Portuguese)", "clear European Portuguese podcast host"),
+                         "B": _role("Gacrux", "Gacrux (male, European Portuguese)", "natural European Portuguese podcast co-host")}, "speed": None},
+        "es-ES": {"roles": {"narrator": _role("Zephyr", "Zephyr (female, Castilian Spanish)", "clear Castilian Spain radio narrator"),
+                            "A": _role("Zephyr", "Zephyr (female, Castilian Spanish)", "warm Castilian Spain podcast host"),
+                            "B": _role("Fenrir", "Fenrir (male, Castilian Spanish)", "engaging Castilian Spain podcast co-host")}, "speed": None},
+        "es-LA": {"roles": {"narrator": _role("Callirrhoe", "Callirrhoe (female, South American Spanish)", "warm South American Spanish narrator"),
+                            "A": _role("Callirrhoe", "Callirrhoe (female, South American Spanish)", "natural South American Spanish host"),
+                            "B": _role("Alnilam", "Alnilam (male, South American Spanish)", "clear South American Spanish co-host")}, "speed": None},
+        "de": {"roles": {"narrator": _role("Erinome", "Erinome (female, German)", "calm native German radio narrator"),
+                         "A": _role("Erinome", "Erinome (female, German)", "clear native German podcast host"),
+                         "B": _role("Achird", "Achird (male, German)", "friendly native German podcast co-host")}, "speed": None},
+        "sv": {"roles": {"narrator": _role("Vindemiatrix", "Vindemiatrix (female, Swedish)", "calm native Swedish radio narrator"),
+                         "A": _role("Vindemiatrix", "Vindemiatrix (female, Swedish)", "warm native Swedish podcast host"),
+                         "B": _role("Iapetus", "Iapetus (male, Swedish)", "clear native Swedish podcast co-host")}, "speed": None},
+        "pl": {"roles": {"narrator": _role("Pulcherrima", "Pulcherrima (female, Polish)", "clear native Polish radio narrator"),
+                         "A": _role("Pulcherrima", "Pulcherrima (female, Polish)", "warm native Polish podcast host"),
+                         "B": _role("Umbriel", "Umbriel (male, Polish)", "engaging native Polish podcast co-host")}, "speed": None},
     },
     "fish": {
-        "en": {"roles": {"narrator": _role("933563129e564b19a115bedd57b7406a", "Sarah (Fish Official, English)"),
-                         "A": _role("9a9cf47702da476aa4629e2506d4a857", "Hannah (Fish Official, English)"),
-                         "B": _role("536d3a5e000945adb7038665781a4aca", "Ethan (Fish Official, English)")},
+        "en": {"roles": {"narrator": _role("933563129e564b19a115bedd57b7406a", "Sarah (Fish Official, English US)"),
+                         "A": _role("9a9cf47702da476aa4629e2506d4a857", "Hannah (Fish Official, English US)"),
+                         "B": _role("536d3a5e000945adb7038665781a4aca", "Ethan (Fish Official, English US)")},
                "speed": 1.0},
+        "en-GB": {"roles": {"narrator": _role("0efe38923c0b445ab09382e851ae1e30", "Sophia (Fish Official, British English)"),
+                            "A": _role("8abfa9ebd4c24a3399b68c3cdac8c7b5", "Freya (Fish Official, British English)"),
+                            "B": _role("08b4100b4c3747fe84ed8b57d26a95ba", "James (Fish Official, British English)")},
+                  "speed": 1.0},
         "fr": {"roles": {"narrator": _role("bdfbdcb27253419ba7e0746af7a154f8", "Clémence (Fish Official, French)"),
                          "A": _role("bdfbdcb27253419ba7e0746af7a154f8", "Clémence (Fish Official, French)"),
                          "B": _role("525318fedcca4948acb906f2f3a9af0d", "Mathieu (Fish Official, French)")},
+               "speed": 1.0},
+        "it": {"roles": {"narrator": _role("ef02f46e6a7540759f9d767d7e22c2e5", "Chiara (Fish Official, Italian)"),
+                         "A": _role("ef02f46e6a7540759f9d767d7e22c2e5", "Chiara (Fish Official, Italian)"),
+                         "B": _role("59ac2b0ad66641b5ab4666d3ed89e5d4", "Lorenzo (Fish Official, Italian)")},
+               "speed": 1.0},
+        "nl-BE": {"roles": {"narrator": _role("f04252977808440d9c49e1272ae990b3", "Marie (Fish Official, Flemish)"),
+                            "A": _role("f04252977808440d9c49e1272ae990b3", "Marie (Fish Official, Flemish)"),
+                            "B": _role("a607de24d1db4d59ae60c590480e9e8c", "Wout (Fish Official, Flemish)")},
+                  "speed": 1.0},
+        "pt": {"roles": {"narrator": _role("5f2350f72d864ba0915668843dd1a584", "Matilde (Fish Official, European Portuguese)"),
+                         "A": _role("5f2350f72d864ba0915668843dd1a584", "Matilde (Fish Official, European Portuguese)"),
+                         "B": _role("909c4658af7b4bae88b6c75e812aa340", "Diogo (Fish Official, European Portuguese)")},
+               "speed": 1.0},
+        "es-ES": {"roles": {"narrator": _role("3f065d660212478a9c697fa965b4d098", "Carmen (Fish Official, Spain Spanish)"),
+                            "A": _role("1a04ca70dd504f63bdf314066bab8ffb", "Alba (Fish Official, Spain Spanish)"),
+                            "B": _role("b8623413606443d5b15cdb4c35ad3c9a", "Javier (Fish Official, Spain Spanish)")},
+                  "speed": 1.0},
+        "es-LA": {"roles": {"narrator": _role("fb9d5855f185451983404deb10788ad4", "Isabela (Fish Official, South America Spanish)"),
+                            "A": _role("fb9d5855f185451983404deb10788ad4", "Isabela (Fish Official, South America Spanish)"),
+                            "B": _role("de3042eb048a4d37baf2e61d10183e23", "Julián (Fish Official, South America Spanish)")},
+                  "speed": 1.0},
+        "de": {"roles": {"narrator": _role("3937b44b604249f18b94913daef94043", "Lena (Fish Official, German)"),
+                         "A": _role("b5b77e8422b948efbf13be1e567a406c", "Amelie (Fish Official, German)"),
+                         "B": _role("164f91694aef42509dc9ba1b7f8e2c7e", "Markus (Fish Official, German)")},
+               "speed": 1.0},
+        "sv": {"roles": {"narrator": _role("7e3f8c2db5f2441aa3f274ca08bc0c7a", "Alva (Fish Official, Swedish)"),
+                         "A": _role("706dbaa9935a42f397ad79ea558c1da2", "Astrid (Fish Official, Swedish)"),
+                         "B": _role("5e94b0eea21241e3a5cb11d22f2a3c91", "Henrik (Fish Official, Swedish)")},
+               "speed": 1.0},
+        "pl": {"roles": {"narrator": _role("ebd78f5f61154a2b9586d78e1ce03650", "Zuzanna (Fish Official, Polish)"),
+                         "A": _role("33a289e68cbb47be95f0f8311c5fc5b5", "Zofia (Fish Official, Polish)"),
+                         "B": _role("8075530f39304733bf7ef4aa3a343ca0", "Marek (Fish Official, Polish)")},
                "speed": 1.0},
     },
 }
@@ -76,8 +164,32 @@ LEGACY_VOICES = {
 
 # Words per minute actually spoken at speed 1.0 (measured on finished podcasts; refined automatically below).
 DEFAULT_RATES = {
-    "google": {"en": {"narrator": 160, "two_hosts": 160}, "fr": {"narrator": 160, "two_hosts": 160}},
-    "fish": {"en": {"narrator": 165, "two_hosts": 175}, "fr": {"narrator": 170, "two_hosts": 185}},
+    "google": {
+        "en": {"narrator": 160, "two_hosts": 160},
+        "en-GB": {"narrator": 160, "two_hosts": 160},
+        "fr": {"narrator": 160, "two_hosts": 160},
+        "it": {"narrator": 160, "two_hosts": 165},
+        "nl-BE": {"narrator": 155, "two_hosts": 160},
+        "pt": {"narrator": 155, "two_hosts": 160},
+        "es-ES": {"narrator": 165, "two_hosts": 170},
+        "es-LA": {"narrator": 160, "two_hosts": 165},
+        "de": {"narrator": 145, "two_hosts": 150},
+        "sv": {"narrator": 150, "two_hosts": 155},
+        "pl": {"narrator": 145, "two_hosts": 150},
+    },
+    "fish": {
+        "en": {"narrator": 165, "two_hosts": 175},
+        "en-GB": {"narrator": 165, "two_hosts": 175},
+        "fr": {"narrator": 170, "two_hosts": 185},
+        "it": {"narrator": 165, "two_hosts": 175},
+        "nl-BE": {"narrator": 160, "two_hosts": 170},
+        "pt": {"narrator": 160, "two_hosts": 170},
+        "es-ES": {"narrator": 170, "two_hosts": 180},
+        "es-LA": {"narrator": 165, "two_hosts": 175},
+        "de": {"narrator": 150, "two_hosts": 160},
+        "sv": {"narrator": 155, "two_hosts": 165},
+        "pl": {"narrator": 150, "two_hosts": 160},
+    },
 }
 RATE_MIN, RATE_MAX = 110, 220
 RATE_SAMPLES = 5
@@ -276,7 +388,7 @@ class LookupUnavailable(Exception):
 
 def list_voices(provider: str, language: str, query: str = "", official: bool = False) -> List[dict]:
     if provider == "fish":
-        params = {"page_size": 30, "sort_by": "score", "language": language}
+        params = {"page_size": 30, "sort_by": "score", "language": FISH_LOCALES.get(language, language)}
         if query:
             params["title"] = query
         if official:
