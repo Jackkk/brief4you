@@ -604,6 +604,35 @@ nonisolated struct MessagesInbox: Decodable, Sendable, Equatable {
     }
 }
 
+// MARK: - Per-Document AI Chat
+
+nonisolated struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
+    let id: Int
+    let role: String // "user" | "assistant"
+    let content: String
+    let model: String?
+    let createdAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case id, role, content, model
+        case createdAt = "created_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        role = (try? c.decode(String.self, forKey: .role)) ?? "assistant"
+        content = (try? c.decode(String.self, forKey: .content)) ?? ""
+        model = try? c.decodeIfPresent(String.self, forKey: .model)
+        createdAt = ServerDate.parse(try? c.decodeIfPresent(String.self, forKey: .createdAt))
+    }
+}
+
+nonisolated struct ChatHistory: Decodable, Sendable, Equatable {
+    let model: String
+    let messages: [ChatMessage]
+}
+
 /// The signed-in user, from GET /api/me.
 nonisolated struct Me: Decodable, Sendable, Equatable {
     let id: String

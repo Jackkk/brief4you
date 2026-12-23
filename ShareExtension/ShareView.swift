@@ -391,12 +391,7 @@ struct ShareView: View {
                         onOpenApp?(url)
                     }
                 } label: {
-                    Label(
-                        link.analysisStatus == .done
-                            ? L("Open in Brief4you (watch with chapters & summary)")
-                            : L("Open in Brief4you"),
-                        systemImage: "play.circle.fill"
-                    )
+                    Label(L("Open in Brief4you to watch & chat"), systemImage: "play.circle.fill")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)

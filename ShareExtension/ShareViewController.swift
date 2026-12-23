@@ -30,35 +30,38 @@ class ShareViewController: UIViewController {
     }
 
     /// Walks the responder chain to open a custom URL (`linksapp://video/<id>`) in the main Brief4you app.
+    /// Waits for the system open call to complete before dismissing the Share Extension so iOS actually switches apps.
     private func openHostApp(_ url: URL) {
         let openSelector = NSSelectorFromString("open:options:completionHandler:")
         let legacySelector = NSSelectorFromString("openURL:")
+        let finish: () -> Void = { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                self?.extensionContext?.completeRequest(returningItems: nil)
+            }
+        }
         var responder: UIResponder? = self
         while let current = responder {
             if let app = current as? UIApplication {
                 if app.responds(to: openSelector) {
-                    app.open(url, options: [:]) { [weak self] _ in
-                        self?.extensionContext?.completeRequest(returningItems: nil)
-                    }
+                    app.open(url, options: [:]) { _ in finish() }
                     return
                 }
             } else if current.responds(to: openSelector) {
                 typealias OpenFunc = @convention(c) (AnyObject, Selector, URL, [UIApplication.OpenExternalURLOptionsKey: Any], ((Bool) -> Void)?) -> Void
                 if let imp = current.method(for: openSelector) {
                     let fn = unsafeBitCast(imp, to: OpenFunc.self)
-                    fn(current, openSelector, url, [:], nil)
-                    extensionContext?.completeRequest(returningItems: nil)
+                    fn(current, openSelector, url, [:]) { _ in finish() }
                     return
                 }
             } else if current.responds(to: legacySelector) {
-                current.perform(legacySelector, with: url)
-                extensionContext?.completeRequest(returningItems: nil)
+                _ = current.perform(legacySelector, with: url)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    self.extensionContext?.completeRequest(returningItems: nil)
+                }
                 return
             }
             responder = current.next
         }
-        extensionContext?.open(url) { [weak self] _ in
-            self?.extensionContext?.completeRequest(returningItems: nil)
-        }
+        extensionContext?.open(url) { _ in finish() }
     }
 }

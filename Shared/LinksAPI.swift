@@ -309,6 +309,20 @@ nonisolated enum LinksAPI {
         try decode(await send("POST", "/api/podcast-schedule/run-now"))
     }
 
+    // MARK: Per-document Chat
+
+    static func chatHistory(linkID: String) async throws -> ChatHistory {
+        try decode(await send("GET", "/api/links/\(linkID)/chat"))
+    }
+
+    static func sendChatMessage(linkID: String, message: String) async throws -> ChatHistory {
+        try decode(await send("POST", "/api/links/\(linkID)/chat", body: ["message": message]))
+    }
+
+    static func clearChat(linkID: String) async throws {
+        _ = try await send("DELETE", "/api/links/\(linkID)/chat")
+    }
+
     static func messages() async throws -> MessagesInbox {
         try decode(await send("GET", "/api/messages"))
     }

@@ -10,6 +10,7 @@ struct AnalysisBlock: View {
     let canForceAnalysis: Bool
     @Binding var isExpanded: Bool
     let onAnalyze: () -> Void
+    @State private var showChat = false
 
     static func isAnalyzable(_ link: SavedLink) -> Bool {
         if link.analysisStatus != .none || link.isPDF { return true }
@@ -125,6 +126,22 @@ struct AnalysisBlock: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("analysisToggle")
 
+            Button {
+                showChat = true
+            } label: {
+                Label(L("Chat"), systemImage: "bubble.left.and.bubble.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Theme.accentSoft, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.accent.opacity(0.25)))
+            }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showChat) {
+                ChatSheet(link: link)
+            }
+
             if isExpanded {
                 AnalysisExpandedContent(
                     link: link,
@@ -153,6 +170,7 @@ struct AnalysisInlineControl: View {
     let isAnalyzing: Bool
     @Binding var isExpanded: Bool
     let onAnalyze: () -> Void
+    @State private var showChat = false
 
     var body: some View {
         if AnalysisBlock.isAnalyzable(link) {
@@ -171,35 +189,53 @@ struct AnalysisInlineControl: View {
                 .overlay(Capsule().stroke(Theme.border))
                 .accessibilityIdentifier("analyzingProgress")
             } else if let analysis = link.analysis {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "sparkles")
-                            .font(.caption2.weight(.bold))
-                        Text(L("AI Summary"))
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 9, weight: .bold))
+                HStack(spacing: 5) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "sparkles")
+                                .font(.caption2.weight(.bold))
+                            Text(L("AI Summary"))
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                            Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .foregroundStyle(isExpanded ? .white : Theme.violet)
+                        .padding(.horizontal, 10)
+                        .frame(height: 28)
+                        .background(
+                            isExpanded ? Theme.violet : Theme.violetBackground,
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule()
+                                .stroke(isExpanded ? Theme.violet : Theme.violet.opacity(0.35), lineWidth: 1)
+                        )
+                        .contentShape(Capsule())
                     }
-                    .foregroundStyle(isExpanded ? .white : Theme.violet)
-                    .padding(.horizontal, 10)
-                    .frame(height: 28)
-                    .background(
-                        isExpanded ? Theme.violet : Theme.violetBackground,
-                        in: Capsule()
-                    )
-                    .overlay(
-                        Capsule()
-                            .stroke(isExpanded ? Theme.violet : Theme.violet.opacity(0.35), lineWidth: 1)
-                    )
-                    .contentShape(Capsule())
+                    .buttonStyle(.plain)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityLabel("\(L("AI Summary")), \(AnalysisBlock.meta(analysis, link: link))")
+                    .accessibilityIdentifier("analysisToggle")
+
+                    Button {
+                        showChat = true
+                    } label: {
+                        Image(systemName: "bubble.left.and.bubble.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 28, height: 28)
+                            .background(Theme.accentSoft, in: Circle())
+                            .overlay(Circle().stroke(Theme.accent.opacity(0.25)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Chat"))
+                    .sheet(isPresented: $showChat) {
+                        ChatSheet(link: link)
+                    }
                 }
-                .buttonStyle(.plain)
-                .fixedSize(horizontal: true, vertical: false)
-                .accessibilityLabel("\(L("AI Summary")), \(AnalysisBlock.meta(analysis, link: link))")
-                .accessibilityIdentifier("analysisToggle")
             } else if link.analysisStatus == .error {
                 Button(action: onAnalyze) {
                     HStack(spacing: 4) {

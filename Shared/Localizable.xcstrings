@@ -599,19 +599,19 @@
         }
       }
     },
-    "AI Summary": {
+    "About feed priorities": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI Summary"
+            "value": "About feed priorities"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Résumé IA"
+            "value": "À propos des priorités de flux"
           }
         }
       }
@@ -871,6 +871,23 @@
         }
       }
     },
+    "AI Summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI Summary"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Résumé IA"
+          }
+        }
+      }
+    },
     "All podcasts": {
       "extractionState": "manual",
       "localizations": {
@@ -990,23 +1007,6 @@
         }
       }
     },
-    "Analyzing…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyzing…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyse…"
-          }
-        }
-      }
-    },
     "Analyzing video…": {
       "extractionState": "manual",
       "localizations": {
@@ -1020,6 +1020,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Analyse de la vidéo…"
+          }
+        }
+      }
+    },
+    "Analyzing…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyzing…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyse…"
           }
         }
       }
@@ -1054,6 +1071,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Application : %@"
+          }
+        }
+      }
+    },
+    "Audio engine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio engine"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moteur audio"
           }
         }
       }
@@ -1925,6 +1959,40 @@
         }
       }
     },
+    "English (Great Britain)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English (Great Britain)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anglais (Royaume-Uni)"
+          }
+        }
+      }
+    },
+    "English (USA)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English (USA)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anglais (États-Unis)"
+          }
+        }
+      }
+    },
     "Enter a full web address, starting with https://": {
       "extractionState": "manual",
       "localizations": {
@@ -2061,6 +2129,41 @@
         }
       }
     },
+    "Feed priorities": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feed priorities"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Priorité des flux"
+          }
+        }
+      }
+    },
+    "Fish Audio": {},
+    "Flemish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flemish"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flamand"
+          }
+        }
+      }
+    },
     "For every YouTube video, Gemini answers each enabled prompt below, in this order. Each answer becomes a section of the analysis. Changes apply to new links and when you press Re-analyze.": {
       "extractionState": "manual",
       "localizations": {
@@ -2091,6 +2194,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avancer de 15 secondes"
+          }
+        }
+      }
+    },
+    "French": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "French"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Français"
           }
         }
       }
@@ -2231,6 +2351,23 @@
         }
       }
     },
+    "German": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "German"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allemand"
+          }
+        }
+      }
+    },
     "Getting the transcript and a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up.": {
       "extractionState": "manual",
       "localizations": {
@@ -2278,6 +2415,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aller aux projets"
+          }
+        }
+      }
+    },
+    "Google": {},
+    "High": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haute"
           }
         }
       }
@@ -2452,6 +2607,23 @@
         }
       }
     },
+    "Italian": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Italian"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Italien"
+          }
+        }
+      }
+    },
     "Language": {
       "extractionState": "manual",
       "localizations": {
@@ -2516,6 +2688,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Durée : %@"
+          }
+        }
+      }
+    },
+    "Less": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Less"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moins"
           }
         }
       }
@@ -2656,6 +2845,23 @@
         }
       }
     },
+    "Low": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basse"
+          }
+        }
+      }
+    },
     "Made by AI from the transcript: titles and times may be approximate.": {
       "extractionState": "manual",
       "localizations": {
@@ -2755,6 +2961,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Narrateur"
+          }
+        }
+      }
+    },
+    "Native voices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native voices"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix natives"
           }
         }
       }
@@ -3044,6 +3267,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucune de ces vidéos n’a encore d’analyse IA : il n’y a rien à raconter."
+          }
+        }
+      }
+    },
+    "Normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normale"
           }
         }
       }
@@ -3678,6 +3918,23 @@
         }
       }
     },
+    "Podcast language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podcast language"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Langue du podcast"
+          }
+        }
+      }
+    },
     "Podcast script": {
       "extractionState": "manual",
       "localizations": {
@@ -3759,6 +4016,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Podcasts de ce projet"
+          }
+        }
+      }
+    },
+    "Polish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Polish"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Polonais"
+          }
+        }
+      }
+    },
+    "Portuguese": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portuguese"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portugais"
           }
         }
       }
@@ -4851,6 +5142,40 @@
         }
       }
     },
+    "Spanish (South America)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spanish (South America)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espagnol (Amérique du Sud)"
+          }
+        }
+      }
+    },
+    "Spanish (Spain)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spanish (Spain)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espagnol (Espagne)"
+          }
+        }
+      }
+    },
     "speed %@×": {
       "extractionState": "manual",
       "localizations": {
@@ -4966,6 +5291,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Échec du résumé : inutilisable"
+          }
+        }
+      }
+    },
+    "Swedish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swedish"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suédois"
           }
         }
       }
@@ -6500,6 +6842,23 @@
         }
       }
     },
+    "When more new RSS posts arrive than fit in one episode, AI picks the best stories from their headlines. High-priority feeds are favored over Normal and Low feeds during selection. When only a few posts arrive, all of them are included.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When more new RSS posts arrive than fit in one episode, AI picks the best stories from their headlines. High-priority feeds are favored over Normal and Low feeds during selection. When only a few posts arrive, all of them are included."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lorsque plus de nouveaux articles RSS arrivent qu’un épisode ne peut en contenir, l’IA sélectionne les meilleurs sujets d’après leurs titres. Les flux en priorité Haute sont privilégiés par rapport aux flux Normale et Basse. S’il y a peu d’articles, ils sont tous inclus."
+          }
+        }
+      }
+    },
     "Writing the project summary… this can take up to 30 seconds.": {
       "extractionState": "manual",
       "localizations": {
@@ -6704,359 +7063,189 @@
         }
       }
     },
-    "French": {
+    "Chat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "French"
+            "value": "Chat"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Français"
+            "value": "Discuter"
           }
         }
       }
     },
-    "English (Great Britain)": {
+    "Loading conversation…": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "English (Great Britain)"
+            "value": "Loading conversation…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anglais (Royaume-Uni)"
+            "value": "Chargement de la discussion…"
           }
         }
       }
     },
-    "English (USA)": {
+    "Ask a question about this document. The AI answers strictly from the source text and analysis.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "English (USA)"
+            "value": "Ask a question about this document. The AI answers strictly from the source text and analysis."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anglais (États-Unis)"
+            "value": "Posez une question sur ce document. L’IA répond uniquement à partir du texte source et de l’analyse."
           }
         }
       }
     },
-    "Italian": {
+    "Thinking…": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Italian"
+            "value": "Thinking…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Italien"
+            "value": "Réflexion…"
           }
         }
       }
     },
-    "Flemish": {
+    "Ask a question about this document…": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flemish"
+            "value": "Ask a question about this document…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flamand"
+            "value": "Poser une question sur ce document…"
           }
         }
       }
     },
-    "Portuguese": {
+    "Send": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Portuguese"
+            "value": "Send"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Portugais"
+            "value": "Envoyer"
           }
         }
       }
     },
-    "Spanish (Spain)": {
+    "Copy conversation": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spanish (Spain)"
+            "value": "Copy conversation"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espagnol (Espagne)"
+            "value": "Copier la discussion"
           }
         }
       }
     },
-    "Spanish (South America)": {
+    "Delete conversation": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spanish (South America)"
+            "value": "Delete conversation"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Espagnol (Amérique du Sud)"
+            "value": "Supprimer la discussion"
           }
         }
       }
     },
-    "German": {
+    "Delete this entire chat conversation?": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "German"
+            "value": "Delete this entire chat conversation?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allemand"
+            "value": "Supprimer tout l’historique de cette discussion ?"
           }
         }
       }
     },
-    "Swedish": {
+    "You": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swedish"
+            "value": "You"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suédois"
+            "value": "Vous"
           }
         }
       }
     },
-    "Polish": {
+    "Open in Brief4you to watch & chat": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Polish"
+            "value": "Open in Brief4you to watch & chat"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Polonais"
-          }
-        }
-      }
-    },
-    "Podcast language": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podcast language"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Langue du podcast"
-          }
-        }
-      }
-    },
-    "Native voices": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native voices"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voix natives"
-          }
-        }
-      }
-    },
-    "Audio engine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio engine"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moteur audio"
-          }
-        }
-      }
-    },
-    "Feed priorities": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Feed priorities"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Priorité des flux"
-          }
-        }
-      }
-    },
-    "About feed priorities": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "About feed priorities"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "À propos des priorités de flux"
-          }
-        }
-      }
-    },
-    "Low": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Low"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Basse"
-          }
-        }
-      }
-    },
-    "Normal": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Normal"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Normale"
-          }
-        }
-      }
-    },
-    "High": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "High"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haute"
-          }
-        }
-      }
-    },
-    "Less": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Less"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Moins"
-          }
-        }
-      }
-    },
-    "When more new RSS posts arrive than fit in one episode, AI picks the best stories from their headlines. High-priority feeds are favored over Normal and Low feeds during selection. When only a few posts arrive, all of them are included.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When more new RSS posts arrive than fit in one episode, AI picks the best stories from their headlines. High-priority feeds are favored over Normal and Low feeds during selection. When only a few posts arrive, all of them are included."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lorsque plus de nouveaux articles RSS arrivent qu’un épisode ne peut en contenir, l’IA sélectionne les meilleurs sujets d’après leurs titres. Les flux en priorité Haute sont privilégiés par rapport aux flux Normale et Basse. S’il y a peu d’articles, ils sont tous inclus."
+            "value": "Ouvrir dans Brief4you pour lire et discuter"
           }
         }
       }

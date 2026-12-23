@@ -108,6 +108,7 @@ struct VideoPlayerScreen: View {
     @State private var chapters: ChaptersLoader
     @State private var copiedMarkdown = false
     @State private var isSharing = false
+    @State private var showChat = false
     @State private var shareFeedback: String?
     @State private var shareError: String?
 
@@ -358,6 +359,21 @@ struct VideoPlayerScreen: View {
                     .font(.headline)
                     .foregroundStyle(Theme.text)
                     .accessibilityAddTraits(.isHeader)
+                Button {
+                    showChat = true
+                } label: {
+                    Label(L("Chat"), systemImage: "bubble.left.and.bubble.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 10)
+                        .frame(height: 28)
+                        .background(Theme.accentSoft, in: Capsule())
+                        .overlay(Capsule().stroke(Theme.accent.opacity(0.25)))
+                }
+                .buttonStyle(.plain)
+                .sheet(isPresented: $showChat) {
+                    ChatSheet(link: currentLink)
+                }
                 Spacer()
                 if let analysis = currentLink.analysis, let date = analysis.generatedAt {
                     Text(date.appFormatted)
