@@ -241,9 +241,46 @@ private struct PodcastProjectView: View {
             .onChange(of: podcasts.minutes) { podcasts.choicesChanged() }
             .onChange(of: podcasts.style) { podcasts.choicesChanged() }
 
-            Text(model.language == .french ? L("Spoken in French, the language of your profile.") : L("Spoken in English, the language of your profile."))
-                .font(.caption)
-                .foregroundStyle(Theme.muted)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Podcast language"))
+                    .font(.subheadline.weight(.semibold))
+                let selectedLanguage = podcasts.effectiveLanguage(model)
+                Menu {
+                    ForEach(Podcast.SpokenLanguage.allCases) { lang in
+                        Button {
+                            podcasts.spokenLanguage = lang
+                            podcasts.choicesChanged()
+                        } label: {
+                            if selectedLanguage == lang {
+                                Label(lang.displayLabel, systemImage: "checkmark")
+                            } else {
+                                Text(lang.displayLabel)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(selectedLanguage.displayLabel)
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Text(L("Native voices"))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Theme.violet)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Theme.violetBackground, in: Capsule())
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .foregroundStyle(Theme.text)
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                }
+                .accessibilityIdentifier("podcastLanguagePicker")
+            }
 
             if let pending = podcasts.pending {
                 confirmation(pending)
@@ -334,7 +371,7 @@ private struct PodcastProjectView: View {
             Text(provider == .google ? L("Podcast with Google") : L("Podcast with Fish Audio"))
                 .font(.subheadline.weight(.semibold))
             Text([SourceText.items(videos: ids.count - documents, documents: documents), L("\(pending.request.minutes) min"),
-                  pending.request.style.label].joined(separator: " · "))
+                  pending.request.style.label, Podcast.SpokenLanguage.from(pending.request.language).label].joined(separator: " · "))
                 .font(.caption)
                 .foregroundStyle(Theme.muted)
             Text(pending.estimate.costText)
@@ -518,40 +555,95 @@ private struct PodcastRow: View {
     let showsProject: Bool
 
     @State private var confirmDelete = false
+    @State private var showMore = false
 
     private var player: PodcastPlayer { model.player }
     private var isCurrent: Bool { player.track?.id == podcast.id }
     private var downloadProgress: Double? { podcasts.downloads[podcast.id] }
+    private var hasActiveNotice: Bool {
+        podcast.isWorking || podcast.status == .failed || downloadProgress != nil || podcasts.downloadErrors[podcast.id] != nil
+    }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 10) {
             playButton
             VStack(alignment: .leading, spacing: 4) {
-                Text(podcast.title)
-                    .fontWeight(.semibold)
-                    .multilineTextAlignment(.leading)
-                    .accessibilityIdentifier("podcastTitle")
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-                lengthLine
-                statusLine
-                Text(PodcastText.cost(podcast))
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-                    .accessibilityIdentifier("podcastCost")
-                if let note = PodcastText.costNote(podcast) {
-                    Text(note)
-                        .font(.caption2)
-                        .foregroundStyle(podcast.cost?.uncertain == true ? Theme.danger : Theme.muted)
+                HStack(spacing: 6) {
+                    if isCurrent {
+                        Image(systemName: player.isPlaying ? "waveform" : "speaker.fill")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    Text(podcast.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isCurrent ? Theme.accent : Theme.text)
+                        .multilineTextAlignment(.leading)
+                        .accessibilityIdentifier("podcastTitle")
+                }
+
+                HStack(spacing: 6) {
+                    Text(dateLine)
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.18)) { showMore.toggle() }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text(showMore ? L("Less") : L("More"))
+                            Image(systemName: showMore ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 8, weight: .bold))
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(showMore ? .white : Theme.violet)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(showMore ? Theme.violet : Theme.violetBackground, in: Capsule())
+                        .overlay(Capsule().stroke(Theme.violet.opacity(0.3)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("podcastMoreToggle")
+                }
+
+                if hasActiveNotice && !showMore {
+                    statusLine
+                }
+
+                if showMore {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Divider().overlay(Theme.border.opacity(0.7))
+                            .padding(.vertical, 2)
+                        Text(PodcastText.details(podcast))
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                        lengthLine
+                        statusLine
+                        Text(PodcastText.cost(podcast))
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                            .accessibilityIdentifier("podcastCost")
+                        if let note = PodcastText.costNote(podcast) {
+                            Text(note)
+                                .font(.caption2)
+                                .foregroundStyle(podcast.cost?.uncertain == true ? Theme.danger : Theme.muted)
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             menu
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(isCurrent ? Theme.noticeBackground.opacity(0.5) : .white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(isCurrent ? Theme.accentSoft.opacity(0.55) : .white)
+        .overlay(alignment: .leading) {
+            if isCurrent {
+                Rectangle()
+                    .fill(Theme.accent)
+                    .frame(width: 3)
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("podcastRow-\(podcast.id)")
         .confirmationDialog(L("Delete this podcast?"), isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -564,11 +656,10 @@ private struct PodcastRow: View {
         }
     }
 
-    private var subtitle: String {
+    private var dateLine: String {
         var parts: [String] = []
-        if showsProject, let name = podcast.projectName { parts.append(name) }
+        if showsProject, let name = podcast.projectName, !name.isEmpty { parts.append(name) }
         if let date = podcast.createdAt { parts.append(date.appFormatted) }
-        parts.append(PodcastText.details(podcast))
         return parts.joined(separator: " · ")
     }
 
@@ -686,16 +777,16 @@ private struct PodcastRow: View {
                         .tint(podcast.status == .ready ? .white : Theme.muted)
                 } else if podcast.status == .failed {
                     Image(systemName: "exclamationmark")
-                        .font(.headline)
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.danger)
                 } else {
                     Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.headline)
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(.white)
-                        .offset(x: playing ? 0 : 1.5)
+                        .offset(x: playing ? 0 : 1)
                 }
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 36, height: 36)
         }
         .buttonStyle(.plain)
         .disabled(podcast.status != .ready || downloadProgress != nil)
@@ -732,9 +823,9 @@ private struct PodcastRow: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.body.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.muted)
-                .frame(width: 36, height: 36)
+                .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(L("More"))
@@ -875,52 +966,84 @@ private struct RssFeedCard: View {
 
 // MARK: - Player
 
-/// The podcast playing now, pinned under every tab: play/pause, ±15 s and a slider.
+/// The podcast playing now, pinned under every tab as a floating dark midnight-slate audio dock
+/// so it stands clearly apart from white list cards.
 struct PlayerBar: View {
     let player: PodcastPlayer
 
     @State private var scrubbing: TimeInterval?
 
+    private let readerMuted = Color(hex: 0x94A3B8)
+    private let readerTint = Color(hex: 0x38BDF8)
+
     var body: some View {
         if let track = player.track {
             VStack(spacing: 6) {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 9)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Theme.accent, Theme.violet],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        Image(systemName: player.isPlaying ? "waveform" : "headphones")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+                    .frame(width: 34, height: 34)
+
                     VStack(alignment: .leading, spacing: 1) {
                         Text(track.title)
                             .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                         Text(track.subtitle)
-                            .font(.caption)
-                            .foregroundStyle(Theme.muted)
+                            .font(.caption2)
+                            .foregroundStyle(readerMuted)
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                     Button { player.skip(by: -15) } label: {
                         Image(systemName: "gobackward.15")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .frame(width: 30, height: 30)
                     }
                     .accessibilityLabel(L("Back 15 seconds"))
+
                     Button { player.togglePlayPause() } label: {
                         Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.title2)
-                            .frame(width: 32)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .offset(x: player.isPlaying ? 0 : 1)
+                            .frame(width: 36, height: 36)
+                            .background(Theme.accent, in: Circle())
                     }
                     .accessibilityLabel(player.isPlaying ? L("Pause") : L("Play"))
                     .accessibilityIdentifier("playerPlayPause")
+
                     Button { player.skip(by: 15) } label: {
                         Image(systemName: "goforward.15")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .frame(width: 30, height: 30)
                     }
                     .accessibilityLabel(L("Forward 15 seconds"))
+
                     Button { player.stop() } label: {
                         Image(systemName: "xmark")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.muted)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(readerMuted)
+                            .frame(width: 26, height: 26)
+                            .background(Color.white.opacity(0.1), in: Circle())
                     }
                     .accessibilityLabel(L("Close the player"))
                 }
-                .font(.title3)
                 .buttonStyle(.plain)
-                .foregroundStyle(Theme.accent)
 
                 Slider(
                     value: Binding(
@@ -934,6 +1057,7 @@ struct PlayerBar: View {
                         scrubbing = nil
                     }
                 }
+                .tint(readerTint)
                 .accessibilityLabel(L("Position"))
 
                 HStack {
@@ -942,19 +1066,33 @@ struct PlayerBar: View {
                     Text("-" + PodcastText.duration(max(player.duration - (scrubbing ?? player.currentTime), 0)))
                 }
                 .font(.caption2.monospacedDigit())
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(readerMuted)
 
                 if let error = player.error {
                     Text(error)
                         .font(.caption)
-                        .foregroundStyle(Theme.danger)
+                        .foregroundStyle(Color(hex: 0xFCA5A5))
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
-            .background(.white)
-            .overlay(alignment: .top) { Divider().overlay(Theme.border) }
+            .padding(.horizontal, 14)
+            .padding(.top, 11)
+            .padding(.bottom, 9)
+            .background(
+                LinearGradient(
+                    colors: [Color(hex: 0x17223B), Color(hex: 0x0F172A)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                in: RoundedRectangle(cornerRadius: 16)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color.white.opacity(0.14), lineWidth: 1)
+            )
+            .shadow(color: Color.black.opacity(0.24), radius: 14, x: 0, y: 4)
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("playerBar")
         } else if let error = player.error {

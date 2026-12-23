@@ -1028,6 +1028,8 @@ struct PodcastScheduleCardView: View {
     @State private var newTimeDate = Calendar.current.date(from: DateComponents(hour: 7, minute: 30)) ?? .now
     @State private var isSaving = false
     @State private var isRunning = false
+    @State private var showPrioritiesHelp = false
+    @State private var updatingFeedID: Int?
     @State private var feedback: String?
     @State private var error: String?
 
@@ -1199,38 +1201,163 @@ struct PodcastScheduleCardView: View {
                     }
                 }
 
-                HStack(spacing: 8) {
-                    Picker(L("Voices"), selection: Binding(get: { cfg.style }, set: { config?.style = $0 })) {
-                        Text(L("Two hosts")).tag("two_hosts")
-                        Text(L("Narrator")).tag("narrator")
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("Audio engine")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                            Picker(L("Audio engine"), selection: Binding(get: { cfg.provider }, set: { config?.provider = $0 })) {
+                                Text("Google").tag("google")
+                                Text("Fish Audio").tag("fish")
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("Voices")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                            Picker(L("Voices"), selection: Binding(get: { cfg.style }, set: { config?.style = $0 })) {
+                                Text(L("Two hosts")).tag("two_hosts")
+                                Text(L("Narrator")).tag("narrator")
+                            }
+                            .pickerStyle(.segmented)
+                        }
                     }
-                    Picker(L("Length"), selection: Binding(get: { cfg.durationMinutes }, set: { config?.durationMinutes = $0 })) {
-                        ForEach([5, 10, 15, 20], id: \.self) { m in Text("\(m) min").tag(m) }
+
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("Podcast language")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                            let selectedLang = Podcast.SpokenLanguage.from(cfg.language ?? model.language.rawValue)
+                            Menu {
+                                ForEach(Podcast.SpokenLanguage.allCases) { lang in
+                                    Button {
+                                        config?.language = lang.rawValue
+                                    } label: {
+                                        if selectedLang == lang {
+                                            Label(lang.displayLabel, systemImage: "checkmark")
+                                        } else {
+                                            Text(lang.displayLabel)
+                                        }
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(selectedLang.displayLabel)
+                                        .font(.caption.weight(.semibold))
+                                        .lineLimit(1)
+                                    Spacer(minLength: 2)
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(Theme.muted)
+                                }
+                                .padding(.horizontal, 10)
+                                .frame(height: 32)
+                                .foregroundStyle(Theme.text)
+                                .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("Length")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                            Menu {
+                                ForEach([5, 10, 15, 20], id: \.self) { m in
+                                    Button {
+                                        config?.durationMinutes = m
+                                    } label: {
+                                        if cfg.durationMinutes == m {
+                                            Label(L("\(m) min"), systemImage: "checkmark")
+                                        } else {
+                                            Text(L("\(m) min"))
+                                        }
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(L("\(cfg.durationMinutes) min"))
+                                        .font(.caption.weight(.semibold))
+                                    Image(systemName: "chevron.up.chevron.down")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(Theme.muted)
+                                }
+                                .padding(.horizontal, 10)
+                                .frame(height: 32)
+                                .foregroundStyle(Theme.text)
+                                .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                            }
+                        }
                     }
                 }
 
                 if !model.rss.feeds.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(L("Feed priorities")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                        ForEach(model.rss.feeds) { feed in
-                            HStack {
-                                Text(feed.title).font(.caption).lineLimit(1)
-                                Spacer()
-                                Picker("", selection: Binding(
-                                    get: { feed.priorityWeight },
-                                    set: { newW in
-                                        Task {
-                                            _ = try? await LinksAPI.updateRssFeed(id: feed.id, priorityWeight: newW)
-                                            await model.rss.load(model)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
+                            Text(L("Feed priorities"))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Theme.muted)
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.18)) {
+                                    showPrioritiesHelp.toggle()
+                                }
+                            } label: {
+                                Image(systemName: showPrioritiesHelp ? "info.circle.fill" : "info.circle")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Theme.accent)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L("About feed priorities"))
+                            Spacer()
+                        }
+
+                        if showPrioritiesHelp {
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: "sparkles")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(Theme.violet)
+                                    .padding(.top, 2)
+                                Text(L("When more new RSS posts arrive than fit in one episode, AI picks the best stories from their headlines. High-priority feeds are favored over Normal and Low feeds during selection. When only a few posts arrive, all of them are included."))
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.18)) { showPrioritiesHelp = false }
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(Theme.muted)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(10)
+                            .background(Theme.violetBackground, in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.violet.opacity(0.25)))
+                        }
+
+                        VStack(spacing: 6) {
+                            ForEach(model.rss.feeds) { feed in
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: feed.kind == "youtube" ? "play.rectangle.fill" : "dot.radiowaves.up.forward")
+                                            .font(.caption2)
+                                            .foregroundStyle(feed.kind == "youtube" ? Color(hex: 0xE11D48) : Theme.accent)
+                                        Text(feed.title)
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(Theme.text)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        if updatingFeedID == feed.id {
+                                            ProgressView().controlSize(.mini)
                                         }
                                     }
-                                )) {
-                                    Text(L("Low")).tag(1)
-                                    Text(L("Normal")).tag(2)
-                                    Text(L("High")).tag(3)
+                                    HStack(spacing: 6) {
+                                        priorityButton(feed: feed, weight: 1, title: L("Low"), tint: Theme.muted, activeBg: Color(hex: 0x475569))
+                                        priorityButton(feed: feed, weight: 2, title: L("Normal"), tint: Theme.accent, activeBg: Theme.accent)
+                                        priorityButton(feed: feed, weight: 3, title: L("High"), tint: Theme.violet, activeBg: Theme.violet)
+                                    }
                                 }
-                                .pickerStyle(.segmented)
-                                .frame(width: 170)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .background(Theme.background, in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
                             }
                         }
                     }
@@ -1292,6 +1419,33 @@ struct PodcastScheduleCardView: View {
                 model.rss.openScheduleRequested = false
             }
         }
+    }
+
+    private func priorityButton(feed: RssFeed, weight: Int, title: String, tint: Color, activeBg: Color) -> some View {
+        let isSelected = feed.priorityWeight == weight
+        return Button {
+            guard !isSelected, updatingFeedID != feed.id else { return }
+            updatingFeedID = feed.id
+            Task {
+                defer { updatingFeedID = nil }
+                _ = try? await LinksAPI.updateRssFeed(id: feed.id, priorityWeight: weight)
+                await model.rss.load(model)
+            }
+        } label: {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .foregroundStyle(isSelected ? .white : tint)
+                .background(isSelected ? activeBg : .white, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .stroke(isSelected ? activeBg : Theme.border, lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func loadSchedule() async {

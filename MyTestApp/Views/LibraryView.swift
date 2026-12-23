@@ -53,18 +53,8 @@ struct LibraryView: View {
                 LinkCollection(links: library.links, library: library)
             }
             RssFeedSectionView()
+                .padding(.top, 4)
         }
-
-        Color.clear.frame(height: 0)
-            .task {
-                if !library.hasLoaded {
-                    async let display: Void = library.loadDisplay(model)
-                    await library.load(model)
-                    await display
-                }
-                if !model.projects.hasLoaded { await model.projects.load(model) }
-                await model.rss.load(model)
-            }
     }
 
     private var isAutoRssURL: Bool {
@@ -121,6 +111,16 @@ struct LibraryView: View {
             .accessibilityIdentifier("addPDFButton")
         }
         .card()
+        .padding(.bottom, 4)
+        .task {
+            if !library.hasLoaded {
+                async let display: Void = library.loadDisplay(model)
+                await library.load(model)
+                await display
+            }
+            if !model.projects.hasLoaded { await model.projects.load(model) }
+            await model.rss.load(model)
+        }
         .sheet(isPresented: $isImportingPDF) {
             PDFImportSheet()
         }
@@ -174,16 +174,32 @@ struct LinkCollection: View {
     private var settings: DisplaySettings { library.display }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            layoutPicker
+        Section {
             switch library.layout {
             case .list, .thumbnails:
                 list
             case .gallery:
                 gallery
             }
+        } header: {
+            stickyLayoutHeader
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var stickyLayoutHeader: some View {
+        layoutPicker
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .background(
+                Theme.background
+                    .padding(.horizontal, -16)
+                    .overlay(alignment: .bottom) {
+                        Divider()
+                            .overlay(Theme.border.opacity(0.6))
+                            .padding(.horizontal, -16)
+                    }
+            )
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     private var layoutPicker: some View {
@@ -197,15 +213,13 @@ struct LinkCollection: View {
     }
 
     private var list: some View {
-        LazyVStack(spacing: 12) {
-            ForEach(links) { link in
-                LinkRow(link: link, library: library, project: project,
-                        style: library.layout == .thumbnails ? .thumbnails(thumbnailWidth) : .list)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 14))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.border, lineWidth: 1))
-                    .shadow(color: Color.black.opacity(0.04), radius: 6, x: 0, y: 2)
-            }
+        ForEach(links) { link in
+            LinkRow(link: link, library: library, project: project,
+                    style: library.layout == .thumbnails ? .thumbnails(thumbnailWidth) : .list)
+                .background(.white, in: RoundedRectangle(cornerRadius: 11))
+                .clipShape(RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(Theme.border, lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.03), radius: 4, x: 0, y: 1)
         }
     }
 
@@ -227,11 +241,11 @@ struct LinkCollection: View {
         .accessibilityIdentifier("gallery")
     }
 
-    /// The administrator's width, kept to about 40% of a narrow iPhone row so the title stays readable.
+    /// The administrator's width, kept compact on a narrow iPhone row so the title stays readable.
     private var thumbnailWidth: CGFloat {
         let wanted = CGFloat(settings.listThumbnailWidth)
-        guard width > 0 else { return min(wanted, 120) }
-        return min(wanted, max(60, (width - 32) * 0.4))
+        guard width > 0 else { return min(wanted, 112) }
+        return min(wanted, max(60, (width - 28) * 0.34))
     }
 }
 
@@ -258,13 +272,24 @@ struct LinkRow: View {
     @State private var isEditingProjects = false
     @State private var copiedLink = false
 
+    private var isCompact: Bool { style != .gallery }
+
+    private var isExpandedBinding: Binding<Bool> {
+        Binding(
+            get: { library.expandedIDs.contains(link.id) },
+            set: { open in
+                if open { library.expandedIDs.insert(link.id) } else { library.expandedIDs.remove(link.id) }
+            }
+        )
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: isCompact ? 6 : 10) {
             if style == .gallery {
                 MediaThumbnail(link: link, size: .large) { library.open(link) }
             }
             // Full width for the document title (no action buttons crowding the right edge).
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: isCompact ? 10 : 12) {
                 if case .thumbnails(let width) = style {
                     MediaThumbnail(link: link, size: .small) { library.open(link) }
                         .frame(width: width)
@@ -276,36 +301,60 @@ struct LinkRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            // Secondary row: project tags on the left, compact icon actions on the right.
-            HStack(alignment: .center, spacing: 8) {
-                if project == nil {
-                    projectTags
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    Spacer()
-                }
-                HStack(spacing: 6) {
-                    copyLinkButton
-                    actionButton
-                }
-            }
-
-            AnalysisBlock(
-                link: link,
-                isAnalyzing: library.analyzingIDs.contains(link.id),
-                // The owner of a PDF can ask for a new summary at any time (pdf-api-contract §4).
-                canForceAnalysis: model.isAdmin || link.isPDF,
-                isExpanded: Binding(
-                    get: { library.expandedIDs.contains(link.id) },
-                    set: { open in
-                        if open { library.expandedIDs.insert(link.id) } else { library.expandedIDs.remove(link.id) }
+            if isCompact {
+                // Compact single-line toolbar: Add to project (left), AI Summary (middle), Copy link & Delete (right).
+                HStack(alignment: .center, spacing: 6) {
+                    if project == nil {
+                        editProjectsButton
                     }
-                ),
-                onAnalyze: { Task { await library.analyze(link, model) } }
-            )
+                    Spacer(minLength: 4)
+                    AnalysisInlineControl(
+                        link: link,
+                        isAnalyzing: library.analyzingIDs.contains(link.id),
+                        isExpanded: isExpandedBinding,
+                        onAnalyze: { Task { await library.analyze(link, model) } }
+                    )
+                    Spacer(minLength: 4)
+                    HStack(spacing: 5) {
+                        copyLinkButton
+                        actionButton
+                    }
+                }
+
+                AnalysisCompactFooter(
+                    link: link,
+                    isAnalyzing: library.analyzingIDs.contains(link.id),
+                    canForceAnalysis: model.isAdmin || link.isPDF,
+                    isExpanded: library.expandedIDs.contains(link.id),
+                    onAnalyze: { Task { await library.analyze(link, model) } }
+                )
+            } else {
+                // Gallery card: project tags on the left, compact icon actions on the right, analysis block below.
+                HStack(alignment: .center, spacing: 8) {
+                    if project == nil {
+                        projectTags
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Spacer()
+                    }
+                    HStack(spacing: 6) {
+                        copyLinkButton
+                        actionButton
+                    }
+                }
+
+                AnalysisBlock(
+                    link: link,
+                    isAnalyzing: library.analyzingIDs.contains(link.id),
+                    // The owner of a PDF can ask for a new summary at any time (pdf-api-contract §4).
+                    canForceAnalysis: model.isAdmin || link.isPDF,
+                    isExpanded: isExpandedBinding,
+                    onAnalyze: { Task { await library.analyze(link, model) } }
+                )
+            }
         }
-        .padding(.horizontal, style == .gallery ? 12 : 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, isCompact ? 8 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(highlight ? Theme.highlight : .white)
         .confirmationDialog(link.isPDF ? L("Delete this PDF?") : L("Delete this link?"),
@@ -329,15 +378,51 @@ struct LinkRow: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: isCompact ? 3 : 4) {
             titleView
+            if isCompact {
+                compactMetaRow
+                if let document = link.document, link.isPDF, let reading = DocumentText.reading(document) {
+                    Text(reading)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                }
+            } else {
+                if let document = link.document, link.isPDF {
+                    documentInfo(document)
+                }
+                if let date = link.createdAt {
+                    Text(L("Added \(date.appFormatted)"))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var compactMetaRow: some View {
+        FlowLayout(spacing: 5) {
             if let document = link.document, link.isPDF {
-                documentInfo(document)
+                Badge(text: L("PDF"))
+                let sizeText = DocumentText.size(document)
+                if !sizeText.isEmpty {
+                    Text(sizeText)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                }
             }
             if let date = link.createdAt {
                 Text(L("Added \(date.appFormatted)"))
-                    .font(.caption)
+                    .font(.caption2)
                     .foregroundStyle(Theme.muted)
+            }
+            if project == nil {
+                ForEach(link.projectIDs, id: \.self) { id in
+                    if let name = model.projects.name(of: id) {
+                        ProjectTag(name: name, compact: true)
+                    }
+                }
             }
         }
     }
@@ -362,10 +447,10 @@ struct LinkRow: View {
             }
         } label: {
             Image(systemName: config.symbol)
-                .font(.subheadline.weight(.semibold))
+                .font((isCompact ? Font.footnote : Font.subheadline).weight(.semibold))
                 .foregroundStyle(config.color)
-                .frame(width: 34, height: 34)
-                .background(config.bg, in: RoundedRectangle(cornerRadius: 8))
+                .frame(width: isCompact ? 30 : 34, height: isCompact ? 30 : 34)
+                .background(config.bg, in: RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(config.label)
@@ -383,12 +468,13 @@ struct LinkRow: View {
                     copiedLink = false
                 }
             } label: {
+                let buttonSize: CGFloat = isCompact ? 28 : 32
                 Image(systemName: copiedLink ? "checkmark" : "link")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(copiedLink ? Theme.success : Theme.muted)
-                    .frame(width: 32, height: 32)
-                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(copiedLink ? Theme.success.opacity(0.4) : Theme.border))
+                    .frame(width: buttonSize, height: buttonSize)
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(copiedLink ? Theme.success.opacity(0.4) : Theme.border))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(copiedLink ? L("Copied") : L("Copy link"))
@@ -397,6 +483,7 @@ struct LinkRow: View {
 
     @ViewBuilder
     private var actionButton: some View {
+        let buttonSize: CGFloat = isCompact ? 28 : 32
         if let project {
             Button {
                 Task { await model.projects.remove(link, from: project, model) }
@@ -404,9 +491,9 @@ struct LinkRow: View {
                 Image(systemName: "folder.badge.minus")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.muted)
-                    .frame(width: 32, height: 32)
-                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                    .frame(width: buttonSize, height: buttonSize)
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.border))
             }
             .buttonStyle(.plain)
             .disabled(model.projects.isBusy)
@@ -419,13 +506,29 @@ struct LinkRow: View {
                 Image(systemName: "trash")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.danger)
-                    .frame(width: 32, height: 32)
-                    .background(Theme.dangerBackground.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.danger.opacity(0.25)))
+                    .frame(width: buttonSize, height: buttonSize)
+                    .background(Theme.dangerBackground.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.danger.opacity(0.25)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("Delete"))
         }
+    }
+
+    private var editProjectsButton: some View {
+        Button {
+            isEditingProjects = true
+        } label: {
+            Image(systemName: "folder.badge.plus")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 28, height: isCompact ? 28 : 26)
+                .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.accent.opacity(0.2)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(link.projectIDs.isEmpty ? L("Add to a project") : L("Edit projects"))
+        .accessibilityIdentifier("editProjects")
     }
 
     /// The link's projects as small tags, and a compact folder icon button to change them.
@@ -436,25 +539,14 @@ struct LinkRow: View {
                     ProjectTag(name: name)
                 }
             }
-            Button {
-                isEditingProjects = true
-            } label: {
-                Image(systemName: "folder.badge.plus")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 30, height: 26)
-                    .background(Theme.accentSoft, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(link.projectIDs.isEmpty ? L("Add to a project") : L("Edit projects"))
-            .accessibilityIdentifier("editProjects")
+            editProjectsButton
         }
     }
 
     @ViewBuilder
     private var titleView: some View {
         let text = Text(link.displayName)
-            .fontWeight(.semibold)
+            .font(isCompact ? .subheadline.weight(.semibold) : .body.weight(.semibold))
             .foregroundStyle(Theme.accent)
         if link.isPDF || link.isVideo {
             // Videos open in the app's player, PDFs in its viewer (downloaded with the sign-in token).
@@ -542,14 +634,15 @@ enum DocumentText {
 /// A project's name on a link (light blue tag).
 struct ProjectTag: View {
     let name: String
+    var compact = false
 
     var body: some View {
         Label(name, systemImage: "folder")
-            .font(.caption)
+            .font(compact ? .caption2 : .caption)
             .labelStyle(.titleAndIcon)
             .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
+            .padding(.horizontal, compact ? 6 : 8)
+            .padding(.vertical, compact ? 2 : 3)
             .foregroundStyle(Theme.accent)
             .background(Theme.noticeBackground, in: Capsule())
     }

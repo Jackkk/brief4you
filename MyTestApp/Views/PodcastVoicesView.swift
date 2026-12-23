@@ -26,11 +26,38 @@ struct PodcastVoicesCard: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("ttsProvider")
 
-            Picker(L("Language"), selection: $voices.language) {
-                ForEach(AppLanguage.allCases) { Text($0.nativeName).tag($0.rawValue) }
+            HStack {
+                Text(L("Language"))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Menu {
+                    ForEach(Podcast.SpokenLanguage.allCases) { lang in
+                        Button {
+                            voices.language = lang.rawValue
+                        } label: {
+                            if voices.language == lang.rawValue {
+                                Label(lang.displayLabel, systemImage: "checkmark")
+                            } else {
+                                Text(lang.displayLabel)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(Podcast.SpokenLanguage.from(voices.language).displayLabel)
+                            .font(.subheadline.weight(.medium))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .foregroundStyle(Theme.text)
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                }
+                .accessibilityIdentifier("ttsLanguage")
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("ttsLanguage")
 
             if let settings = voices.draft {
                 stateLine
@@ -254,7 +281,7 @@ struct PodcastVoicesCard: View {
                     .buttonStyle(.secondary)
                     .accessibilityIdentifier("resetVoices")
                     .confirmationDialog(
-                        L("Put the default voices back for \(voices.provider.name) in \(AppLanguage(rawValue: voices.language)?.nativeName ?? voices.language)?"),
+                        L("Put the default voices back for \(voices.provider.name) in \(Podcast.SpokenLanguage.from(voices.language).label)?"),
                         isPresented: $confirmReset,
                         titleVisibility: .visible
                     ) {

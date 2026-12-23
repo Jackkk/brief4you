@@ -17,25 +17,36 @@ struct MainView: View {
             header
             Divider().overlay(Theme.border)
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    switch page {
-                    case .links:
-                        LibraryView(library: model.library)
-                    case .rss:
-                        RssStreamView()
-                    case .projects:
-                        ProjectsView(projects: model.projects, library: model.library)
-                    case .podcast:
-                        PodcastView(podcasts: model.podcasts, projects: model.projects, library: model.library)
-                    case .prompts:
-                        PromptsView(prompts: model.prompts)
-                    case .messages:
-                        MessagesView()
-                    case .profile:
-                        ProfileView()
+                Group {
+                    if page == .links || page == .projects {
+                        LazyVStack(alignment: .leading, spacing: 8, pinnedViews: [.sectionHeaders]) {
+                            if page == .links {
+                                LibraryView(library: model.library)
+                            } else {
+                                ProjectsView(projects: model.projects, library: model.library)
+                            }
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 16) {
+                            switch page {
+                            case .rss:
+                                RssStreamView()
+                            case .podcast:
+                                PodcastView(podcasts: model.podcasts, projects: model.projects, library: model.library)
+                            case .prompts:
+                                PromptsView(prompts: model.prompts)
+                            case .messages:
+                                MessagesView()
+                            case .profile:
+                                ProfileView()
+                            case .links, .projects:
+                                EmptyView()
+                            }
+                        }
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
                 .frame(maxWidth: 860)
                 .frame(maxWidth: .infinity)
             }

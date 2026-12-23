@@ -31,6 +31,8 @@ final class PodcastModel {
     var selections: [String: Set<String>] = [:]
     var style: Podcast.Style = .narrator
     var minutes = 10
+    /// Spoken language selected for the next podcast (nil = follows the user's profile language).
+    var spokenLanguage: Podcast.SpokenLanguage?
     var error: String?
     /// Problem with the last "Create podcast", shown next to the buttons.
     var createError: String?
@@ -93,6 +95,10 @@ final class PodcastModel {
         }
     }
 
+    func effectiveLanguage(_ app: AppModel) -> Podcast.SpokenLanguage {
+        spokenLanguage ?? (app.language == .french ? .french : .englishUS)
+    }
+
     func request(_ provider: Podcast.Provider, project: Project, videos: [String], _ app: AppModel) -> PodcastRequest {
         PodcastRequest(
             projectID: project.id,
@@ -100,7 +106,7 @@ final class PodcastModel {
             provider: provider,
             style: style,
             minutes: minutes,
-            language: app.language.rawValue
+            language: effectiveLanguage(app).rawValue
         )
     }
 

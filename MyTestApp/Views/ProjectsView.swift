@@ -16,13 +16,6 @@ struct ProjectsView: View {
         } else {
             ProjectListView(projects: projects)
         }
-
-        Color.clear.frame(height: 0)
-            .task {
-                await projects.load(model)
-                if !library.hasLoaded { await library.load(model) }
-                await model.rss.load(model)
-            }
     }
 }
 
@@ -49,6 +42,11 @@ private struct ProjectListView: View {
                 .accessibilityIdentifier("createProjectButton")
         }
         .card()
+        .task {
+            await projects.load(model)
+            if !model.library.hasLoaded { await model.library.load(model) }
+            await model.rss.load(model)
+        }
 
         if !projects.hasLoaded {
             if projects.isLoading {
@@ -152,6 +150,18 @@ private struct ProjectDetailView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("backToProjects")
+        .task(id: project.id) {
+            await projects.load(model)
+            if !library.hasLoaded { await library.load(model) }
+            await model.rss.load(model)
+            await projects.refresh(project.id, model)
+        }
+        .sheet(isPresented: $isAddingVideos) {
+            AddVideosSheet(project: project, projects: projects, library: library)
+        }
+        .sheet(isPresented: $isImportingPDF) {
+            PDFImportSheet(project: project)
+        }
 
         header
 
@@ -201,15 +211,6 @@ private struct ProjectDetailView: View {
         } else {
             LinkCollection(links: links, library: library, project: project)
         }
-
-        Color.clear.frame(height: 0)
-            .task(id: project.id) { await projects.refresh(project.id, model) }
-            .sheet(isPresented: $isAddingVideos) {
-                AddVideosSheet(project: project, projects: projects, library: library)
-            }
-            .sheet(isPresented: $isImportingPDF) {
-                PDFImportSheet(project: project)
-            }
     }
 
     @ViewBuilder

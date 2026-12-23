@@ -348,7 +348,7 @@ final class PodcastVoicesModel {
     var changes: PodcastVoiceSettings.Table {
         var table: PodcastVoiceSettings.Table = [:]
         for provider in Podcast.Provider.allCases {
-            for language in AppLanguage.allCases.map(\.rawValue) {
+            for language in Podcast.SpokenLanguage.allCases.map(\.rawValue) {
                 guard let edit = drafts[key(provider, language)], edit != saved?.current(provider, language) else { continue }
                 table[provider.rawValue, default: [:]][language] = edit
             }

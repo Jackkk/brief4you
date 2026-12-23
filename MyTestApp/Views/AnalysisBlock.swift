@@ -11,18 +11,21 @@ struct AnalysisBlock: View {
     @Binding var isExpanded: Bool
     let onAnalyze: () -> Void
 
-    @State private var copiedMarkdown = false
-    @State private var isSharing = false
-    @State private var shareFeedback: String?
-    @State private var shareError: String?
-
-    private var isAnalyzableWebURL: Bool {
+    static func isAnalyzable(_ link: SavedLink) -> Bool {
+        if link.analysisStatus != .none || link.isPDF { return true }
         let trimmed = (link.url ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://")
     }
 
+    static func meta(_ analysis: SavedLink.Analysis, link: SavedLink) -> String {
+        let pages = link.document?.analysisMode == "pages" ? L("page images read") : nil
+        return [analysis.model, pages, analysis.generatedAt?.appFormatted]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
     var body: some View {
-        if link.analysisStatus != .none || link.isPDF || isAnalyzableWebURL {
+        if Self.isAnalyzable(link) {
             VStack(alignment: .leading, spacing: 8) {
                 DashedLine()
                 content
@@ -45,7 +48,7 @@ struct AnalysisBlock: View {
                 errorRow
             }
             if let analysis = link.analysis {
-                coverageNotes
+                AnalysisCoverageNotes(link: link)
                 analysisView(analysis)
             } else if link.analysisStatus == .none {
                 HStack(spacing: 8) {
@@ -66,26 +69,6 @@ struct AnalysisBlock: View {
         return document.textLayer == "full"
             ? L("Reading the PDF and asking Gemini… (up to a minute)")
             : L("Reading the PDF and its scanned pages… (up to a minute)")
-    }
-
-    /// What the PDF summary couldn't take into account (pdf-api-contract §4).
-    @ViewBuilder
-    private var coverageNotes: some View {
-        if let document = link.document {
-            if document.analysisPagesNotCovered > 0 {
-                let pages = document.analysisPagesNotCovered
-                CoverageNote(
-                    text: pages == 1
-                        ? L("This summary leaves out 1 scanned page: the PDF is too large for Gemini to read its page images, so only its text was used.")
-                        : L("This summary leaves out \(pages) scanned pages: the PDF is too large for Gemini to read its page images, so only its text was used."),
-                    isWarning: true
-                )
-                .accessibilityIdentifier("pagesNotCoveredWarning")
-            }
-            if document.analysisInputTruncated {
-                CoverageNote(text: L("This PDF is long: Gemini read a shortened version of every page."), isWarning: false)
-            }
-        }
     }
 
     private var errorRow: some View {
@@ -115,7 +98,7 @@ struct AnalysisBlock: View {
                         Text(L("AI Summary"))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Theme.text)
-                        Text(meta(analysis))
+                        Text(Self.meta(analysis, link: link))
                             .font(.caption2)
                             .foregroundStyle(Theme.muted)
                             .lineLimit(1)
@@ -143,86 +126,290 @@ struct AnalysisBlock: View {
             .accessibilityIdentifier("analysisToggle")
 
             if isExpanded {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(Array(analysis.sections.enumerated()), id: \.offset) { index, section in
-                        if index > 0 {
-                            Divider().overlay(Theme.border)
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(section.title)
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(Theme.text)
-                            MarkdownText(section.content)
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        Button {
-                            copyMarkdown(analysis)
-                        } label: {
-                            Image(systemName: copiedMarkdown ? "checkmark" : "doc.on.doc")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(copiedMarkdown ? Theme.success : Theme.text)
-                                .frame(width: 32, height: 32)
-                                .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(copiedMarkdown ? Theme.success.opacity(0.4) : Theme.border))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(copiedMarkdown ? L("Copied") : L("Copy Markdown"))
-
-                        if !link.isPDF {
-                            Button {
-                                Task { await shareBrief() }
-                            } label: {
-                                Group {
-                                    if isSharing {
-                                        ProgressView().scaleEffect(0.7)
-                                    } else {
-                                        Image(systemName: shareFeedback != nil ? "checkmark" : "square.and.arrow.up")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(shareFeedback != nil ? Theme.success : Theme.accent)
-                                    }
-                                }
-                                .frame(width: 32, height: 32)
-                                .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 8))
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.accent.opacity(0.25)))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isSharing)
-                            .accessibilityLabel(shareFeedback ?? L("Share brief"))
-                        }
-
-                        if link.analysisStatus != .error && canForceAnalysis {
-                            Button(action: onAnalyze) {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Theme.muted)
-                                    .frame(width: 32, height: 32)
-                                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
-                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isAnalyzing)
-                            .accessibilityLabel(L("Re-analyze"))
-                        }
-                    }
-                    .padding(.top, 4)
-
-                    if let shareError {
-                        Text(shareError)
-                            .font(.caption)
-                            .foregroundStyle(Theme.danger)
-                    }
-                }
+                AnalysisExpandedContent(
+                    link: link,
+                    analysis: analysis,
+                    isAnalyzing: isAnalyzing,
+                    canForceAnalysis: canForceAnalysis,
+                    showMetaLine: false,
+                    onAnalyze: onAnalyze
+                )
                 .padding(.top, 6)
             }
         }
     }
 
-    private func copyMarkdown(_ analysis: SavedLink.Analysis) {
+    private var analyzeButton: some View {
+        Button(link.analysisStatus == .none ? L("Analyze") : L("Re-analyze"), action: onAnalyze)
+            .buttonStyle(.web(.secondary, small: true))
+            .disabled(isAnalyzing)
+    }
+}
+
+/// Compact inline trigger placed on the action row between "Add to project" and "Copy link"
+/// in List and Thumbnails modes so unexpanded rows need no extra summary bar row.
+struct AnalysisInlineControl: View {
+    let link: SavedLink
+    let isAnalyzing: Bool
+    @Binding var isExpanded: Bool
+    let onAnalyze: () -> Void
+
+    var body: some View {
+        if AnalysisBlock.isAnalyzable(link) {
+            if isAnalyzing {
+                HStack(spacing: 5) {
+                    ProgressView()
+                        .controlSize(.mini)
+                    Text(L("Analyzing…"))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 9)
+                .frame(height: 28)
+                .background(Theme.background, in: Capsule())
+                .overlay(Capsule().stroke(Theme.border))
+                .accessibilityIdentifier("analyzingProgress")
+            } else if let analysis = link.analysis {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.caption2.weight(.bold))
+                        Text(L("AI Summary"))
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .bold))
+                    }
+                    .foregroundStyle(isExpanded ? .white : Theme.violet)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(
+                        isExpanded ? Theme.violet : Theme.violetBackground,
+                        in: Capsule()
+                    )
+                    .overlay(
+                        Capsule()
+                            .stroke(isExpanded ? Theme.violet : Theme.violet.opacity(0.35), lineWidth: 1)
+                    )
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityLabel("\(L("AI Summary")), \(AnalysisBlock.meta(analysis, link: link))")
+                .accessibilityIdentifier("analysisToggle")
+            } else if link.analysisStatus == .error {
+                Button(action: onAnalyze) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.caption2.weight(.bold))
+                        Text(L("Re-analyze"))
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(Theme.danger)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Theme.dangerBackground, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.danger.opacity(0.3)))
+                }
+                .buttonStyle(.plain)
+                .fixedSize(horizontal: true, vertical: false)
+            } else if link.analysisStatus == .none {
+                Button(action: onAnalyze) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "sparkles")
+                            .font(.caption2.weight(.bold))
+                        Text(L("Analyze"))
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(Theme.violet)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Theme.violetBackground, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.violet.opacity(0.3)))
+                }
+                .buttonStyle(.plain)
+                .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+    }
+}
+
+/// Below-row expansion & warnings for compact List/Thumbnails rows (zero height when collapsed & clean).
+struct AnalysisCompactFooter: View {
+    let link: SavedLink
+    let isAnalyzing: Bool
+    let canForceAnalysis: Bool
+    let isExpanded: Bool
+    let onAnalyze: () -> Void
+
+    private var hasCoverageNotes: Bool {
+        guard link.analysis != nil, let doc = link.document else { return false }
+        return doc.analysisPagesNotCovered > 0 || doc.analysisInputTruncated
+    }
+
+    private var showErrorBanner: Bool {
+        !isAnalyzing && link.analysisStatus == .error
+    }
+
+    var body: some View {
+        if showErrorBanner || hasCoverageNotes || (isExpanded && link.analysis != nil) {
+            VStack(alignment: .leading, spacing: 6) {
+                DashedLine()
+                if showErrorBanner {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Badge(text: L("Analysis failed"), kind: .danger)
+                        Text(link.errorReason)
+                            .font(.caption)
+                            .foregroundStyle(Theme.danger)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                if hasCoverageNotes {
+                    AnalysisCoverageNotes(link: link)
+                }
+                if isExpanded, let analysis = link.analysis {
+                    AnalysisExpandedContent(
+                        link: link,
+                        analysis: analysis,
+                        isAnalyzing: isAnalyzing,
+                        canForceAnalysis: canForceAnalysis,
+                        showMetaLine: true,
+                        onAnalyze: onAnalyze
+                    )
+                }
+            }
+        }
+    }
+}
+
+/// What the PDF summary couldn't take into account (pdf-api-contract §4).
+private struct AnalysisCoverageNotes: View {
+    let link: SavedLink
+
+    var body: some View {
+        if let document = link.document {
+            if document.analysisPagesNotCovered > 0 {
+                let pages = document.analysisPagesNotCovered
+                CoverageNote(
+                    text: pages == 1
+                        ? L("This summary leaves out 1 scanned page: the PDF is too large for Gemini to read its page images, so only its text was used.")
+                        : L("This summary leaves out \(pages) scanned pages: the PDF is too large for Gemini to read its page images, so only its text was used."),
+                    isWarning: true
+                )
+                .accessibilityIdentifier("pagesNotCoveredWarning")
+            }
+            if document.analysisInputTruncated {
+                CoverageNote(text: L("This PDF is long: Gemini read a shortened version of every page."), isWarning: false)
+            }
+        }
+    }
+}
+
+/// Shared expanded sections + Markdown copy / unlisted share / re-analyze controls.
+private struct AnalysisExpandedContent: View {
+    let link: SavedLink
+    let analysis: SavedLink.Analysis
+    let isAnalyzing: Bool
+    let canForceAnalysis: Bool
+    let showMetaLine: Bool
+    let onAnalyze: () -> Void
+
+    @State private var copiedMarkdown = false
+    @State private var isSharing = false
+    @State private var shareFeedback: String?
+    @State private var shareError: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if showMetaLine {
+                let metaText = AnalysisBlock.meta(analysis, link: link)
+                if !metaText.isEmpty {
+                    Text(metaText)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+
+            ForEach(Array(analysis.sections.enumerated()), id: \.offset) { index, section in
+                if index > 0 {
+                    Divider().overlay(Theme.border)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(section.title)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.text)
+                    MarkdownText(section.content)
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    copyMarkdown()
+                } label: {
+                    Image(systemName: copiedMarkdown ? "checkmark" : "doc.on.doc")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(copiedMarkdown ? Theme.success : Theme.text)
+                        .frame(width: 30, height: 30)
+                        .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(copiedMarkdown ? Theme.success.opacity(0.4) : Theme.border))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(copiedMarkdown ? L("Copied") : L("Copy Markdown"))
+
+                if !link.isPDF {
+                    Button {
+                        Task { await shareBrief() }
+                    } label: {
+                        Group {
+                            if isSharing {
+                                ProgressView().scaleEffect(0.7)
+                            } else {
+                                Image(systemName: shareFeedback != nil ? "checkmark" : "square.and.arrow.up")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(shareFeedback != nil ? Theme.success : Theme.accent)
+                            }
+                        }
+                        .frame(width: 30, height: 30)
+                        .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.accent.opacity(0.25)))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isSharing)
+                    .accessibilityLabel(shareFeedback ?? L("Share brief"))
+                }
+
+                if link.analysisStatus != .error && canForceAnalysis {
+                    Button(action: onAnalyze) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.muted)
+                            .frame(width: 30, height: 30)
+                            .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isAnalyzing)
+                    .accessibilityLabel(L("Re-analyze"))
+                }
+            }
+            .padding(.top, 2)
+
+            if let shareError {
+                Text(shareError)
+                    .font(.caption)
+                    .foregroundStyle(Theme.danger)
+            }
+        }
+    }
+
+    private func copyMarkdown() {
         var lines: [String] = []
-        let title = link.displayName
-        lines.append("# \(title)")
+        lines.append("# \(link.displayName)")
         if let url = link.url, !url.isEmpty {
             lines.append("\n\(url)")
         }
@@ -253,19 +440,6 @@ struct AnalysisBlock: View {
         } catch {
             shareError = LinksAPI.message(for: error)
         }
-    }
-
-    private var analyzeButton: some View {
-        Button(link.analysisStatus == .none ? L("Analyze") : L("Re-analyze"), action: onAnalyze)
-            .buttonStyle(.web(.secondary, small: true))
-            .disabled(isAnalyzing)
-    }
-
-    private func meta(_ analysis: SavedLink.Analysis) -> String {
-        let pages = link.document?.analysisMode == "pages" ? L("page images read") : nil
-        return [analysis.model, pages, analysis.generatedAt?.appFormatted]
-            .compactMap { $0 }
-            .joined(separator: " · ")
     }
 }
 

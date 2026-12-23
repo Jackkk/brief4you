@@ -44,6 +44,65 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
     /// The lengths the listener can choose, in minutes.
     static let lengths = [5, 10, 15, 20]
 
+    /// Spoken podcast languages & regional native accents supported by Fish Audio and Google TTS.
+    enum SpokenLanguage: String, Sendable, CaseIterable, Identifiable {
+        case french = "fr"
+        case englishUK = "en-GB"
+        case englishUS = "en"
+        case italian = "it"
+        case flemish = "nl-BE"
+        case portuguese = "pt"
+        case spanishSpain = "es-ES"
+        case spanishSouthAmerica = "es-LA"
+        case german = "de"
+        case swedish = "sv"
+        case polish = "pl"
+
+        var id: String { rawValue }
+
+        var label: String {
+            switch self {
+            case .french: L("French")
+            case .englishUK: L("English (Great Britain)")
+            case .englishUS: L("English (USA)")
+            case .italian: L("Italian")
+            case .flemish: L("Flemish")
+            case .portuguese: L("Portuguese")
+            case .spanishSpain: L("Spanish (Spain)")
+            case .spanishSouthAmerica: L("Spanish (South America)")
+            case .german: L("German")
+            case .swedish: L("Swedish")
+            case .polish: L("Polish")
+            }
+        }
+
+        var flag: String {
+            switch self {
+            case .french: "🇫🇷"
+            case .englishUK: "🇬🇧"
+            case .englishUS: "🇺🇸"
+            case .italian: "🇮🇹"
+            case .flemish: "🇧🇪"
+            case .portuguese: "🇵🇹"
+            case .spanishSpain: "🇪🇸"
+            case .spanishSouthAmerica: "🌎"
+            case .german: "🇩🇪"
+            case .swedish: "🇸🇪"
+            case .polish: "🇵🇱"
+            }
+        }
+
+        var displayLabel: String { "\(flag) \(label)" }
+
+        static func from(_ code: String?) -> SpokenLanguage {
+            guard let code, !code.isEmpty else {
+                return AppLanguage.current == .french ? .french : .englishUS
+            }
+            if let exact = SpokenLanguage(rawValue: code) { return exact }
+            return code.lowercased().hasPrefix("fr") ? .french : .englishUS
+        }
+    }
+
     /// A problem that stopped the podcast (`podcast.error`).
     struct JobError: Decodable, Sendable, Equatable {
         let code: String
@@ -425,9 +484,13 @@ nonisolated enum PodcastText {
         return nil
     }
 
-    /// "10 min · Two hosts · Google". Once the audio exists its length is shown by `lengthResult` instead.
+    /// "10 min · Two hosts · French · Google". Once the audio exists its length is shown by `lengthResult` instead.
     static func details(_ podcast: Podcast) -> String {
-        var parts = [podcast.style.label, podcast.provider.name]
+        var parts = [podcast.style.label]
+        if let lang = podcast.language, !lang.isEmpty {
+            parts.append(Podcast.SpokenLanguage.from(lang).label)
+        }
+        parts.append(podcast.provider.name)
         if lengthResult(podcast) == nil {
             parts.insert(L("\(podcast.minutes) min"), at: 0)
         }

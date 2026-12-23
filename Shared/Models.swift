@@ -546,12 +546,13 @@ nonisolated struct PodcastScheduleConfig: Codable, Sendable, Equatable {
     var provider: String
     var style: String
     var durationMinutes: Int
+    var language: String?
     var priorityPrompt: String
     var minPostWords: Int
     var maxPostsPerEpisode: Int
 
     enum CodingKeys: String, CodingKey {
-        case enabled, timezone, times, provider, style
+        case enabled, timezone, times, provider, style, language
         case planAllowed = "plan_allowed"
         case groupingMode = "grouping_mode"
         case dayMode = "day_mode"
