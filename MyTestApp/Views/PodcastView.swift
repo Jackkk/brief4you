@@ -847,26 +847,28 @@ private struct RssFeedCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "dot.radiowaves.left.and.right")
-                    .foregroundStyle(Theme.violet)
-                Text(L("Private Podcast RSS Feed"))
+                    .foregroundStyle(Theme.audioTextSecondary)
+                Text(L("Private Podcast Feed"))
                     .font(.headline)
+                    .foregroundStyle(.white)
             }
-            Text(L("Subscribe in Apple Podcasts, Overcast, or Pocket Casts to listen on your iPhone or CarPlay."))
+            Text(L("Copy this secret link to listen in your favorite podcast app."))
                 .font(.subheadline)
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(Theme.audioTextSecondary)
 
             if isLoading && config == nil {
                 ProgressView()
+                    .tint(.white)
             } else if let config, config.enabled, let feedURL = config.feedURL {
                 Text(feedURL)
                     .font(.caption.monospaced())
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(Theme.audioTextSecondary)
                     .lineLimit(2)
                     .textSelection(.enabled)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                    .background(Color(hex: 0x120430), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.audioDarkBorder))
 
                 FlowLayout(spacing: 8) {
                     Button {
@@ -878,31 +880,49 @@ private struct RssFeedCard: View {
                         }
                     } label: {
                         Label(copied ? L("Copied") : L("Copy URL"), systemImage: copied ? "checkmark" : "doc.on.doc")
+                            .font(.subheadline.weight(.bold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(Theme.audioControlIcon)
+                            .background(.white, in: Capsule())
                     }
-                    .buttonStyle(.web(.primary, small: true))
 
                     if let podcastURL = URL(string: feedURL.replacingOccurrences(of: "https://", with: "podcast://").replacingOccurrences(of: "http://", with: "podcast://")) {
                         Link(destination: podcastURL) {
-                            Label(L("Apple Podcasts"), systemImage: "headphones")
-                                .font(.subheadline)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .foregroundStyle(Theme.text)
-                                .background(.white, in: RoundedRectangle(cornerRadius: 10))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
+                            Label(L("Open in podcast app"), systemImage: "headphones")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .foregroundStyle(.white)
+                                .background(Color.white.opacity(0.16), in: Capsule())
+                                .overlay(Capsule().stroke(Color.white.opacity(0.32)))
                         }
                     }
 
-                    Button(L("Rotate")) {
+                    Button {
                         Task { await rotate() }
+                    } label: {
+                        Text(L("Rotate"))
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(.white)
+                            .background(Color.white.opacity(0.14), in: Capsule())
+                            .overlay(Capsule().stroke(Color.white.opacity(0.3)))
                     }
-                    .buttonStyle(.web(.secondary, small: true))
                     .disabled(isBusy)
 
-                    Button(L("Revoke")) {
+                    Button {
                         Task { await disable() }
+                    } label: {
+                        Text(L("Revoke"))
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .foregroundStyle(Color(hex: 0xFECACA))
+                            .background(Theme.danger.opacity(0.24), in: Capsule())
+                            .overlay(Capsule().stroke(Color(hex: 0xFECACA).opacity(0.35)))
                     }
-                    .buttonStyle(.web(.danger, small: true))
                     .disabled(isBusy)
                 }
             } else {
@@ -910,21 +930,35 @@ private struct RssFeedCard: View {
                     Task { await rotate() }
                 } label: {
                     HStack(spacing: 6) {
-                        if isBusy { ProgressView().tint(.white) }
-                        Text(L("Enable private RSS feed"))
+                        if isBusy { ProgressView().tint(Theme.audioControlIcon) }
+                        Text(L("Enable private feed"))
+                            .font(.subheadline.weight(.bold))
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .foregroundStyle(Theme.audioControlIcon)
+                    .background(.white, in: Capsule())
                 }
-                .buttonStyle(.web(.primary, small: true))
                 .disabled(isBusy)
             }
 
             if let error {
                 Text(error)
                     .font(.caption)
-                    .foregroundStyle(Theme.danger)
+                    .foregroundStyle(Color(hex: 0xFECACA))
             }
         }
-        .card()
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [Theme.audioDarkStart, Theme.audioDarkMid, Theme.audioDarkEnd],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 20)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.audioDarkBorder, lineWidth: 1))
         .padding(.top, 8)
         .task { await load() }
     }

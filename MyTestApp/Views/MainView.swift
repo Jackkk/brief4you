@@ -54,7 +54,10 @@ struct MainView: View {
             .refreshable { await refresh() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            PlayerBar(player: model.player)
+            VStack(spacing: 0) {
+                PlayerBar(player: model.player)
+                bottomTabBar
+            }
         }
         // A video (YouTube player and chapters) or a PDF, from the library or a project.
         .sheet(item: Binding(
@@ -83,43 +86,71 @@ struct MainView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image("BrandMark")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 24, height: 24)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                Text(verbatim: "Brief4you")
-                    .font(.title2.bold())
-                    .foregroundStyle(Theme.text)
-                Spacer()
-                if page != .profile {
-                    Button {
-                        Task { await refresh() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .buttonStyle(.web(.secondary, small: true))
-                    .accessibilityLabel(L("Refresh"))
+        HStack(spacing: 8) {
+            Image("BrandMark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 24, height: 24)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+            Text(verbatim: "Brief4you")
+                .font(.title2.bold())
+                .foregroundStyle(Theme.text)
+            Spacer()
+            if page != .profile {
+                Button {
+                    Task { await refresh() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.subheadline.weight(.semibold))
                 }
-                if let me = model.me {
-                    PlanBadge(me: me)
-                }
-                profileButton
+                .buttonStyle(.web(.secondary, small: true))
+                .accessibilityLabel(L("Refresh"))
             }
-            // Tabs fit comfortably on one row now that Profile sits at the top right.
-            ViewThatFits(in: .horizontal) {
-                tabs(compact: false)
-                tabs(compact: true)
-                FlowLayout(spacing: 4) { tabButtons(compact: true) }
-            }
+            profileButton
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .padding(.bottom, 12)
+        .padding(.bottom, 10)
         .background(Theme.background)
+    }
+
+    /// Native thumb-zone bottom navigation bar (DESIGN.md D2: Library · Feeds · Projects · Podcasts).
+    private var bottomTabBar: some View {
+        VStack(spacing: 0) {
+            Divider().overlay(Theme.border)
+            HStack(spacing: 0) {
+                bottomTabItem(L("Library"), systemImage: "books.vertical", activeImage: "books.vertical.fill", target: .links, tint: Theme.accent)
+                bottomTabItem(L("Feeds"), systemImage: "dot.radiowaves.up.forward", activeImage: "dot.radiowaves.up.forward", target: .rss, tint: Theme.accent)
+                bottomTabItem(L("Projects"), systemImage: "folder", activeImage: "folder.fill", target: .projects, tint: Theme.accent)
+                bottomTabItem(L("Podcasts"), systemImage: "headphones", activeImage: "headphones", target: .podcast, tint: Theme.audioDarkMid)
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 6)
+            .background(Theme.surface.opacity(0.96))
+        }
+    }
+
+    private func bottomTabItem(_ title: String, systemImage: String, activeImage: String, target: Page, tint: Color) -> some View {
+        let isActive = page == target
+        return Button {
+            if target == .projects && page == .projects { model.projects.openProjectID = nil }
+            if target == .podcast && page == .podcast { model.podcasts.openProjectID = nil }
+            page = target
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: isActive ? activeImage : systemImage)
+                    .font(.system(size: 19, weight: isActive ? .semibold : .regular))
+                Text(title)
+                    .font(.system(size: 10.5, weight: isActive ? .bold : .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isActive ? tint : Theme.muted)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tab-\(target)")
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     private func tabs(compact: Bool) -> some View {
@@ -128,7 +159,7 @@ struct MainView: View {
     }
 
     private var profileButton: some View {
-        let isActive = page == .profile || page == .messages
+        let isActive = page == .profile || page == .messages || page == .prompts
         let unread = model.rss.unreadCount
         return Menu {
             Button {
@@ -143,6 +174,13 @@ struct MainView: View {
                 page = .profile
             } label: {
                 Label(L("Profile"), systemImage: "person.crop.circle")
+            }
+            if model.isAdmin {
+                Button {
+                    page = .prompts
+                } label: {
+                    Label(L("Prompts"), systemImage: "slider.horizontal.3")
+                }
             }
             Divider()
             Button(role: .destructive) {
@@ -204,10 +242,10 @@ struct MainView: View {
 
     @ViewBuilder
     private func tabButtons(compact: Bool) -> some View {
-        tab(L("Links"), .links, compact: compact)
-        tab(L("From my RSS"), .rss, compact: compact)
+        tab(L("Library"), .links, compact: compact)
+        tab(L("Feeds"), .rss, compact: compact)
         tab(L("Projects"), .projects, compact: compact)
-        tab(L("Podcast"), .podcast, compact: compact)
+        tab(L("Podcasts"), .podcast, compact: compact)
         if model.isAdmin {
             tab(L("Prompts"), .prompts, compact: compact)
         }

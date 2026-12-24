@@ -70,7 +70,10 @@ struct ShareView: View {
                                 saveSection(for: url)
                             }
                         } else {
-                            debugSection(content.debugLines)
+                            Text(L("Try sharing a link from your browser or video app."))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         }
                     } else {
                         ProgressView()
