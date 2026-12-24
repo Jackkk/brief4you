@@ -190,7 +190,7 @@ function Page({ tab, ...props }: PageProps) {
     try {
       const feed = await rssFeedsApi.create({
         url: tab.url,
-        title: isYtChannel ? null : null,
+        title: null,
         project_ids: rssProjectIds,
       });
       setSubscribedFeed(feed);
@@ -234,91 +234,111 @@ function Page({ tab, ...props }: PageProps) {
     }
   };
 
+  const rssCard = (
+    <div className="ext-rss-card">
+      <div className="ext-rss-title">
+        {isYtChannel
+          ? lang === "fr" ? "Chaîne YouTube détectée (Flux)" : "YouTube Channel detected (Feed)"
+          : lang === "fr" ? "Suivre le flux de ce site" : "Follow this site's feed"}
+      </div>
+      {props.projects.length > 0 && (
+        <div className="ext-rss-projects">
+          {props.projects.map((p) => (
+            <label key={p.id} className="ext-rss-check">
+              <input
+                type="checkbox"
+                checked={rssProjectIds.includes(p.id)}
+                onChange={() =>
+                  setRssProjectIds((prev) =>
+                    prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id],
+                  )
+                }
+              />
+              <span>{p.name}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="ext-new-project">
+        <input
+          type="text"
+          placeholder={lang === "fr" ? "+ Nouveau projet" : "+ New project"}
+          value={newProjName}
+          onChange={(e) => setNewProjName(e.target.value)}
+        />
+        {newProjName.trim() && (
+          <button type="button" className="secondary small" onClick={() => void createInlineProject()}>
+            {lang === "fr" ? "Créer" : "Add"}
+          </button>
+        )}
+      </div>
+      {subscribedFeed ? (
+        <p className="ext-rss-ok small-text">
+          ✓ {lang === "fr" ? `Abonné à « ${subscribedFeed.title} »` : `Subscribed to “${subscribedFeed.title}”`}
+        </p>
+      ) : (
+        <button
+          type="button"
+          className={isYtChannel ? "" : "secondary small"}
+          data-tip={lang === "fr" ? "Recevoir uniquement les nouveaux contenus" : "Collect only new posts from this feed"}
+          disabled={subscribingRss || savingWeb}
+          onClick={() => void subscribeRssFromTab()}
+        >
+          {subscribingRss
+            ? lang === "fr" ? "Recherche du flux…" : "Discovering feed…"
+            : isYtChannel
+              ? lang === "fr" ? "Suivre cette chaîne" : "Follow channel feed"
+              : lang === "fr" ? "Suivre ce flux" : "Follow feed"}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <section className="ext-other">
       {isWebPage && (
-        <div style={{ marginBottom: 14 }}>
-          <p className="muted small-text" style={{ marginBottom: 8 }}>
-            {tab.title || tab.url}
-          </p>
-          {!isYtChannel && (
-            <button type="button" onClick={() => void saveAndSummarizeWeb()} disabled={savingWeb || subscribingRss}>
+        <div className="ext-page-card">
+          <div className="ext-page-eyebrow">
+            {isYtChannel
+              ? lang === "fr" ? "CHAÎNE YOUTUBE" : "YOUTUBE CHANNEL"
+              : lang === "fr" ? "PAGE WEB" : "ARTICLE / WEBPAGE"}
+          </div>
+          <p className="ext-page-title">{tab.title || tab.url}</p>
+          {isYtChannel ? (
+            rssCard
+          ) : (
+            <button
+              type="button"
+              data-tip={lang === "fr" ? "Enregistrer et générer un résumé structuré" : "Save this page and create a structured brief"}
+              onClick={() => void saveAndSummarizeWeb()}
+              disabled={savingWeb || subscribingRss}
+            >
               {savingWeb
                 ? lang === "fr" ? "Analyse de la page…" : "Summarizing page…"
-                : lang === "fr" ? "Enregistrer & résumer cette page" : "Save & summarize this page"}
+                : lang === "fr" ? "Enregistrer & résumer cette page" : "Save & brief this page"}
             </button>
           )}
-
-          <div style={{ marginTop: isYtChannel ? 0 : 10, padding: 10, borderRadius: 10, border: "1px solid #dde3ec", background: "#fafbfc" }}>
-            <div style={{ fontWeight: 600, fontSize: "0.85rem", marginBottom: 6 }}>
-              {isYtChannel
-                ? lang === "fr" ? "Chaîne YouTube détectée (Flux RSS)" : "YouTube Channel detected (RSS Feed)"
-                : lang === "fr" ? "Suivre le flux RSS de ce site" : "Follow this site's RSS feed"}
-            </div>
-            {props.projects.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }}>
-                {props.projects.map((p) => (
-                  <label key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.8rem" }}>
-                    <input
-                      type="checkbox"
-                      checked={rssProjectIds.includes(p.id)}
-                      onChange={() =>
-                        setRssProjectIds((prev) =>
-                          prev.includes(p.id) ? prev.filter((x) => x !== p.id) : [...prev, p.id],
-                        )
-                      }
-                    />
-                    <span>{p.name}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
-              <input
-                type="text"
-                placeholder={lang === "fr" ? "+ Nouveau projet" : "+ New project"}
-                value={newProjName}
-                onChange={(e) => setNewProjName(e.target.value)}
-                style={{ flex: 1, fontSize: "0.8rem", padding: "4px 8px" }}
-              />
-              {newProjName.trim() && (
-                <button type="button" className="secondary small" onClick={() => void createInlineProject()}>
-                  {lang === "fr" ? "Créer" : "Add"}
-                </button>
-              )}
-            </div>
-            {subscribedFeed ? (
-              <p className="small-text" style={{ color: "#1a7f37", margin: 0, fontWeight: 600 }}>
-                ✓ {lang === "fr" ? `Abonné à « ${subscribedFeed.title} »` : `Subscribed to “${subscribedFeed.title}”`}
-              </p>
-            ) : (
-              <button
-                type="button"
-                className={isYtChannel ? "" : "secondary small"}
-                disabled={subscribingRss || savingWeb}
-                onClick={() => void subscribeRssFromTab()}
-              >
-                {subscribingRss
-                  ? lang === "fr" ? "Recherche du flux…" : "Discovering feed…"
-                  : isYtChannel
-                    ? lang === "fr" ? "S'abonner au flux RSS de la chaîne" : "Subscribe to channel RSS feed"
-                    : lang === "fr" ? "S'abonner au flux RSS" : "Subscribe to RSS feed"}
-              </button>
-            )}
-          </div>
-
           {webError && <p className="error small-text" role="alert">{webError}</p>}
         </div>
       )}
-      <p className="muted">
-        {kind === "local-pdf" ? t("extLocalPdf") : kind === "browser" ? t("extChromePage") : t("extOtherPage")}
-      </p>
-      <PdfImport
-        onImported={(link) => {
-          setImported(link);
-          props.onSaved();
-        }}
-      />
+
+      {!isYtChannel && (
+        <details className="ext-more-options">
+          <summary>{lang === "fr" ? "Plus d'options (Flux · PDF local)" : "More options (Follow feed · Local PDF)"}</summary>
+          <div className="ext-more-body">
+            {isWebPage && rssCard}
+            <p className="muted small-text">
+              {kind === "local-pdf" ? t("extLocalPdf") : kind === "browser" ? t("extChromePage") : t("extOtherPage")}
+            </p>
+            <PdfImport
+              onImported={(link) => {
+                setImported(link);
+                props.onSaved();
+              }}
+            />
+          </div>
+        </details>
+      )}
     </section>
   );
 }

@@ -1,13 +1,13 @@
-/* Brief4you side panel: the web app's styles, fitted to a narrow (~320–480 px) Chrome side panel. */
+/* Brief4you side panel: inherits canonical DESIGN.md v2.0 tokens from styles.css. */
 
-body.ext-body { background: #f6f8fa; }
+body.ext-body { background: var(--bg-canvas, #f7f9fc); color: var(--text-primary, #0f172a); }
 
 .ext { display: flex; flex-direction: column; min-height: 100vh; }
 
 .ext-header {
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--border);
+  padding: 10px 14px; background: var(--bg-surface, #fff); border-bottom: 1px solid var(--border);
 }
 .ext-header h1 { font-size: 1.1rem; margin: 0; letter-spacing: -0.01em; }
 .ext-header img { border-radius: 6px; }
@@ -111,6 +111,46 @@ body.ext-body { background: #f6f8fa; }
 
 .ext-version { padding: 4px 14px 10px; background: #fff; color: var(--muted); }
 .ext-version .version-line { margin-top: 0; justify-content: flex-start; }
+
+/* Single-CTA webpage card & progressive More Options (Phase 2) */
+.ext-page-card {
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+}
+.ext-page-eyebrow {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--accent);
+}
+.ext-page-title {
+  margin: 0; font-size: 0.95rem; font-weight: 700; line-height: 1.35;
+  color: var(--text-primary, #0f172a);
+}
+.ext-rss-card {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-canvas, #f7f9fc);
+}
+.ext-rss-title { font-weight: 600; font-size: 0.85rem; }
+.ext-rss-projects { display: flex; flex-wrap: wrap; gap: 6px; }
+.ext-rss-check { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; }
+.ext-rss-ok { color: var(--success, #15803d); margin: 0; font-weight: 600; }
+.ext-more-options {
+  border: 1px dashed var(--border-strong, #cbd5e1);
+  border-radius: 14px;
+  background: var(--bg-surface, #fff);
+}
+.ext-more-options > summary {
+  cursor: pointer; padding: 10px 12px; font-size: 0.85rem; font-weight: 600;
+  color: var(--text-secondary, #334155); list-style: none;
+}
+.ext-more-options > summary::-webkit-details-marker { display: none; }
+.ext-more-options > summary::before { content: "▸ "; color: var(--muted); }
+.ext-more-options[open] > summary::before { content: "▾ "; }
+.ext-more-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
   .ext-check, .chapters-collapsible > summary::before { animation: none; transition: none; }

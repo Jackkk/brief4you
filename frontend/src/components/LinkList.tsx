@@ -182,6 +182,7 @@ export default function LinkList(props: Props) {
   const [bulkNewProject, setBulkNewProject] = useState(false);
   const [bulkProjectName, setBulkProjectName] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{ id: number; title: string } | null>(null);
 
   const canSelect = !!(onDelete || onSetProjects);
 
@@ -357,12 +358,15 @@ export default function LinkList(props: Props) {
   });
 
   const allSelected = visibleLinks.length > 0 && visibleLinks.every((l) => selectedIds.has(l.id));
+  const queueCount = props.queueIds?.length ?? 0;
   const filterChips: [typeof typeFilter, string][] = [
     ["all", lang === "fr" ? "Tout" : "All"],
     ["youtube", "YouTube"],
     ["pdf", "PDF"],
     ["web", "Web"],
-    ...(props.onToggleQueue ? ([["queue", lang === "fr" ? "Podcast" : "Queue"]] as [typeof typeFilter, string][]) : []),
+    ...(props.onToggleQueue
+      ? ([["queue", lang === "fr" ? `Dans le podcast (${queueCount})` : `In podcast (${queueCount})`]] as [typeof typeFilter, string][])
+      : []),
   ];
 
   return (
@@ -376,6 +380,7 @@ export default function LinkList(props: Props) {
                 type="button"
                 className={selectMode ? "chip on" : "chip"}
                 aria-pressed={selectMode}
+                data-tip={lang === "fr" ? "Sélectionner plusieurs éléments" : "Select multiple briefs for bulk actions"}
                 onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
               >
                 {selectMode ? (lang === "fr" ? "Terminer" : "Done") : lang === "fr" ? "Sélectionner" : "Select"}
@@ -418,6 +423,13 @@ export default function LinkList(props: Props) {
                 type="button"
                 className={typeFilter === value ? "chip on" : "chip"}
                 aria-pressed={typeFilter === value}
+                data-tip={
+                  value === "queue"
+                    ? lang === "fr"
+                      ? "Afficher uniquement les éléments ajoutés à votre prochain podcast"
+                      : "Show only briefs queued for your next podcast"
+                    : undefined
+                }
                 onClick={() => setTypeFilter(value)}
               >
                 {label}
@@ -643,7 +655,7 @@ export default function LinkList(props: Props) {
                             onClick={() => toggleViewer(link.id)}
                             aria-label={playLabel(link)}
                             aria-expanded={viewingId === link.id}
-                            title={playLabel(link)}
+                            data-tip={playLabel(link)}
                           >
                             {isPdf ? <EyeIcon /> : <PlayIcon />}
                           </button>
@@ -654,7 +666,7 @@ export default function LinkList(props: Props) {
                             className={copiedId === link.id ? "icon-btn copied" : "icon-btn"}
                             onClick={() => void copyUrl(link)}
                             aria-label={copiedId === link.id ? copiedLabel : copyLabel}
-                            title={copiedId === link.id ? copiedLabel : copyLabel}
+                            data-tip={copiedId === link.id ? copiedLabel : copyLabel}
                           >
                             {copiedId === link.id ? <CheckIcon /> : <LinkCopyIcon />}
                           </button>
@@ -665,7 +677,15 @@ export default function LinkList(props: Props) {
                             className={inQueue ? "icon-btn queue-on" : "icon-btn"}
                             aria-pressed={inQueue}
                             aria-label={inQueue ? t("queueAdded") : t("queueAdd")}
-                            title={inQueue ? t("queueAdded") : t("queueAdd")}
+                            data-tip={
+                              inQueue
+                                ? lang === "fr"
+                                  ? "Dans le podcast — cliquer pour retirer"
+                                  : "In your next podcast — click to remove"
+                                : lang === "fr"
+                                  ? "Ajouter à votre prochain podcast"
+                                  : "Add to your next podcast episode"
+                            }
                             onClick={() => props.onToggleQueue?.(link.id, inQueue)}
                           >
                             <HeadphonesIcon />
@@ -676,7 +696,7 @@ export default function LinkList(props: Props) {
                             type="button"
                             className="icon-btn"
                             aria-label={t("podcastDownload")}
-                            title={t("podcastDownload")}
+                            data-tip={t("podcastDownload")}
                             onClick={() => void openPdf(link, true)}
                           >
                             <DownloadIcon />
@@ -688,7 +708,7 @@ export default function LinkList(props: Props) {
                             className="icon-btn"
                             aria-expanded={pickingId === link.id}
                             aria-label={t("linkProjects")}
-                            title={t("linkProjects")}
+                            data-tip={t("linkProjects")}
                             onClick={() => {
                               setPickingId(pickingId === link.id ? null : link.id);
                               setPicked(link.project_ids);
@@ -702,7 +722,7 @@ export default function LinkList(props: Props) {
                             type="button"
                             className="icon-btn"
                             aria-label={t("edit")}
-                            title={t("edit")}
+                            data-tip={t("edit")}
                             onClick={() => setEditingId(link.id)}
                           >
                             <EditIcon />
@@ -713,10 +733,8 @@ export default function LinkList(props: Props) {
                             type="button"
                             className="icon-btn danger-icon"
                             aria-label={t("delete")}
-                            title={t("delete")}
-                            onClick={() => {
-                              if (confirm(t("confirmDelete", { url: displayTitle }))) void onDelete(link.id);
-                            }}
+                            data-tip={t("delete")}
+                            onClick={() => setPendingDelete({ id: link.id, title: displayTitle })}
                           >
                             <TrashIcon />
                           </button>
@@ -752,7 +770,7 @@ export default function LinkList(props: Props) {
                             className={copiedId === link.id ? "icon-btn copied" : "icon-btn"}
                             onClick={() => void copyUrl(link)}
                             aria-label={copiedId === link.id ? copiedLabel : copyLabel}
-                            title={copiedId === link.id ? copiedLabel : copyLabel}
+                            data-tip={copiedId === link.id ? copiedLabel : copyLabel}
                           >
                             {copiedId === link.id ? <CheckIcon /> : <LinkCopyIcon />}
                           </button>
@@ -763,7 +781,15 @@ export default function LinkList(props: Props) {
                             className={inQueue ? "icon-btn queue-on" : "icon-btn"}
                             aria-pressed={inQueue}
                             aria-label={inQueue ? t("queueAdded") : t("queueAdd")}
-                            title={inQueue ? t("queueAdded") : t("queueAdd")}
+                            data-tip={
+                              inQueue
+                                ? lang === "fr"
+                                  ? "Dans le podcast — cliquer pour retirer"
+                                  : "In your next podcast — click to remove"
+                                : lang === "fr"
+                                  ? "Ajouter à votre prochain podcast"
+                                  : "Add to your next podcast episode"
+                            }
                             onClick={() => props.onToggleQueue?.(link.id, inQueue)}
                           >
                             <HeadphonesIcon />
@@ -774,7 +800,7 @@ export default function LinkList(props: Props) {
                             type="button"
                             className="icon-btn"
                             aria-label={t("edit")}
-                            title={t("edit")}
+                            data-tip={t("edit")}
                             onClick={() => setEditingId(link.id)}
                           >
                             <EditIcon />
@@ -785,10 +811,8 @@ export default function LinkList(props: Props) {
                             type="button"
                             className="icon-btn danger-icon"
                             aria-label={t("delete")}
-                            title={t("delete")}
-                            onClick={() => {
-                              if (confirm(t("confirmDelete", { url: displayTitle }))) void onDelete(link.id);
-                            }}
+                            data-tip={t("delete")}
+                            onClick={() => setPendingDelete({ id: link.id, title: displayTitle })}
                           >
                             <TrashIcon />
                           </button>
@@ -893,6 +917,38 @@ export default function LinkList(props: Props) {
                 isAdmin={isAdmin}
                 onReanalyze={() => void reanalyze(summaryLink.id)}
               />
+            </div>
+          </div>
+        </div>
+      )}
+      {/* In-app Delete Confirm Dialog (replaces native confirm()) */}
+      {pendingDelete && onDelete && (
+        <div
+          className="ui-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingDelete(null);
+          }}
+        >
+          <div className="ui-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-dialog-title">
+            <h2 id="delete-dialog-title" className="ui-modal-title">
+              {lang === "fr" ? "Supprimer ce brief ?" : "Delete this brief?"}
+            </h2>
+            <p className="ui-modal-sub">{t("confirmDelete", { url: pendingDelete.title })}</p>
+            <div className="ui-modal-actions">
+              <button type="button" className="secondary" onClick={() => setPendingDelete(null)}>
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  const target = pendingDelete.id;
+                  setPendingDelete(null);
+                  void onDelete(target);
+                }}
+              >
+                {t("delete")}
+              </button>
             </div>
           </div>
         </div>

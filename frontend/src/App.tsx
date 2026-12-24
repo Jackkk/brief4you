@@ -296,9 +296,6 @@ function LinksApp() {
 
   const userInitial = (me?.name || me?.email || "?").trim().charAt(0).toUpperCase();
   const inChrome = isChromeBrowser();
-  const roleBadge = me?.is_owner ? "owner" : me?.is_admin ? "admin" : "free";
-  const roleBadgeLabel =
-    roleBadge === "owner" ? (lang === "fr" ? "Owner" : "Owner") : roleBadge === "admin" ? "Admin" : lang === "fr" ? "Free" : "Free";
 
   return (
     <div className="app-shell">
@@ -309,18 +306,19 @@ function LinksApp() {
             className="app-brand"
             onClick={() => setPage("links")}
             aria-label={t("appTitle")}
+            data-tip={lang === "fr" ? "Aller à la bibliothèque" : "Go to Library"}
+            data-tip-pos="bottom"
           >
-            <img src="/logo.svg" alt="" width={28} height={28} />
+            <img src="/logo-b.png" alt="" width={28} height={28} />
             <span>{t("appTitle")}</span>
           </button>
 
           <nav className="app-nav" aria-label="Primary">
             {tab("links", t("tabLinks"))}
-            {tab("rss", lang === "fr" ? "De mes RSS" : "From my RSS")}
+            {tab("rss", lang === "fr" ? "Flux" : "Feeds")}
             {tab("projects", t("tabProjects"))}
             {tab("podcasts", t("tabPodcasts"))}
             {inChrome && tab("extension", lang === "fr" ? "Extension Chrome" : "Chrome extension")}
-            {me?.is_admin && tab("admin", t("admin"))}
           </nav>
 
           <div className="app-topbar-right">
@@ -331,7 +329,8 @@ function LinksApp() {
                 onClick={() => void load()}
                 disabled={loading}
                 aria-label={loading ? t("loading") : t("refresh")}
-                title={loading ? t("loading") : t("refresh")}
+                data-tip={loading ? t("loading") : (lang === "fr" ? "Actualiser la bibliothèque" : "Refresh library")}
+                data-tip-pos="bottom"
               >
                 <svg
                   width={17}
@@ -350,6 +349,38 @@ function LinksApp() {
               </button>
             )}
 
+            <button
+              type="button"
+              className="app-icon-btn bell-btn"
+              onClick={() => {
+                setPage("messages");
+                void loadMessages();
+              }}
+              aria-label={unreadCount > 0 ? `${unreadCount} unread messages` : "Inbox"}
+              data-tip={lang === "fr" ? "Boîte de réception et alertes podcast" : "Open inbox and podcast alerts"}
+              data-tip-pos="bottom"
+            >
+              <svg
+                width={17}
+                height={17}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {unreadCount > 0 && (
+                <span className="bell-unread-badge" aria-hidden="true">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+
             <div className="user-menu" ref={userMenuRef}>
               <button
                 type="button"
@@ -357,7 +388,8 @@ function LinksApp() {
                 aria-haspopup="menu"
                 aria-expanded={userMenuOpen}
                 aria-label={t("tabProfile")}
-                title={me?.name || me?.email || t("tabProfile")}
+                data-tip={lang === "fr" ? "Compte, langue et administration" : "Account, language & settings"}
+                data-tip-pos="bottom"
                 onClick={() => setUserMenuOpen((o) => !o)}
               >
                 <span className="user-avatar-inner">
@@ -367,11 +399,6 @@ function LinksApp() {
                     <span>{userInitial}</span>
                   )}
                 </span>
-                {unreadCount > 0 && (
-                  <span className="user-unread-badge" aria-label={`${unreadCount} unread messages`}>
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
               </button>
 
               {userMenuOpen && (
@@ -460,11 +487,6 @@ function LinksApp() {
                 </div>
               )}
             </div>
-            {me && (
-              <span className={`role-flag role-${roleBadge}`} title={roleBadgeLabel}>
-                {roleBadgeLabel}
-              </span>
-            )}
           </div>
         </div>
       </header>

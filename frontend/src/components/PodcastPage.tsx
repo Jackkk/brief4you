@@ -75,31 +75,54 @@ function RssFeedCard({ onError }: { onError: (err: unknown) => void }) {
     <section className="card rss-card">
       <div className="rss-card-head">
         <div>
-          <h3 className="rss-card-title">{fr ? "Flux RSS privé (Apple Podcasts / CarPlay)" : "Private Podcast RSS Feed"}</h3>
+          <h3 className="rss-card-title">{fr ? "Flux podcast privé" : "Private Podcast Feed"}</h3>
           <p className="muted small-text" style={{ margin: "2px 0 0" }}>
             {fr
-              ? "Ajoutez cette URL secrète dans Apple Podcasts, Overcast ou Pocket Casts pour écouter vos épisodes partout, y compris dans CarPlay."
-              : "Paste this secret URL into Apple Podcasts, Overcast, or Pocket Casts to listen anywhere—including CarPlay."}
+              ? "Ajoutez cette URL secrète dans votre application de podcast préférée pour écouter vos épisodes partout."
+              : "Paste this secret link into your favorite podcast app to listen anywhere."}
           </p>
         </div>
         {!rss?.enabled && (
-          <button type="button" className="small" disabled={busy} onClick={() => void enableOrRotate()}>
-            {fr ? "Activer le flux RSS" : "Enable RSS feed"}
+          <button
+            type="button"
+            className="small"
+            disabled={busy}
+            data-tip={fr ? "Créer une URL privée pour vos épisodes" : "Create a private feed link for your episodes"}
+            onClick={() => void enableOrRotate()}
+          >
+            {fr ? "Activer le flux" : "Enable feed"}
           </button>
         )}
       </div>
 
       {rss?.enabled && rss.feed_url && (
         <div className="rss-card-body">
-          <input type="text" readOnly value={rss.feed_url} aria-label="Private RSS feed URL" />
+          <input type="text" readOnly value={rss.feed_url} aria-label="Private Podcast Feed URL" />
           <div className="rss-actions">
-            <button type="button" className="small" onClick={() => void copy()}>
+            <button
+              type="button"
+              className="small"
+              data-tip={fr ? "Copier l'URL secrète du flux podcast" : "Copy your private podcast feed link"}
+              onClick={() => void copy()}
+            >
               {copied ? (fr ? "Copié ✓" : "Copied ✓") : fr ? "Copier l'URL" : "Copy URL"}
             </button>
-            <button type="button" className="secondary small" disabled={busy} onClick={() => void enableOrRotate()}>
+            <button
+              type="button"
+              className="secondary small"
+              disabled={busy}
+              data-tip={fr ? "Générer une nouvelle URL (révoque l'ancienne)" : "Generate a new link and invalidate the old one"}
+              onClick={() => void enableOrRotate()}
+            >
               {fr ? "Régénérer" : "Rotate"}
             </button>
-            <button type="button" className="danger small" disabled={busy} onClick={() => void disable()}>
+            <button
+              type="button"
+              className="danger small"
+              disabled={busy}
+              data-tip={fr ? "Désactiver ce flux podcast privé" : "Turn off this private podcast feed"}
+              onClick={() => void disable()}
+            >
               {fr ? "Révoquer" : "Revoke"}
             </button>
           </div>
@@ -144,6 +167,7 @@ export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedul
   const [options, setOptions] = useState<PodcastOptions | null>(null);
   const [podcasts, setPodcasts] = useState<Podcast[] | null>(null);
   const [openId, setOpenId] = useState<number | "queue" | null>(null);
+  const [podTab, setPodTab] = useState<"episodes" | "create" | "schedule">(autoOpenSchedule ? "schedule" : "episodes");
   const [queue, setQueue] = useState<PodcastQueue | null>(null);
   const [ready, setReady] = useState<Podcast | null>(null); // fallback when the browser blocks the auto-download
   const waiting = useRef(new Set<number>()); // created here: download them when they are done
@@ -157,7 +181,6 @@ export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedul
         waiting.current.delete(p.id);
         if (p.status === "done") {
           setReady(p);
-          download(p.id).catch(() => undefined);
         }
       }
     } catch (err) {
@@ -218,109 +241,192 @@ export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedul
     podcastQueueApi.get().then(showQueue).catch(() => undefined); // its items left the list
   };
 
+  const { lang } = useI18n();
+  const fr = lang === "fr";
   const project = openId === "queue" ? undefined : projects.find((p) => p.id === openId);
   const queueOpen = openId === "queue" && queue !== null;
   const shown = (podcasts ?? []).filter((p) => !project || p.project_id === project.id);
+  const queueCount = queue?.items.length ?? 0;
 
   return (
     <>
       {ready && (
         <p className="notice podcast-ready" role="status">
           <span>{t("podcastReady", { title: ready.title ?? t("podcastUntitled") })}</span>
-          <button className="small" onClick={() => void download(ready.id).catch(onError)}>
+          <button
+            className="small"
+            data-tip={fr ? "Télécharger le fichier MP3" : "Download the MP3 file"}
+            onClick={() => void download(ready.id).catch(onError)}
+          >
             {t("podcastDownload")}
           </button>
-          <button className="secondary small" onClick={() => setReady(null)} aria-label={t("close")}>
+          <button
+            className="secondary small"
+            data-tip={fr ? "Fermer la notification" : "Dismiss this notice"}
+            onClick={() => setReady(null)}
+            aria-label={t("close")}
+          >
             ×
           </button>
         </p>
       )}
 
-      {queueOpen ? (
-        <PodcastBuilder
-          key="queue"
-          queue={queue}
-          onRemoveFromQueue={removeFromQueue}
-          options={options}
-          defaultLanguage={defaultLanguage}
-          onBack={() => setOpenId(null)}
-          onCreated={created}
-          onError={onError}
-        />
-      ) : project ? (
-        <PodcastBuilder
-          key={project.id}
-          project={project}
-          options={options}
-          defaultLanguage={defaultLanguage}
-          onBack={() => setOpenId(null)}
-          onCreated={created}
-          onError={onError}
-        />
-      ) : (
-        <section className="card">
-          <p className="muted intro">{t("podcastIntro")}</p>
-          {options && !options.can_generate && (
-            <p className="error small-text">{t("podcastNotReady")}</p>
-          )}
-          {queue && (
-            <div className="queue-card">
-              <div>
-                <div className="podcast-project-name">{t("queueTitle")}</div>
-                <span className="muted small-text">
-                  {queue.items.length > 0 ? t("queueCount", { count: queue.items.length }) : t("queueEmpty")}
-                </span>
-              </div>
-              {queue.items.length > 0 && (
-                <div className="row push-right">
-                  <button className="small" onClick={() => setOpenId("queue")}>
-                    {t("queueOpen")}
-                  </button>
-                  <button className="secondary small" onClick={() => void clearQueue()}>
-                    {t("queueClear")}
-                  </button>
+      <div className="podcast-subtabs" role="tablist" aria-label={t("tabPodcasts")}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={podTab === "episodes"}
+          className={podTab === "episodes" ? "podcast-subtab active" : "podcast-subtab"}
+          data-tip={fr ? "Écouter vos épisodes et gérer votre flux privé" : "Listen to episodes and copy your private feed link"}
+          onClick={() => setPodTab("episodes")}
+        >
+          {fr ? "Épisodes" : "Episodes"}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={podTab === "create"}
+          className={podTab === "create" ? "podcast-subtab active" : "podcast-subtab"}
+          data-tip={fr ? "Créer un nouvel épisode à partir de vos briefs" : "Create a new episode from your selected briefs"}
+          onClick={() => setPodTab("create")}
+        >
+          {fr ? `Créer (${queueCount})` : `Create (${queueCount})`}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={podTab === "schedule"}
+          className={podTab === "schedule" ? "podcast-subtab active" : "podcast-subtab"}
+          data-tip={fr ? "Automatiser la génération quotidienne" : "Automate recurring episode generation"}
+          onClick={() => setPodTab("schedule")}
+        >
+          {fr ? "Planification" : "Schedule"}
+        </button>
+      </div>
+
+      {podTab === "create" && (
+        queueOpen ? (
+          <PodcastBuilder
+            key="queue"
+            queue={queue}
+            onRemoveFromQueue={removeFromQueue}
+            options={options}
+            defaultLanguage={defaultLanguage}
+            onBack={() => setOpenId(null)}
+            onCreated={(p) => {
+              created(p);
+              setPodTab("episodes");
+            }}
+            onError={onError}
+          />
+        ) : project ? (
+          <PodcastBuilder
+            key={project.id}
+            project={project}
+            options={options}
+            defaultLanguage={defaultLanguage}
+            onBack={() => setOpenId(null)}
+            onCreated={(p) => {
+              created(p);
+              setPodTab("episodes");
+            }}
+            onError={onError}
+          />
+        ) : (
+          <section className="card">
+            <p className="muted intro">{t("podcastIntro")}</p>
+            {options && !options.can_generate && (
+              <p className="error small-text">{t("podcastNotReady")}</p>
+            )}
+            {queue && (
+              <div className="queue-card">
+                <div>
+                  <div className="podcast-project-name">{t("queueTitle")}</div>
+                  <span className="muted small-text">
+                    {queue.items.length > 0 ? t("queueCount", { count: queue.items.length }) : t("queueEmpty")}
+                  </span>
                 </div>
-              )}
+                {queue.items.length > 0 && (
+                  <div className="row push-right">
+                    <button
+                      className="small"
+                      data-tip={fr ? "Ouvrir la sélection pour créer l'épisode" : "Open your selection to build this episode"}
+                      onClick={() => setOpenId("queue")}
+                    >
+                      {t("queueOpen")}
+                    </button>
+                    <button
+                      className="secondary small"
+                      data-tip={fr ? "Vider la sélection de podcast" : "Clear all items from your podcast queue"}
+                      onClick={() => void clearQueue()}
+                    >
+                      {t("queueClear")}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+            {queue && projects.length > 0 && <p className="muted small-text">{t("queueFromProjects")}</p>}
+            {projects.length === 0 ? (
+              <p className="muted">{t("podcastNoProjects")}</p>
+            ) : (
+              <ul className="podcast-projects">
+                {projects.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      className="secondary podcast-project"
+                      data-tip={fr ? `Choisir les sources du projet « ${p.name} »` : `Pick sources from “${p.name}”`}
+                      onClick={() => setOpenId(p.id)}
+                    >
+                      <span className="podcast-project-name">{p.name}</span>
+                      <span className="muted small-text">{t("podcastVideoCount", { count: p.link_count })}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      )}
+
+      {podTab === "schedule" && (
+        <PodcastScheduleCard
+          projects={projects}
+          autoOpen
+          onPodcastTriggered={() => {
+            void loadList();
+            setPodTab("episodes");
+          }}
+          onError={onError}
+        />
+      )}
+
+      {podTab === "episodes" && (
+        <>
+          <h2 className="podcast-heading">{project ? t("podcastsOfProject") : t("yourPodcasts")}</h2>
+          {podcasts === null ? (
+            <p className="muted">{t("loading")}</p>
+          ) : shown.length === 0 ? (
+            <div className="card" style={{ textAlign: "center", padding: "28px 20px" }}>
+              <p className="muted" style={{ marginTop: 0 }}>{t("noPodcasts")}</p>
+              <button
+                type="button"
+                data-tip={fr ? "Sélectionner des contenus pour créer un épisode" : "Pick briefs to create your first episode"}
+                onClick={() => setPodTab("create")}
+              >
+                {fr ? "Créer un épisode" : "Create an episode"}
+              </button>
             </div>
-          )}
-          {queue && projects.length > 0 && <p className="muted small-text">{t("queueFromProjects")}</p>}
-          {projects.length === 0 ? (
-            <p className="muted">{t("podcastNoProjects")}</p>
           ) : (
-            <ul className="podcast-projects">
-              {projects.map((p) => (
-                <li key={p.id}>
-                  <button className="secondary podcast-project" onClick={() => setOpenId(p.id)}>
-                    <span className="podcast-project-name">{p.name}</span>
-                    <span className="muted small-text">{t("podcastVideoCount", { count: p.link_count })}</span>
-                  </button>
-                </li>
+            <ul className="link-list">
+              {shown.map((p) => (
+                <PodcastItem key={p.id} podcast={p} showProject={!project} onChanged={loadList} onError={onError} />
               ))}
             </ul>
           )}
-        </section>
-      )}
 
-      <PodcastScheduleCard
-        projects={projects}
-        autoOpen={autoOpenSchedule}
-        onPodcastTriggered={loadList}
-        onError={onError}
-      />
-
-      <RssFeedCard onError={onError} />
-
-      <h2 className="podcast-heading">{project ? t("podcastsOfProject") : t("yourPodcasts")}</h2>
-      {podcasts === null ? (
-        <p className="muted">{t("loading")}</p>
-      ) : shown.length === 0 ? (
-        <p className="muted">{t("noPodcasts")}</p>
-      ) : (
-        <ul className="link-list">
-          {shown.map((p) => (
-            <PodcastItem key={p.id} podcast={p} showProject={!project} onChanged={loadList} onError={onError} />
-          ))}
-        </ul>
+          <RssFeedCard onError={onError} />
+        </>
       )}
       {options && <BudgetLine options={options} t={t} />}
     </>

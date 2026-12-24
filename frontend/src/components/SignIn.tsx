@@ -35,7 +35,7 @@ const COPY = {
     fmtDocs: "Documents",
     fmtPodcasts: "Podcasts",
     heroDesc:
-      "Save YouTube videos and PDFs from the web, iPhone, or Chrome. Get structured summaries, jumpable chapters, and private podcasts—in English or French.",
+      "Save YouTube videos, PDFs, web articles, and feeds from the web, iPhone, or Chrome. Get structured briefs, chat with any source, and listen to private podcasts—in English or French.",
     heroCta: "Try Brief4you free",
     heroSecondary: "See how it works",
     heroNote: "Sign in with Google · Private library · Web, iOS & Chrome",
@@ -128,7 +128,7 @@ const COPY = {
     fmtDocs: "Documents",
     fmtPodcasts: "Podcasts",
     heroDesc:
-      "Enregistrez vos vidéos YouTube et PDF depuis le web, l'iPhone ou Chrome. Obtenez des résumés structurés, des chapitres cliquables et des podcasts privés.",
+      "Enregistrez vos vidéos YouTube, PDF, articles web et flux depuis le web, l'iPhone ou Chrome. Obtenez des résumés structurés, posez vos questions et écoutez vos podcasts privés.",
     heroCta: "Essayer Brief4you",
     heroSecondary: "Voir le fonctionnement",
     heroNote: "Connexion Google · Bibliothèque privée · Web, iOS & Chrome",
@@ -299,7 +299,7 @@ export default function SignIn({ message }: Props) {
       <header className="lp-topbar">
         <div className="lp-container lp-topbar-inner">
           <a className="lp-brand" href="#top" aria-label="Brief4you">
-            <img src="/logo.svg" alt="" width={28} height={28} />
+            <img src="/logo-b.png" alt="" width={28} height={28} />
             <span>{t("appTitle")}</span>
           </a>
 
@@ -339,7 +339,7 @@ export default function SignIn({ message }: Props) {
           <div className="lp-container lp-hero-grid">
             <div className="lp-hero-copy">
               <div className="lp-hero-mark" aria-hidden="true">
-                <img src="/logo.svg" alt="" width={40} height={40} />
+                <img src="/logo-b.png" alt="" width={40} height={40} />
               </div>
               <h1 className="lp-hero-title">
                 {c.heroLine1}
