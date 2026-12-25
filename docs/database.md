@@ -1,0 +1,31 @@
+# Brief4you — Database Architecture
+
+**Engine:** Neon PostgreSQL in production (SQLite fallback for local dev/tests).  
+**Related:** [`architecture.md`](./architecture.md) · [`product.md`](./product.md)
+
+![Brief4you data ownership model](./assets/data-model.svg)
+
+## 1. Core Ownership Rules
+
+- **Private per user:** `links`, `documents`, `projects`, `project_links`, `podcast_queue_items`, `podcasts`, `podcast_chunks`, `podcast_schedules`, `rss_feeds`, `user_messages`, `chat_messages`, `api_tokens`, `mobile_auth_codes`.
+- **Shared global cache (no owner FK):** `video_analyses`, `video_transcripts`, `video_meta`, `video_chapters`, `web_articles`, `web_analyses`. Keyed by video ID / canonical URL + language + prompt set. Deleting a user or link **never** deletes shared cache rows.
+- **Key-value settings (`app_meta`):** Stores global/owner JSON settings without schema migrations — including `admin_rss_plan_policies` (`eager_mode_allowed`, `eager_plans`, `retention_days`, `auto_podcast_plans`, **`auto_analyze_capture_plans`**), `admin_chat_models_by_plan`, `owner_admin_can_see_costs`, `owner_pricing_overrides`, and per-user `rss_token:<user_id>`.
+
+## 2. Domains & Tables
+
+- **Identity & Auth:** `users`, `api_tokens` (SHA-256 hashes, 365d lifetime), `mobile_auth_codes` (one-time PKCE codes, 5m TTL).
+- **Library & Projects:** `links` (YouTube / PDF / Web), `documents` (owner-only PDF object key & extracted text), `projects`, `project_links` (many-to-many), `shared_briefs` (unlisted `/s/<slug>` video/web shares).
+- **Shared Video & Web Cache:** `video_transcripts`, `video_meta`, `video_analyses`, `video_chapters`, `web_articles`, `web_analyses`.
+- **Feeds & Inbox:** `rss_feeds`, `rss_feed_projects`, `rss_posts` (*new posts only* engine, per-plan retention), `user_messages` (unread notifications for scheduled podcasts & alerts).
+- **Podcasts & Cost Control:** `podcast_queue_items`, `podcasts`, `podcast_chunks` (private S3/R2 object keys), `podcast_schedules` (local IANA timezone), `usage_events` (Gemini / TranscriptAPI / Fish metering).
+- **Prompts & Config:** `prompts`, `app_meta`.
+
+## 3. Delete & Cascade Behavior
+
+- Deleting a **project** removes only `project_links` memberships; library `links` remain intact.
+- Deleting a **PDF link** schedules removal of its private object from S3/R2 storage.
+- Deleting a **user account (`DELETE /api/me`)** explicitly deletes all user-owned rows (`app_meta` `rss_token:<uid>`, `chat_messages`, `podcast_queue_items`, `podcast_schedules`, `user_messages`, `rss_feeds`, `podcasts`, `projects`, `links`, `api_tokens`, `mobile_auth_codes`, and `users`) for full SQLite + PostgreSQL compatibility while keeping shared video caches intact.
+
+## 4. Schema Evolution
+
+Tables are created on FastAPI startup (`models.py`) with small additive compatibility migrations in `migrations.py`. New configurable flags and per-plan policies prefer `app_meta` JSON keys to avoid unnecessary migrations.

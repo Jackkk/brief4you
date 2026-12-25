@@ -1,0 +1,89 @@
+# Brief4you — System Architecture
+
+**Production API / Web App:** `https://links-app-m5g7.onrender.com`  
+**Repositories:** `Jackkk/links-app` (FastAPI backend, React web app, Chrome MV3 extension) · `Jackkk/MyTestApp` (SwiftUI iPhone app + Share Extension)  
+**Related:** [`product.md`](./product.md) · [`database.md`](./database.md) · [`design.md`](./design.md) · [`release-checklist.md`](./release-checklist.md)
+
+## 1. System at a Glance
+
+![Brief4you system architecture](./assets/system-architecture.svg)
+
+All three client surfaces talk to the same FastAPI HTTPS API. Clients never connect directly to PostgreSQL, object storage, Gemini, TranscriptAPI, or Fish Audio.
+
+- **Web app (`frontend/src`):** React + TypeScript + Vite, served by FastAPI from `frontend/dist`.
+- **Chrome extension (`frontend/extension`):** Manifest V3 side panel, service worker, and YouTube watch-page content script reusing `frontend/src/api.ts` and UI components. Built to `frontend/dist-extension` and packaged at `frontend/public/downloads/brief4you-chrome-extension.zip`.
+- **iPhone app & Share Extension (`Jackkk/MyTestApp`):** SwiftUI app with shared App Group Keychain token so the Share Extension saves URLs directly via the API.
+
+## 2. Core Workflows
+
+### YouTube Save, Analysis & Chapters
+![YouTube analysis and chapters flow](./assets/video-analysis-flow.svg)
+
+- `POST /api/links` canonicalizes YouTube URLs by video ID to deduplicate entries per user.
+- Shared analyses are cached by `(video_id, language, prompt_set)`. Missing transcripts/analyses call TranscriptAPI + Gemini.
+- Chapters run asynchronously after analysis (`pending` → polled GET), preferring valid creator chapters before timestamped transcript proposals.
+- Auto-analyze on capture (Chrome & iOS Share Extension) is controlled per plan by Admin **`auto_analyze_capture_plans`** (`GET /api/me` → `auto_analyze_on_capture`).
+
+### PDF & Web Article Import
+- Local PDF uploads, public URLs, and confirmed browser-cookie PDF uploads extract text, store originals privately in S3-compatible object storage (Cloudflare R2 in production), and analyze privately per owner. Scanned PDFs within limits use Gemini visual reading.
+- Web articles use SSRF-safe fetching (`safe_fetch.py` + `article.py`). Unlisted shareable briefs (`/s/<slug>`) cover video & web articles only.
+
+### Feeds (RSS & YouTube Channels)
+- `feed_discovery.py` auto-discovers RSS 2.0, Atom, HTML `<link rel="alternate">`, and YouTube `@handle` / `/channel/UC...` feeds.
+- `feed_service.py` runs a *new posts only* engine with configurable retention, optional eager summarization, and on-demand Gemini summaries.
+
+### Podcasts & In-App Scheduler
+- Users queue items across projects (`podcast_queue.py`) or pick a project. `podcast_worker.py` runs in-process inside FastAPI to script (Gemini), synthesize (Gemini TTS or Fish Audio), assemble MP3 chunks in private object storage, and expose a short-lived signed audio URL plus a revocable **`Private Podcast Feed`** XML endpoint (`/api/podcasts/feed/{token}.xml`).
+- `scheduler.py` evaluates local-timezone schedules every 60 seconds, prioritizes overflow posts, and posts completion/alert items into `user_messages` (displayed in the Bell inbox).
+
+## 3. Authentication & Security
+
+- **Web:** Google sign-in via Neon Auth JWT exchanged at `POST /api/auth/session` for a 365-day SHA-256-hashed app token (`lk_...`).
+- **Chrome & iPhone:** One-time authorization code + PKCE S256 via `/mobile-login` → `/api/auth/mobile/authorize` → `/api/auth/mobile/token`.
+- **Legacy `X-API-Key` fallback is disabled** in `backend/app/auth.py`.
+- **Account deletion:** `DELETE /api/me` permanently removes all user-owned data while preserving shared video caches.
+- **Roles:** `owner` (pinned by `OWNER_EMAIL`), `admin`, and `user`.
+
+## 4. Source Map
+
+### Backend (`links-app/backend/app`)
+- `main.py` — FastAPI app, lifecycle, CORS, static serving, health/version endpoints.
+- `auth.py`, `auth_routes.py` — Neon JWT verification, app tokens, PKCE mobile/extension auth, `DELETE /api/me`.
+- `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages.
+- `feed_discovery.py`, `feed_service.py`, `feed_routes.py` — RSS/YouTube channel discovery & stream engine.
+- `podcast_routes.py`, `podcast_queue.py`, `podcast_worker.py`, `podcast_script.py`, `rss_routes.py`, `scheduler.py`, `tts.py`, `storage.py`, `budget.py` — Podcasts, private feed XML, scheduler, TTS, storage, budget.
+- `admin_routes.py`, `admin_settings.py`, `usage.py` — Role management, cost metering, pricing overrides, and per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`).
+- `models.py`, `schemas.py`, `migrations.py`, `database.py` — See [`database.md`](./database.md).
+
+### Web & Chrome (`links-app/frontend`)
+- `src/App.tsx`, `src/api.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/styles.css`
+- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`.
+- `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
+
+### iPhone (`Jackkk/MyTestApp`)
+- `MyTestApp/Views/` — `MainView.swift` (native bottom `TabView`), `LibraryView.swift`, `RssViews.swift`, `ProjectsView.swift`, `PodcastView.swift`, `VideoPlayerScreen.swift`, `PDFViewerScreen.swift`, `ChatSheet.swift`, `ProfileView.swift`, `SignInView.swift`.
+- `Shared/` — `LinksAPI.swift`, `Models.swift`, `Theme.swift`, `AppGroup.swift`.
+- `ShareExtension/` — `ShareView.swift`, `ShareViewController.swift`.
+
+## 5. API Surface Map
+
+| Area | Key Routes |
+|---|---|
+| Health / Version / Config | `GET /health`, `GET /api/version`, `GET /api/config`, `GET /api/demo-brief` |
+| Auth & Profile | `POST /api/auth/session`, `/api/auth/mobile/authorize`, `/api/auth/mobile/token`, `/api/auth/logout`, `GET/PATCH/DELETE /api/me` |
+| Library & Analysis | `GET/POST /api/links`, `GET /api/links/lookup?url=`, `GET/PUT/DELETE /api/links/{id}`, `POST /api/links/{id}/analyze`, `/chapters`, `/chat`, `/share` |
+| PDFs | `POST /api/documents`, `POST /api/documents/from-url`, `GET /api/links/{id}/document` |
+| Feeds & Inbox | `/api/rss-feeds...`, `GET /api/rss-posts...`, `GET/POST /api/messages...` |
+| Projects | `/api/projects...` (CRUD, membership, combined summary) |
+| Podcasts & Schedule | `/api/podcast-queue...`, `/api/podcasts...`, `GET /api/podcasts/feed/{token}.xml`, `/api/podcast-schedule...` |
+| Admin / Owner | `/api/prompts...`, `/api/admin/dashboard`, `/api/admin/users`, `/api/admin/rss-policies`, `/api/admin/pricing`, `/api/admin/chat-models`, `/api/extension-settings` |
+
+## 6. Deployment & Local Validation
+
+- **Hosting:** Single Render free web service (`render.yaml`) running Uvicorn/FastAPI and serving `frontend/dist`. Cold starts take ~30–60s after idle sleep.
+- **Data & Storage:** Neon PostgreSQL + Neon Auth + private S3-compatible object storage (Cloudflare R2).
+- **Key Env Var Groups:** Core (`DATABASE_URL`, `NEON_AUTH_URL`, `ADMIN_EMAILS`, `OWNER_EMAIL`, `MOBILE_REDIRECT_URIS`, `EXTENSION_REDIRECT_URIS`), AI/Transcript (`TRANSCRIPT_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, daily limits), PDF limits, Podcast/TTS/Storage (`FISH_API_KEY`, `GEMINI_TTS_MODEL`, `S3_*`, `PODCAST_MONTHLY_BUDGET_USD`).
+- **Local builds:**
+  - Web: `cd frontend && npm run build`
+  - Extension: `cd frontend && npm run build:extension` (emits `frontend/dist-extension`)
+  - Backend: `.venv/bin/python -m pytest` (uses mocked providers & SQLite fallback when `DATABASE_URL` is unset)

@@ -1,0 +1,44 @@
+# Brief4you — Product Requirements
+
+**Scope:** Web app, Chrome extension, and iPhone app (+ Share Extension).  
+**Related:** [`architecture.md`](./architecture.md) · [`database.md`](./database.md) · [`design.md`](./design.md) · [`release-checklist.md`](./release-checklist.md)
+
+## 1. Vision & Problem
+
+Brief4you helps people save, understand, and revisit **YouTube videos, PDFs, web articles, and followed feeds** from any device. Saved content is turned into structured briefs (in English or French), timestamped video chapters, searchable projects, and private narrated podcasts.
+
+**Core goals:**
+- Minimize steps to capture a video, PDF, article, or feed from Web, Chrome, or iPhone.
+- Surface concise briefs (summary, key ideas, conclusion, configurable sections) and clickable chapters immediately.
+- Organize sources across reusable **Projects** with combined synthesis.
+- Turn any selection of briefs — or scheduled feed updates — into a **Private Podcast Feed**.
+- Keep one synced library across all three client surfaces.
+
+## 2. User Roles
+
+| Role | Primary Needs | Surfaces |
+|---|---|---|
+| **Signed-out visitor** | Understand the product quickly (interactive preview + live cached brief) and sign in | Web landing page, Chrome panel, iOS sign-in |
+| **User (`free`)** | Save, read, chat, organize into projects, follow feeds, create/schedule podcasts | Web, Chrome, iPhone |
+| **Admin (`admin`)** | Configure prompts, display settings, extension copy, and per-plan policies | Web Admin menu & iOS Prompts |
+| **Owner (`owner`)** | Manage pricing, cost visibility, and user roles | Web Admin menu |
+
+## 3. Navigation & Core Capabilities
+
+Primary navigation across Web and iOS is **`Library · Feeds · Projects · Podcasts`**.
+
+- **Library:** Unified `+ Add` capture (YouTube, PDF, web article, feed), List / Thumbnails / Gallery views, search & type filters, multi-select bulk actions (Web), video & PDF readers, document chat, Copy Markdown, unlisted shareable briefs (`/s/<slug>` for video/web).
+- **Feeds:** Auto-discovered RSS/Atom/YouTube channel subscriptions using a *new posts only* engine, chronological reader overlay, on-demand AI summaries.
+- **Projects:** Many-to-many collections (deleting a project never deletes library items) with combined project synthesis and scoped feeds.
+- **Podcasts:** Three sub-tabs — **`Episodes`** (dark-violet player + neutral **`Private Podcast Feed`** XML URL), **`Create`** (cross-project queue + cost estimate + voice/style/provider options), and **`Schedule`** (local-timezone daily auto-podcasts with overflow prioritization).
+- **Inbox / Messages:** Unread notification bell for scheduled podcast runs, errors, and alerts.
+- **Account & Admin:** Profile language (EN/FR), daily analysis usage, app/server version visibility, permanent **in-app account deletion** (`DELETE /api/me`), and Admin **`RSS & plans`** policies (eager summarization, retention, auto-podcasts, and **auto-analyze on capture**).
+
+## 4. Non-Functional Requirements
+
+- **Privacy & Ownership:** Libraries, PDFs, feeds, projects, and podcasts are strictly private per account. Shared video transcripts/analyses are keyed by video ID + language + prompt set and never add items to another user's library.
+- **Security:** Google / Neon Auth sign-in with PKCE one-time codes for Chrome/iOS and SHA-256 hashed Bearer app tokens. Legacy `X-API-Key` access is disabled. Login-protected PDFs in Chrome require explicit per-file user confirmation.
+- **Cost Transparency:** Per-user daily limits for new analyses/chapters (admins exempt), monthly podcast budget cap, explicit confirmation before retrying potentially re-billed jobs, and Admin-configurable `auto_analyze_capture_plans`.
+- **Reliability:** Render free-tier cold starts show calm waiting states rather than errors. Failed analyses never discard saved links.
+- **Localization:** English and French across UI and generated briefs/chapters.
+- **Out of Scope:** Downloading/extracting YouTube video streams (uses the official player); scripting Chrome's built-in PDF viewer pages.
