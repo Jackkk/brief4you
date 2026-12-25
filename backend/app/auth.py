@@ -131,7 +131,7 @@ def _user_from_app_token(db: Session, token: str) -> User:
 def current_user(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Security(bearer),
-    api_key: Optional[str] = Security(api_key_header),
+    _api_key: Optional[str] = Security(api_key_header),
     db: Session = Depends(get_db),
 ) -> User:
     if credentials is not None:
@@ -141,18 +141,7 @@ def current_user(
         # Also accept a Neon JWT directly (handy for tests with curl).
         return upsert_user(db, verify_neon_jwt(token), request.headers.get("accept-language"))
 
-    # Transition only: the old shared X-API-Key acts as LEGACY_OWNER_EMAIL. Delete API_KEY on Render to stop it.
-    expected = get_api_key()
-    if api_key and expected and secrets.compare_digest(api_key.encode(), expected.encode()):
-        user = db.scalar(
-            select(User)
-            .where(User.email == get_legacy_owner_email(), User.email_verified.is_(True))
-            .order_by(User.created_at)
-            .limit(1)
-        )
-        if user is None:
-            raise unauthorized("Sign in once on the website with Google, then try again.")
-        return user
+    # Legacy shared X-API-Key fallback disabled for App Store / public release security.
     raise unauthorized()
 
 

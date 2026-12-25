@@ -150,6 +150,7 @@ export interface Me {
   can_see_costs?: boolean;
   daily_limit: number | null; // null = unlimited
   analyses_today: number;
+  auto_analyze_on_capture?: boolean;
 }
 
 export type DashboardPeriod = "day" | "week" | "month" | "year";
@@ -582,6 +583,7 @@ export interface RssPolicies {
   eager_plans: Record<PlanTier, boolean>;
   retention_days: Record<PlanTier, number | null>;
   auto_podcast_plans: Record<PlanTier, boolean>;
+  auto_analyze_capture_plans?: Record<PlanTier, boolean>;
 }
 
 export interface ChatMessage {

@@ -28,11 +28,14 @@ def me_out(db: Session, user: User) -> MeOut:
     role = user_role(user)
     owner = is_owner(user)
     admin = is_admin(user)
+    plan_tier = "owner" if owner else ("admin" if admin else "free")
     can_see_costs = owner or (admin and admin_settings.admin_can_see_costs(db))
+    auto_capture = admin_settings.is_auto_analyze_capture_enabled_for_plan(db, plan_tier)
     return MeOut(
         id=user.id, email=user.email, name=user.name, image=user.image, language=user.language,
         role=role, is_admin=admin, is_owner=owner, can_see_costs=can_see_costs,
         daily_limit=daily_limit(user), analyses_today=analyses_today(db, user),
+        auto_analyze_on_capture=auto_capture,
     )
 
 
@@ -102,4 +105,44 @@ def logout(
     if credentials is not None and credentials.credentials.startswith(TOKEN_PREFIX):
         db.execute(delete(ApiToken).where(ApiToken.token_hash == hash_secret(credentials.credentials)))
         db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@public_router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete the signed-in user's account and private data (Apple Guideline 5.1.1(v)).
+
+    Shared video transcripts/analyses are preserved (not owned by any single user).
+    """
+    from .models import (
+        AppMeta,
+        ChatMessage,
+        Link,
+        Podcast,
+        PodcastQueueItem,
+        PodcastSchedule,
+        Project,
+        RssFeed,
+        UserMessage,
+    )
+
+    uid = user.id
+    # Remove private podcast RSS token if present.
+    db.execute(delete(AppMeta).where(AppMeta.key == f"rss_token:{uid}"))
+    # Delete user-owned rows (explicitly for SQLite compatibility and non-FK user_id tables).
+    db.execute(delete(ChatMessage).where(ChatMessage.user_id == uid))
+    db.execute(delete(PodcastQueueItem).where(PodcastQueueItem.user_id == uid))
+    db.execute(delete(PodcastSchedule).where(PodcastSchedule.user_id == uid))
+    db.execute(delete(UserMessage).where(UserMessage.user_id == uid))
+    db.execute(delete(RssFeed).where(RssFeed.user_id == uid))
+    db.execute(delete(Podcast).where(Podcast.user_id == uid))
+    db.execute(delete(Project).where(Project.user_id == uid))
+    db.execute(delete(Link).where(Link.user_id == uid))
+    db.execute(delete(ApiToken).where(ApiToken.user_id == uid))
+    db.execute(delete(MobileAuthCode).where(MobileAuthCode.user_id == uid))
+    db.delete(user)
+    db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

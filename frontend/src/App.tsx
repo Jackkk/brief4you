@@ -588,7 +588,20 @@ function LinksApp() {
       ) : page === "admin" && me?.is_admin ? (
         <AdminPage me={me} onError={handleError} onMeChanged={loadMe} />
       ) : page === "profile" && me ? (
-        <ProfilePage me={me} onLanguage={changeLanguage} onSignOut={() => void signOut()} />
+        <ProfilePage
+          me={me}
+          onLanguage={changeLanguage}
+          onSignOut={() => void signOut()}
+          onDeleteAccount={async () => {
+            try {
+              await authApi.deleteAccount();
+              await neonSignOut();
+              signedOut(null);
+            } catch (err) {
+              handleError(err);
+            }
+          }}
+        />
       ) : (
         <>
           {notice && <p className="notice">{notice}</p>}

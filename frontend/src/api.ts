@@ -96,6 +96,7 @@ export const authApi = {
       body: JSON.stringify({ code, code_verifier: codeVerifier }),
     }),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
+  deleteAccount: () => request<void>("/api/me", { method: "DELETE" }),
   me: () => request<Me>("/api/me"),
   updateMe: (language: Language) => request<Me>("/api/me", { method: "PATCH", body: JSON.stringify({ language }) }),
 };

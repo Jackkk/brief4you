@@ -70,9 +70,11 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
       setLink(item);
       celebrate();
       onSaved();
-      if (item.source_type === "pdf" && item.analysis_status === "none") void analyse(item);
+      if (me.auto_analyze_on_capture !== false && item.source_type === "pdf" && item.analysis_status === "none") {
+        void analyse(item);
+      }
     },
-    [celebrate, onSaved, analyse],
+    [celebrate, onSaved, analyse, me.auto_analyze_on_capture],
   );
 
   // Opening the panel on a video or a PDF saves it (unless it is already in the library).

@@ -226,6 +226,7 @@ class MeOut(BaseModel):
     can_see_costs: bool = False
     daily_limit: Optional[int]  # null = unlimited
     analyses_today: int
+    auto_analyze_on_capture: bool = True
 
 
 class MeUpdate(BaseModel):

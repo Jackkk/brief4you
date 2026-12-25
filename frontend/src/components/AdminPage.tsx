@@ -696,6 +696,7 @@ function RssPoliciesView({ onError }: { onError: (err: unknown) => void }) {
           owner: policies.retention_days.owner ?? "infinite",
         },
         auto_podcast_plans: policies.auto_podcast_plans,
+        auto_analyze_capture_plans: policies.auto_analyze_capture_plans ?? { free: true, admin: true, owner: true },
       };
       const updated = await adminApi.saveRssPolicies(payload);
       setPolicies(updated);
@@ -820,6 +821,38 @@ function RssPoliciesView({ onError }: { onError: (err: unknown) => void }) {
               <span>{fr ? tier.fr : tier.en}</span>
             </label>
           ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 className="admin-table-title">
+          {fr ? "4. Analyse IA automatique à la capture (Chrome & iOS)" : "4. Auto-analyze on capture (Chrome & iOS Share)"}
+        </h3>
+        <p className="muted small-text">
+          {fr
+            ? "Lorsque désactivé pour une offre, l'extension Chrome et le partage iOS enregistrent le contenu sans lancer d'analyse payante automatiquement."
+            : "When off for a plan, Chrome and the iOS Share Extension save instantly without automatically triggering a paid AI analysis."}
+        </p>
+        <div className="row" style={{ gap: 16, marginTop: 10, flexWrap: "wrap" }}>
+          {tiers.map((tier) => {
+            const current = policies.auto_analyze_capture_plans ?? { free: true, admin: true, owner: true };
+            return (
+              <label key={tier.key} className="checkbox-inline">
+                <input
+                  type="checkbox"
+                  checked={current[tier.key]}
+                  onChange={(e) => {
+                    setPolicies({
+                      ...policies,
+                      auto_analyze_capture_plans: { ...current, [tier.key]: e.target.checked },
+                    });
+                    setSavedOk(false);
+                  }}
+                />
+                <span>{fr ? tier.fr : tier.en}</span>
+              </label>
+            );
+          })}
         </div>
 
         <div className="row" style={{ marginTop: 16, gap: 10, alignItems: "center" }}>

@@ -43,6 +43,7 @@ class RssPoliciesUpdateIn(BaseModel):
     eager_plans: Optional[dict] = None
     retention_days: Optional[dict] = None
     auto_podcast_plans: Optional[dict] = None
+    auto_analyze_capture_plans: Optional[dict] = None
 
 
 class ChatModelsUpdateIn(BaseModel):

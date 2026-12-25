@@ -123,6 +123,7 @@ def default_rss_policies() -> dict:
         "eager_plans": {"free": False, "admin": False, "owner": False},
         "retention_days": {"free": 60, "admin": 180, "owner": None},
         "auto_podcast_plans": {"free": True, "admin": True, "owner": True},
+        "auto_analyze_capture_plans": {"free": True, "admin": True, "owner": True},
     }
 
 
@@ -159,6 +160,10 @@ def get_rss_policies(db: Session) -> dict:
         for tier in PLAN_TIERS:
             if tier in parsed["auto_podcast_plans"]:
                 base["auto_podcast_plans"][tier] = bool(parsed["auto_podcast_plans"][tier])
+    if isinstance(parsed.get("auto_analyze_capture_plans"), dict):
+        for tier in PLAN_TIERS:
+            if tier in parsed["auto_analyze_capture_plans"]:
+                base["auto_analyze_capture_plans"][tier] = bool(parsed["auto_analyze_capture_plans"][tier])
     return base
 
 
@@ -178,6 +183,10 @@ def set_rss_policies(db: Session, updates: dict) -> dict:
         for tier in PLAN_TIERS:
             if tier in updates["auto_podcast_plans"]:
                 current["auto_podcast_plans"][tier] = bool(updates["auto_podcast_plans"][tier])
+    if isinstance(updates.get("auto_analyze_capture_plans"), dict):
+        for tier in PLAN_TIERS:
+            if tier in updates["auto_analyze_capture_plans"]:
+                current["auto_analyze_capture_plans"][tier] = bool(updates["auto_analyze_capture_plans"][tier])
     row = db.get(AppMeta, RSS_POLICIES_KEY)
     payload = json.dumps(current)
     if row is None:
@@ -201,6 +210,11 @@ def retention_days_for_plan(db: Session, plan: str) -> Optional[int]:
 def is_auto_podcast_enabled_for_plan(db: Session, plan: str) -> bool:
     pol = get_rss_policies(db)
     return bool(pol["auto_podcast_plans"].get(plan, True))
+
+
+def is_auto_analyze_capture_enabled_for_plan(db: Session, plan: str) -> bool:
+    pol = get_rss_policies(db)
+    return bool(pol["auto_analyze_capture_plans"].get(plan, True))
 
 
 def default_chat_models() -> dict:
