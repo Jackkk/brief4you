@@ -1,7 +1,6 @@
 import Foundation
 
-/// Talks to the backend (see auth-contract v2). Every /api call sends the Google sign-in token
-/// (Authorization: Bearer …) or, while nobody has signed in, the old shared X-API-Key.
+/// Talks to the backend. Every /api call sends the Google sign-in token (Authorization: Bearer …).
 nonisolated enum LinksAPI {
     enum APIError: LocalizedError, Equatable {
         /// Nobody is signed in and there is no API key to fall back to.
@@ -74,6 +73,11 @@ nonisolated enum LinksAPI {
     /// Revokes the current token on the server.
     static func logout() async throws {
         _ = try await send("POST", "/api/auth/logout")
+    }
+
+    /// Permanently deletes the signed-in user's account and private data (Apple Guideline 5.1.1(v)).
+    static func deleteAccount() async throws {
+        _ = try await send("DELETE", "/api/me")
     }
 
     // MARK: - Links

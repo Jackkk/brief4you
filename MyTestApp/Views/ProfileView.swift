@@ -6,6 +6,8 @@ struct ProfileView: View {
     @State private var error: String?
     @State private var isSaving = false
     @State private var confirmSignOut = false
+    @State private var confirmDeleteAccount = false
+    @State private var isDeletingAccount = false
 
     var body: some View {
         if let error {
@@ -35,6 +37,26 @@ struct ProfileView: View {
                 }
                 Button(L("Cancel"), role: .cancel) {}
             }
+
+        Button(isDeletingAccount ? L("Deleting…") : L("Delete account")) {
+            confirmDeleteAccount = true
+        }
+        .buttonStyle(.danger)
+        .disabled(isDeletingAccount)
+        .confirmationDialog(
+            L("Permanently delete your account and private data? This cannot be undone."),
+            isPresented: $confirmDeleteAccount,
+            titleVisibility: .visible
+        ) {
+            Button(L("Delete account permanently"), role: .destructive) {
+                isDeletingAccount = true
+                Task {
+                    error = await model.deleteAccount()
+                    isDeletingAccount = false
+                }
+            }
+            Button(L("Cancel"), role: .cancel) {}
+        }
 
         VersionCard()
     }

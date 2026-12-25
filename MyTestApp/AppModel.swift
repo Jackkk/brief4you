@@ -149,6 +149,17 @@ final class AppModel {
         endSession(message: nil)
     }
 
+    /// Permanently deletes the user's account and private data on the server, then clears local session.
+    func deleteAccount() async -> String? {
+        do {
+            try await LinksAPI.deleteAccount()
+            endSession(message: nil)
+            return nil
+        } catch {
+            return LinksAPI.message(for: error)
+        }
+    }
+
     /// Changes the language of the app (and of future analyses on the server).
     func setLanguage(_ newValue: AppLanguage) async -> String? {
         let previous = language

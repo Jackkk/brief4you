@@ -647,6 +647,7 @@ nonisolated struct Me: Decodable, Sendable, Equatable {
     /// nil means unlimited (admins).
     let dailyLimit: Int?
     let analysesToday: Int
+    let autoAnalyzeOnCapture: Bool?
 
     /// Compact role / plan label shown next to the user profile ("Owner", "Admin", or "Free").
     var planLabel: String {
