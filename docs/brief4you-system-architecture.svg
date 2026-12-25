@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="940" viewBox="0 0 1500 940" role="img" aria-labelledby="title desc">
+  <title id="title">Brief4you system architecture</title>
+  <desc id="desc">Web, iPhone, and Chrome clients connect to the FastAPI service on Render, which uses Neon PostgreSQL, private object storage, TranscriptAPI, Gemini, speech providers, Neon Auth, and YouTube.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#667085"/>
+    </marker>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#172033}
+      .title{font-size:30px;font-weight:700}
+      .subtitle{font-size:15px;fill:#596579}
+      .group{fill:#f6f8fb;stroke:#cbd5e1;stroke-width:2}
+      .group-label{font-size:17px;font-weight:700;fill:#445066}
+      .client{fill:#fff;stroke:#4f6bed;stroke-width:2}
+      .server{fill:#e9efff;stroke:#3157c8;stroke-width:3}
+      .store{fill:#eaf7f0;stroke:#258451;stroke-width:2}
+      .provider{fill:#fff8e7;stroke:#b7791f;stroke-width:2}
+      .auth{fill:#f6edff;stroke:#8055b5;stroke-width:2}
+      .node-title{font-size:18px;font-weight:700}
+      .node-copy{font-size:14px;fill:#596579}
+      .edge{fill:none;stroke:#667085;stroke-width:2.4;marker-end:url(#arrow)}
+      .edge-label{font-size:12px;fill:#445066}
+    </style>
+  </defs>
+  <rect width="1500" height="940" fill="#fff"/>
+  <text x="54" y="58" class="title">Brief4you — system architecture</text>
+  <text x="54" y="84" class="subtitle">One authenticated API serves all clients; data and provider credentials remain server-side.</text>
+
+  <rect x="45" y="112" width="1410" height="250" rx="18" class="group"/>
+  <text x="70" y="143" class="group-label">CLIENT APPLICATIONS</text>
+
+  <rect x="75" y="168" width="390" height="155" rx="14" class="client"/>
+  <text x="100" y="202" class="node-title">Web app</text>
+  <text x="100" y="230" class="node-copy">React + TypeScript + Vite</text>
+  <text x="100" y="254" class="node-copy">Library · projects · player · podcasts · admin</text>
+  <text x="100" y="286" class="node-copy">Neon Auth sign-in → app token</text>
+
+  <rect x="555" y="168" width="390" height="155" rx="14" class="client"/>
+  <text x="580" y="202" class="node-title">iPhone app + Share Extension</text>
+  <text x="580" y="230" class="node-copy">SwiftUI app and share-sheet target</text>
+  <text x="580" y="254" class="node-copy">Shared Keychain token / App Group</text>
+  <text x="580" y="286" class="node-copy">ASWebAuthenticationSession + PKCE</text>
+
+  <rect x="1035" y="168" width="390" height="155" rx="14" class="client"/>
+  <text x="1060" y="202" class="node-title">Chrome extension (Manifest V3)</text>
+  <text x="1060" y="230" class="node-copy">React side panel + background service worker</text>
+  <text x="1060" y="254" class="node-copy">YouTube content script: button / seek</text>
+  <text x="1060" y="286" class="node-copy">Chrome identity + one-time PKCE code</text>
+
+  <path d="M270 323 V395 H645" class="edge"/>
+  <text x="350" y="385" class="edge-label">HTTPS · Bearer token</text>
+  <path d="M750 323 V395" class="edge"/>
+  <text x="765" y="385" class="edge-label">HTTPS · Bearer token</text>
+  <path d="M1230 323 V395 H855" class="edge"/>
+  <text x="1015" y="385" class="edge-label">HTTPS · Bearer token</text>
+
+  <rect x="540" y="405" width="420" height="120" rx="18" class="server"/>
+  <text x="575" y="445" class="node-title">FastAPI service on Render</text>
+  <text x="575" y="474" class="node-copy">REST API · auth · analysis · PDFs · podcast worker</text>
+  <text x="575" y="500" class="node-copy">Also serves the built React web app</text>
+
+  <rect x="60" y="417" width="340" height="94" rx="14" class="auth"/>
+  <text x="88" y="454" class="node-title">Neon Auth</text>
+  <text x="88" y="482" class="node-copy">Google sign-in; API verifies JWTs</text>
+  <path d="M400 465 H540" class="edge"/>
+  <text x="427" y="451" class="edge-label">JWT verification</text>
+
+  <path d="M750 525 V590 H170" class="edge"/>
+  <path d="M750 525 V590 H450" class="edge"/>
+  <path d="M750 525 V590 H730" class="edge"/>
+  <path d="M750 525 V590 H1010" class="edge"/>
+  <path d="M750 525 V590 H1290" class="edge"/>
+
+  <rect x="45" y="605" width="250" height="135" rx="14" class="store"/>
+  <text x="68" y="643" class="node-title">Neon PostgreSQL</text>
+  <text x="68" y="672" class="node-copy">Accounts, links, projects,</text>
+  <text x="68" y="696" class="node-copy">analysis, chapters, jobs</text>
+  <rect x="325" y="605" width="250" height="135" rx="14" class="store"/>
+  <text x="348" y="643" class="node-title">Private object storage</text>
+  <text x="348" y="672" class="node-copy">Cloudflare R2 (S3 API)</text>
+  <text x="348" y="696" class="node-copy">PDFs and podcast audio</text>
+  <rect x="605" y="605" width="250" height="135" rx="14" class="provider"/>
+  <text x="628" y="643" class="node-title">TranscriptAPI</text>
+  <text x="628" y="672" class="node-copy">YouTube transcript,</text>
+  <text x="628" y="696" class="node-copy">timestamps and metadata</text>
+  <rect x="885" y="605" width="250" height="135" rx="14" class="provider"/>
+  <text x="908" y="643" class="node-title">Google Gemini</text>
+  <text x="908" y="672" class="node-copy">Video/PDF analysis,</text>
+  <text x="908" y="696" class="node-copy">chapters and podcast scripts</text>
+  <rect x="1165" y="605" width="250" height="135" rx="14" class="provider"/>
+  <text x="1188" y="643" class="node-title">Speech + YouTube</text>
+  <text x="1188" y="672" class="node-copy">Gemini TTS / Fish Audio</text>
+  <text x="1188" y="696" class="node-copy">Official player / oEmbed</text>
+
+  <text x="55" y="798" class="group-label">KEY BOUNDARIES</text>
+  <text x="55" y="829" class="node-copy">Video analyses are shared by video ID + language. Library links and PDFs are user-owned; PDF files and podcast audio remain private.</text>
+  <text x="55" y="856" class="node-copy">Clients never access the database or provider keys directly. Video playback uses YouTube's official player, not downloaded streams.</text>
+  <text x="55" y="903" class="subtitle">Production API: links-app-m5g7.onrender.com · Web, iOS and Chrome share the same backend contract.</text>
+</svg>

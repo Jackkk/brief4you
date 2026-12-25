@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1450" height="900" viewBox="0 0 1450 900" role="img" aria-labelledby="title desc">
+  <title id="title">Brief4you data ownership model</title>
+  <desc id="desc">User-owned links and projects are separate from shared YouTube caches. PDFs are owner-only. Podcast queue and jobs belong to a user; files live in private object storage.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#667085"/>
+    </marker>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#172033}
+      .title{font-size:30px;font-weight:700}
+      .subtitle{font-size:15px;fill:#596579}
+      .group{fill:#f6f8fb;stroke:#cbd5e1;stroke-width:2}
+      .owned{fill:#e9efff;stroke:#3157c8;stroke-width:2}
+      .shared{fill:#eaf7f0;stroke:#258451;stroke-width:2}
+      .private{fill:#fff8e7;stroke:#b7791f;stroke-width:2}
+      .node-title{font-size:17px;font-weight:700}
+      .copy{font-size:13px;fill:#596579}
+      .edge{fill:none;stroke:#667085;stroke-width:2;marker-end:url(#arrow)}
+      .edge-dash{fill:none;stroke:#667085;stroke-width:2;stroke-dasharray:7 6;marker-end:url(#arrow)}
+      .edge-label{font-size:12px;fill:#445066}
+    </style>
+  </defs>
+  <rect width="1450" height="900" fill="#fff"/>
+  <text x="50" y="58" class="title">Brief4you — data ownership and shared caches</text>
+  <text x="50" y="86" class="subtitle">Blue = per-user records · Green = shared video cache · Gold = private documents or media objects</text>
+
+  <rect x="40" y="120" width="600" height="550" rx="18" class="group"/>
+  <text x="65" y="154" class="node-title">Per-user data in Neon PostgreSQL</text>
+  <rect x="75" y="190" width="220" height="85" rx="12" class="owned"/>
+  <text x="98" y="223" class="node-title">User</text>
+  <text x="98" y="249" class="copy">Neon Auth identity, language</text>
+  <rect x="385" y="190" width="210" height="85" rx="12" class="owned"/>
+  <text x="408" y="223" class="node-title">ApiToken</text>
+  <text x="408" y="249" class="copy">hashed app token, expiry</text>
+  <path d="M295 232 H385" class="edge"/>
+
+  <rect x="75" y="330" width="220" height="100" rx="12" class="owned"/>
+  <text x="98" y="365" class="node-title">Link</text>
+  <text x="98" y="391" class="copy">user library item; URL, kind,</text>
+  <text x="98" y="412" class="copy">analysis reference / language</text>
+  <path d="M185 275 V330" class="edge"/>
+
+  <rect x="385" y="330" width="210" height="100" rx="12" class="owned"/>
+  <text x="408" y="365" class="node-title">Project</text>
+  <text x="408" y="391" class="copy">owned by one user</text>
+  <text x="408" y="412" class="copy">many-to-many membership</text>
+  <path d="M295 380 H385" class="edge"/>
+
+  <rect x="75" y="495" width="220" height="100" rx="12" class="private"/>
+  <text x="98" y="530" class="node-title">Document</text>
+  <text x="98" y="556" class="copy">PDF metadata, extracted text,</text>
+  <text x="98" y="577" class="copy">private analysis and owner ID</text>
+  <path d="M185 430 V495" class="edge"/>
+
+  <rect x="385" y="495" width="210" height="100" rx="12" class="owned"/>
+  <text x="408" y="530" class="node-title">Podcast queue</text>
+  <text x="408" y="556" class="copy">user + selected Link IDs</text>
+  <text x="408" y="577" class="copy">can span projects</text>
+  <path d="M275 430 V462 H480 V495" class="edge"/>
+
+  <rect x="690" y="120" width="720" height="310" rx="18" class="group"/>
+  <text x="715" y="154" class="node-title">Shared YouTube data (not owned by one library user)</text>
+  <rect x="730" y="205" width="200" height="95" rx="12" class="shared"/>
+  <text x="753" y="241" class="node-title">VideoTranscript</text>
+  <text x="753" y="269" class="copy">key: video ID</text>
+  <rect x="985" y="205" width="200" height="95" rx="12" class="shared"/>
+  <text x="1008" y="241" class="node-title">VideoAnalysis</text>
+  <text x="1008" y="269" class="copy">video ID + language + prompts</text>
+  <rect x="1240" y="205" width="140" height="95" rx="12" class="shared"/>
+  <text x="1262" y="241" class="node-title">VideoMeta</text>
+  <text x="1262" y="269" class="copy">ID, thumb, duration</text>
+  <rect x="895" y="330" width="240" height="75" rx="12" class="shared"/>
+  <text x="918" y="360" class="node-title">VideoChapters</text>
+  <text x="918" y="386" class="copy">video ID + language</text>
+  <path d="M295 370 H650 V252 H730" class="edge-dash"/>
+  <path d="M295 380 H675 V252 H985" class="edge-dash"/>
+  <path d="M295 390 H660 V252 H1240" class="edge-dash"/>
+  <path d="M295 400 H645 V367 H895" class="edge-dash"/>
+  <text x="610" y="239" class="edge-label">video ID / language cache keys</text>
+
+  <rect x="690" y="485" width="720" height="185" rx="18" class="group"/>
+  <text x="715" y="519" class="node-title">Podcast jobs and private objects</text>
+  <rect x="730" y="550" width="240" height="85" rx="12" class="owned"/>
+  <text x="753" y="584" class="node-title">Podcast</text>
+  <text x="753" y="611" class="copy">user-owned job, settings, status</text>
+  <rect x="1020" y="550" width="200" height="85" rx="12" class="owned"/>
+  <text x="1043" y="584" class="node-title">PodcastChunk</text>
+  <text x="1043" y="611" class="copy">progress / storage key</text>
+  <rect x="1270" y="550" width="110" height="85" rx="12" class="private"/>
+  <text x="1287" y="584" class="node-title">R2</text>
+  <text x="1287" y="611" class="copy">audio + PDFs</text>
+  <path d="M970 592 H1020" class="edge"/>
+  <path d="M1220 592 H1270" class="edge"/>
+  <path d="M295 545 H680 V592 H730" class="edge"/>
+
+  <text x="50" y="730" class="subtitle">Solid arrows: ownership / membership. Dashed arrows: a user's YouTube Link points to shared cache data by key.</text>
+  <text x="50" y="760" class="subtitle">Deleting a video Link removes only that user's library entry; shared analysis and transcripts remain. A PDF's file is private and is deleted with its Link.</text>
+  <text x="50" y="820" class="subtitle">Never put provider credentials or the legacy shared mobile API key into this diagram or a handoff prompt.</text>
+</svg>
