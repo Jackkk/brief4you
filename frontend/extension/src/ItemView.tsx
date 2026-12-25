@@ -35,17 +35,14 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
   const [link, setLink] = useState<Link | null>(initial ?? null);
   const [phase, setPhase] = useState<Phase>(initial ? "ready" : "looking");
   const [failure, setFailure] = useState<string | null>(null);
-  const [toast, setToast] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const alive = useRef(true);
 
   const celebrate = useCallback(() => {
-    // Spinner → green check for 3 s → a note with the link to the web app.
     setPhase("check");
     window.setTimeout(() => {
       if (!alive.current) return;
       setPhase("ready");
-      setToast(true);
     }, 3000);
   }, []);
 
@@ -174,26 +171,32 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
   }
 
   const openLabel = settings?.open_link_label[lang] ?? t("extOpenLabel");
+  const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   return (
     <>
-      {phase === "check" ? (
-        <p className="ext-status ext-check" role="status">
-          <span aria-hidden>✓</span> {t("extSaved")}
-        </p>
-      ) : toast ? (
-        <p className="ext-toast" role="status">
-          {t("extSavedToast")}{" "}
-          <a href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">{openLabel}</a>
-          <button type="button" className="ext-toast-close" aria-label={t("close")} onClick={() => setToast(false)}>×</button>
-        </p>
-      ) : null}
+      <div className="ext-status-bar" role="status">
+        <span className="ext-saved-pill">
+          <span aria-hidden="true">✓</span> {phase === "check" ? t("extSaved") : (lang === "fr" ? "Enregistré" : "Saved")}
+        </span>
+        <a className="ext-open-web" href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">
+          {openLabel} ↗
+        </a>
+      </div>
 
       <h2 className="ext-item-title">
-        {link.source_type === "pdf" && <span className="badge badge-pdf">PDF</span>}{" "}
         <a href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">
           {link.title || link.document?.filename || link.url}
         </a>
       </h2>
+
+      <div className="ext-meta-row">
+        {link.duration_seconds ? (
+          <span className="ext-time-chip">{fmtDur(link.duration_seconds)}</span>
+        ) : null}
+        <span className="ext-source-tag">
+          {link.source_type === "pdf" ? "PDF" : link.video_id ? "YOUTUBE" : "ARTICLE"}
+        </span>
+      </div>
 
       <Actions
         link={link}
@@ -307,34 +310,61 @@ function Actions({ link, onLink, me, projects, onProjectsChange, queue, onQueueC
 
   return (
     <section className="ext-actions" aria-label={t("extProjects")}>
-      <div className="ext-projects">
-        <ProjectPicker projects={projects} selected={link.project_ids} onChange={(ids) => void setProjects(ids)} label={t("extProjects")} />
-        {naming ? (
-          <form className="ext-new-project" onSubmit={(e) => void createProject(e)}>
-            <input
-              autoFocus
-              value={name}
-              maxLength={100}
-              placeholder={t("newProjectPlaceholder")}
-              aria-label={t("newProjectPlaceholder")}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <button type="submit" className="small">{t("save")}</button>
-            <button type="button" className="secondary small" onClick={() => setNaming(false)}>{t("cancel")}</button>
-          </form>
-        ) : (
-          <button type="button" className="chip" onClick={() => setNaming(true)}>{t("extNewProject")}</button>
-        )}
-      </div>
-
       <div className="ext-buttons">
-        <button type="button" className={inQueue ? "secondary queue-on" : "secondary"} aria-pressed={inQueue} onClick={() => void toggleQueue()}>
+        <button
+          type="button"
+          className={inQueue ? "secondary queue-on" : "secondary"}
+          aria-pressed={inQueue}
+          data-tip={
+            inQueue
+              ? lang === "fr" ? "Dans votre prochain podcast — cliquer pour retirer" : "In your next podcast — click to remove"
+              : lang === "fr" ? "Ajouter à votre prochain podcast" : "Add to your next podcast episode"
+          }
+          onClick={() => void toggleQueue()}
+        >
           {inQueue ? `✓ ${t("queueAdded")}` : t("queueAdd")}
         </button>
-        <button type="button" className="secondary" aria-expanded={podcastOpen} onClick={openPodcast}>
+        <button
+          type="button"
+          className="secondary"
+          aria-expanded={podcastOpen}
+          data-tip={lang === "fr" ? "Ouvrir les options pour créer un épisode" : "Open options to create an episode"}
+          onClick={openPodcast}
+        >
           {podcastOpen ? t("extHidePodcast") : t("extCreatePodcast")}
         </button>
       </div>
+
+      <details className="ext-projects-disclosure">
+        <summary>
+          {link.project_ids.length > 0
+            ? lang === "fr"
+              ? `Projets (${link.project_ids.length}) ▾`
+              : `Projects (${link.project_ids.length}) ▾`
+            : lang === "fr"
+              ? "+ Projet ▾"
+              : "+ Project ▾"}
+        </summary>
+        <div className="ext-projects-panel">
+          <ProjectPicker projects={projects} selected={link.project_ids} onChange={(ids) => void setProjects(ids)} label={t("extProjects")} />
+          {naming ? (
+            <form className="ext-new-project" onSubmit={(e) => void createProject(e)}>
+              <input
+                autoFocus
+                value={name}
+                maxLength={100}
+                placeholder={t("newProjectPlaceholder")}
+                aria-label={t("newProjectPlaceholder")}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <button type="submit" className="small">{t("save")}</button>
+              <button type="button" className="secondary small" onClick={() => setNaming(false)}>{t("cancel")}</button>
+            </form>
+          ) : (
+            <button type="button" className="chip" onClick={() => setNaming(true)}>{t("extNewProject")}</button>
+          )}
+        </div>
+      </details>
 
       {podcastOpen && (
         <div className="ext-podcast">

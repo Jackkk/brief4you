@@ -112,12 +112,14 @@ export default function SidePanel() {
         </h1>
         {signedIn && (
           <button
-            className="secondary small push-right"
-            data-tip={me?.email}
+            type="button"
+            className="ext-header-avatar"
+            aria-label={t("signOut")}
+            data-tip={me?.email ? `${me.email} — ${t("signOut")}` : t("signOut")}
             data-tip-pos="bottom"
             onClick={() => void signOut().then(() => setSignedIn(false))}
           >
-            {t("signOut")}
+            {(me?.name || me?.email || "?").trim().charAt(0).toUpperCase()}
           </button>
         )}
       </header>
