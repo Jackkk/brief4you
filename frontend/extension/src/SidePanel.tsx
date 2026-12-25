@@ -16,7 +16,7 @@ interface TabInfo {
 
 /** The side panel: follows the tab shown in this window and adapts (signed out, video, PDF, other page). */
 export default function SidePanel() {
-  const { t, setLang } = useI18n();
+  const { t, lang, setLang } = useI18n();
   const [signedIn, setSignedIn] = useState(isSignedIn());
   const [me, setMe] = useState<Me | null>(null);
   const [tab, setTab] = useState<TabInfo | null>(null);
@@ -107,9 +107,16 @@ export default function SidePanel() {
     <div className="ext">
       <header className="ext-header">
         <img src="icons/icon48.png" alt="" width={28} height={28} />
-        <h1>Brief4you</h1>
+        <h1>
+          Brief<span className="b4y-4">4</span><span className="b4y-you">you</span>
+        </h1>
         {signedIn && (
-          <button className="secondary small push-right" title={me?.email} onClick={() => void signOut().then(() => setSignedIn(false))}>
+          <button
+            className="secondary small push-right"
+            data-tip={me?.email}
+            data-tip-pos="bottom"
+            onClick={() => void signOut().then(() => setSignedIn(false))}
+          >
             {t("signOut")}
           </button>
         )}
@@ -145,6 +152,21 @@ export default function SidePanel() {
       )}
 
       {signedIn && me && <Recent refreshKey={recentKey} />}
+      {signedIn && me && (
+        <nav className="ext-quick-nav" aria-label="Brief4you">
+          <a href={webAppUrl("page=links")} target="_blank" rel="noreferrer" data-tip={lang === "fr" ? "Ouvrir la bibliothèque" : "Open Library"}>
+            {lang === "fr" ? "Bibliothèque" : "Library"}
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href={webAppUrl("page=rss")} target="_blank" rel="noreferrer" data-tip={lang === "fr" ? "Ouvrir vos flux" : "Open Feeds"}>
+            {lang === "fr" ? "Flux" : "Feeds"}
+          </a>
+          <span aria-hidden="true">·</span>
+          <a href={webAppUrl("page=podcasts")} target="_blank" rel="noreferrer" className="pod-link" data-tip={lang === "fr" ? "Ouvrir vos podcasts" : "Open Podcasts"}>
+            {lang === "fr" ? "Podcasts" : "Podcasts"}
+          </a>
+        </nav>
+      )}
       <footer className="ext-version">
         <VersionLine clientLabel={t("extVersion")} showReload={false} />
       </footer>

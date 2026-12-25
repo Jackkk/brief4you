@@ -7,43 +7,80 @@ body.ext-body { background: var(--bg-canvas, #f7f9fc); color: var(--text-primary
 .ext-header {
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 14px; background: var(--bg-surface, #fff); border-bottom: 1px solid var(--border);
+  padding: 12px 14px 10px;
+  background: var(--bg-surface, #fff);
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 4px 0 0 #005ffe;
 }
-.ext-header h1 { font-size: 1.1rem; margin: 0; letter-spacing: -0.01em; }
+.ext-header::before {
+  content: "";
+  position: absolute; top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, #00dcff 0%, #005ffe 48%, #6c28fc 52%, #a114fc 100%);
+}
+.ext-header h1 { font-size: 1.08rem; font-weight: 800; margin: 0; letter-spacing: -0.025em; }
+.ext-header h1 .b4y-4 { color: #005ffe; }
+.ext-header h1 .b4y-you { color: #6c28fc; }
 .ext-header img { border-radius: 6px; }
+.ext-header button { border-radius: 999px; font-weight: 600; font-size: 0.78rem; padding: 5px 12px; }
 
 .ext-main { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-.ext-main .card { margin-bottom: 0; padding: 12px; }
+.ext-main .card { margin-bottom: 0; padding: 14px; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04); }
+
+/* Pill buttons & chips across the side panel (Brief Ribbon design system) */
+.ext button {
+  border-radius: 999px !important;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease, border-color 160ms ease;
+}
+.ext button:active:not(:disabled) { transform: scale(0.97); }
+.ext .chip {
+  border-radius: 999px !important;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 11px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border);
+}
+.ext .chip.on {
+  background: #005ffe;
+  border-color: #005ffe;
+  color: #fff;
+}
 
 /* Signed out */
 .ext-signed-out { align-items: center; justify-content: center; text-align: center; gap: 16px; padding: 40px 24px; }
-.ext-signed-out img { border-radius: 18px; box-shadow: 0 6px 24px rgb(9 105 218 / 0.18); }
+.ext-signed-out img { border-radius: 18px; }
 .ext-tagline { font-size: 1rem; line-height: 1.5; max-width: 28ch; margin: 0; }
-.ext-signed-out button { padding: 10px 22px; font-weight: 600; }
+.ext-signed-out button { padding: 10px 22px; font-weight: 700; }
 
-/* Saving: spinner, then a green check for 3 s, then a note with the link */
+/* Saving: spinner, then a crisp green check, then a sleek toast pill */
 .ext-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
 .ext-status p { flex-basis: 100%; margin: 0; font-weight: 400; }
-.ext-check { color: #1a7f37; animation: ext-pop 240ms ease-out; }
+.ext-check { color: #15803d; animation: ext-pop 240ms ease-out; }
 .ext-check span {
   display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-  background: #1a7f37; color: #fff; font-size: 0.8rem;
+  background: #15803d; color: #fff; font-size: 0.8rem;
 }
 @keyframes ext-pop { from { transform: scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .ext-toast {
-  position: relative; margin: 0; padding: 10px 34px 10px 12px; border-radius: 8px;
-  background: #dafbe1; border: 1px solid #aceebb; color: #1a4d2b; line-height: 1.45; font-size: 0.9rem;
+  position: relative; margin: 0; padding: 9px 32px 9px 13px; border-radius: 14px;
+  background: #dcfce7; border: 1px solid #86efac; color: #14532d;
+  line-height: 1.4; font-size: 0.84rem; font-weight: 500;
 }
-.ext-toast a { color: #0a5c24; font-weight: 600; }
+.ext-toast a { color: #15803d; font-weight: 700; text-decoration: none; }
+.ext-toast a:hover { text-decoration: underline; }
 .ext-toast-close {
-  position: absolute; top: 4px; right: 4px; padding: 2px 8px; border: none;
-  background: transparent; color: inherit; font-size: 1.1rem; line-height: 1;
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  padding: 2px 7px; border: none; background: transparent; color: inherit;
+  font-size: 1.05rem; line-height: 1; cursor: pointer;
 }
-.ext-toast-podcast { background: #ddf4ff; border-color: #b6e3ff; color: #0a3069; padding-right: 12px; }
-.ext-toast-podcast a { color: #0550ae; }
+.ext-toast-podcast {
+  background: linear-gradient(135deg, #2e0c7a 0%, #4314a3 55%, #1b0649 100%);
+  border-color: #6d28d9; color: #ffffff; padding-right: 12px;
+}
+.ext-toast-podcast a { color: #e9d5ff; }
 
-.ext-item-title { font-size: 1.05rem; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+.ext-item-title { font-size: 1.05rem; font-weight: 800; line-height: 1.3; margin: 0; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 .ext-item-title a { color: inherit; text-decoration: none; }
 .ext-item-title a:hover { color: var(--accent); text-decoration: underline; }
 
@@ -52,24 +89,56 @@ body.ext-body { background: var(--bg-canvas, #f7f9fc); color: var(--text-primary
 .ext-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ext-projects .chip-picker { margin-top: 0; }
 .ext-new-project { display: flex; gap: 6px; flex: 1 1 100%; }
-.ext-new-project input { flex: 1; min-width: 0; padding: 4px 8px; }
+.ext-new-project input { flex: 1; min-width: 0; padding: 6px 10px; border-radius: 999px; }
 .ext-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ext-buttons button { padding: 8px 10px; font-size: 0.9rem; }
+.ext-buttons button {
+  padding: 9px 10px; font-size: 0.84rem; font-weight: 700;
+  border-radius: 999px !important;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ext-buttons button.queue-on {
+  background: linear-gradient(135deg, #2e0c7a 0%, #4314a3 55%, #1b0649 100%) !important;
+  border-color: #6d28d9 !important;
+  color: #ffffff !important;
+}
 .ext-podcast .podcast-builder.compact { margin: 0; }
 
-/* Chapters fold away; the one playing is highlighted by the shared component */
-.chapters-collapsible { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 0; }
+/* Chapters card: clean header row, rounded surface, blue active chapter */
+.chapters-collapsible {
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
 .chapters-collapsible > summary {
-  list-style: none; cursor: pointer; padding: 10px 12px; display: flex; align-items: center; gap: 8px;
+  list-style: none; cursor: pointer; padding: 10px 14px;
+  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+  font-size: 0.9rem; font-weight: 700;
 }
 .chapters-collapsible > summary::-webkit-details-marker { display: none; }
-.chapters-collapsible > summary::before { content: "▸"; color: var(--muted); transition: transform 150ms ease; }
+.chapters-collapsible > summary::before { content: "▸"; color: var(--muted); font-size: 0.8rem; transition: transform 150ms ease; }
 .chapters-collapsible[open] > summary::before { transform: rotate(90deg); }
 .chapters-collapsible[open] > summary { border-bottom: 1px solid var(--border); }
+.chapters-collapsible > summary button {
+  padding: 4px 10px; font-size: 0.76rem; font-weight: 600; flex-shrink: 0;
+}
 .chapters-collapsible > :not(summary) { padding: 0 12px; }
 .chapters-collapsible > :last-child { padding-bottom: 10px; }
 .chapters-collapsible .chapter-list { border: none; border-radius: 0; margin: 0; padding: 0; }
 .chapters-collapsible .chapter-note { padding-top: 6px; }
+.ext-quick-nav {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 9px 14px;
+  background: var(--bg-surface, #fff);
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem; font-weight: 600;
+}
+.ext-quick-nav a { color: var(--text-secondary, #334155); text-decoration: none; }
+.ext-quick-nav a:hover { color: var(--accent); }
+.ext-quick-nav a.pod-link { color: var(--violet); }
+.ext-quick-nav span { color: var(--border-strong, #cbd5e1); }
 
 /* Login-protected PDF */
 .ext-login-pdf h2 { font-size: 1rem; margin: 0 0 6px; }
