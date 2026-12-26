@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { LibraryView, Link, LinkInput, Project } from "../types";
 import LinkAnalysis, { AnalysisBody } from "./LinkAnalysis";
 import LinkForm from "./LinkForm";
@@ -183,6 +183,32 @@ export default function LinkList(props: Props) {
   const [bulkProjectName, setBulkProjectName] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{ id: number; title: string } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ linkId: number; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("scroll", close, true);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("scroll", close, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [contextMenu]);
+
+  const openContextMenu = (e: ReactMouseEvent, linkId: number) => {
+    e.preventDefault();
+    const menuWidth = 220;
+    const menuHeight = 290;
+    const x = Math.min(e.clientX, Math.max(8, window.innerWidth - menuWidth - 8));
+    const y = Math.min(e.clientY, Math.max(8, window.innerHeight - menuHeight - 8));
+    setContextMenu({ linkId, x, y });
+  };
 
   const canSelect = !!(onDelete || onSetProjects);
 
@@ -612,12 +638,19 @@ export default function LinkList(props: Props) {
                             type="button"
                             className="link-button link-title"
                             onClick={() => void openPdf(link, false)}
+                            onContextMenu={(e) => openContextMenu(e, link.id)}
                             title={lang === "fr" ? "Ouvrir le PDF dans un nouvel onglet" : "Open PDF in a new tab"}
                           >
                             {displayTitle}
                           </button>
                         ) : (
-                          <a href={link.url} target="_blank" rel="noopener noreferrer" className="link-title">
+                          <a
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="link-title"
+                            onContextMenu={(e) => openContextMenu(e, link.id)}
+                          >
                             {displayTitle}
                           </a>
                         )}
@@ -739,15 +772,6 @@ export default function LinkList(props: Props) {
                             <TrashIcon />
                           </button>
                         )}
-                        {onRemoveFromProject && (
-                          <button
-                            type="button"
-                            className="secondary small"
-                            onClick={() => void onRemoveFromProject(link.id)}
-                          >
-                            {t("removeFromProject")}
-                          </button>
-                        )}
                       </div>
                     )}
                   </div>
@@ -764,6 +788,15 @@ export default function LinkList(props: Props) {
                         onReanalyze={() => void reanalyze(link.id)}
                       />
                       <div className="gallery-icons">
+                        {onRemoveFromProject && (
+                          <button
+                            type="button"
+                            className="chat-toggle-btn remove-project-btn"
+                            onClick={() => void onRemoveFromProject(link.id)}
+                          >
+                            {t("removeFromProject")}
+                          </button>
+                        )}
                         {shareUrl && (
                           <button
                             type="button"
@@ -842,6 +875,17 @@ export default function LinkList(props: Props) {
                       isAdmin={isAdmin}
                       defaultOpen={openId === link.id}
                       onReanalyze={() => void reanalyze(link.id)}
+                      extraAction={
+                        onRemoveFromProject ? (
+                          <button
+                            type="button"
+                            className="chat-toggle-btn remove-project-btn"
+                            onClick={() => void onRemoveFromProject(link.id)}
+                          >
+                            {t("removeFromProject")}
+                          </button>
+                        ) : undefined
+                      }
                     />
                   )}
                 </>
@@ -921,6 +965,146 @@ export default function LinkList(props: Props) {
           </div>
         </div>
       )}
+      {/* Right-click context menu for document titles */}
+      {contextMenu && (() => {
+        const ctxLink = links.find((l) => l.id === contextMenu.linkId);
+        if (!ctxLink) return null;
+        const ctxIsPdf = ctxLink.source_type === "pdf";
+        const ctxTitle = ctxLink.document ? ctxLink.title || ctxLink.document.filename : ctxLink.title || ctxLink.url;
+        const ctxInQueue = props.queueIds?.includes(ctxLink.id) ?? false;
+        const ctxCanReanalyze = isAdmin || ctxIsPdf || ctxLink.source_type === "web" || ctxLink.analysis_status !== "done";
+        return (
+          <div
+            className="context-menu"
+            role="menu"
+            style={{ top: contextMenu.y, left: contextMenu.x }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="context-menu-item"
+              role="menuitem"
+              onClick={() => {
+                setContextMenu(null);
+                if (ctxIsPdf) void openPdf(ctxLink, false);
+                else window.open(ctxLink.url, "_blank", "noopener,noreferrer");
+              }}
+            >
+              {ctxIsPdf
+                ? (lang === "fr" ? "Ouvrir le PDF" : "Open PDF")
+                : (lang === "fr" ? "Ouvrir la source" : "Open source")}
+            </button>
+            {canPlay(ctxLink) && (
+              <button
+                type="button"
+                className="context-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  toggleViewer(ctxLink.id);
+                }}
+              >
+                {ctxIsPdf ? (lang === "fr" ? "Aperçu PDF" : "Preview PDF") : (lang === "fr" ? "Lire la vidéo" : "Play video")}
+              </button>
+            )}
+            {copyableUrl(ctxLink) && (
+              <button
+                type="button"
+                className="context-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  void copyUrl(ctxLink);
+                }}
+              >
+                {copyLabel}
+              </button>
+            )}
+            {props.onToggleQueue && canPlay(ctxLink) && (
+              <button
+                type="button"
+                className="context-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  props.onToggleQueue?.(ctxLink.id, ctxInQueue);
+                }}
+              >
+                {ctxInQueue
+                  ? (lang === "fr" ? "Retirer du podcast" : "Remove from podcast")
+                  : (lang === "fr" ? "Ajouter au podcast" : "Add to podcast")}
+              </button>
+            )}
+            {onSetProjects && projects.length > 0 && (
+              <button
+                type="button"
+                className="context-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  setPickingId(ctxLink.id);
+                  setPicked(ctxLink.project_ids);
+                }}
+              >
+                {t("linkProjects")}
+              </button>
+            )}
+            {ctxCanReanalyze && (
+              <button
+                type="button"
+                className="context-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  void reanalyze(ctxLink.id);
+                }}
+              >
+                {ctxLink.analysis_status === "none" ? t("analyze") : t("reanalyze")}
+              </button>
+            )}
+            {onUpdate && (
+              <button
+                type="button"
+                className="context-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  setEditingId(ctxLink.id);
+                }}
+              >
+                {t("edit")}
+              </button>
+            )}
+            {(onRemoveFromProject || onDelete) && <div className="context-menu-sep" />}
+            {onRemoveFromProject && (
+              <button
+                type="button"
+                className="context-menu-item danger"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  void onRemoveFromProject(ctxLink.id);
+                }}
+              >
+                {t("removeFromProject")}
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                className="context-menu-item danger"
+                role="menuitem"
+                onClick={() => {
+                  setContextMenu(null);
+                  setPendingDelete({ id: ctxLink.id, title: ctxTitle });
+                }}
+              >
+                {t("delete")}
+              </button>
+            )}
+          </div>
+        );
+      })()}
       {/* In-app Delete Confirm Dialog (replaces native confirm()) */}
       {pendingDelete && onDelete && (
         <div

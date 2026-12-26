@@ -75,6 +75,20 @@ class PromptSpec:
 
 LANGUAGE_NAMES = {"en": "English", "fr": "French"}
 
+SECTION_TITLE_TRANSLATIONS = {
+    "summary": {"en": "Summary", "fr": "Résumé"},
+    "main insights": {"en": "Main insights", "fr": "Points clés"},
+    "conclusion": {"en": "Conclusion", "fr": "Conclusion"},
+}
+
+
+def localize_section_title(title: str, language: str = "en") -> str:
+    key = (title or "").strip().lower()
+    mapping = SECTION_TITLE_TRANSLATIONS.get(key)
+    if mapping and language in mapping:
+        return mapping[language]
+    return title
+
 
 def build_request(transcript: str, video_title: Optional[str], prompts: List[PromptSpec], language: str = "en") -> str:
     tasks = "\n".join(f"- prompt_id {p.id} ({p.title}): {p.instruction}" for p in prompts)
@@ -166,10 +180,10 @@ def generate_sections(
     transcript: str, video_title: Optional[str], prompts: List[PromptSpec], language: str = "en"
 ) -> List[dict]:
     """Return [{"prompt_id", "title", "content"}] in the order of `prompts`. Raises AnalysisError."""
-    return parse_sections(_ask(build_request(transcript, video_title, prompts, language)), prompts)
+    return parse_sections(_ask(build_request(transcript, video_title, prompts, language)), prompts, language)
 
 
-def parse_sections(raw: str, prompts: List[PromptSpec]) -> List[dict]:
+def parse_sections(raw: str, prompts: List[PromptSpec], language: str = "en") -> List[dict]:
     try:
         items = json.loads(raw)["sections"]
         answers = {int(item["prompt_id"]): str(item["content"]).strip() for item in items}
@@ -182,7 +196,7 @@ def parse_sections(raw: str, prompts: List[PromptSpec]) -> List[dict]:
     missing = [p.title for p in prompts if not answers.get(p.id)]
     if missing:
         raise AnalysisError(f"Google Gemini gave no answer for: {', '.join(missing)}. Try Re-analyze.")
-    return [{"prompt_id": p.id, "title": p.title, "content": answers[p.id]} for p in prompts]
+    return [{"prompt_id": p.id, "title": localize_section_title(p.title, language), "content": answers[p.id]} for p in prompts]
 
 
 # ---------- PDF documents ----------

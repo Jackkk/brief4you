@@ -503,8 +503,16 @@ export function PodcastBuilder({
     };
   }, [request, selected.length, onError]);
 
-  const toggle = (id: number) =>
-    setSelected((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const toggle = (id: number) => {
+    if (selected.includes(id)) {
+      setSelected((ids) => ids.filter((x) => x !== id));
+      if (queue && onRemoveFromQueue) {
+        onRemoveFromQueue(id);
+      }
+    } else {
+      setSelected((ids) => [...ids, id]);
+    }
+  };
   const allIds = videos?.map((v) => v.id) ?? [];
   const allSelected = allIds.length > 0 && selected.length === allIds.length;
   // Web pages never have an analysis or a transcript; the estimate confirms videos and PDFs.

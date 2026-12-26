@@ -4,7 +4,7 @@ import { useI18n } from "../../src/i18n";
 import type { ExtensionSettings, Link, Me, PodcastQueue, Project, RssFeed } from "../../src/types";
 import { isYouTubeChannelUrl } from "../../src/types";
 import { VersionLine } from "../../src/components/LegalPage";
-import ItemView, { PdfImport } from "./ItemView";
+import ItemView, { analyzeLabel, PdfImport, PendingActions, processingMessage } from "./ItemView";
 import { signIn, signOut } from "./auth";
 import { type ExtMessage, busyIds, errorText, isBusyChange, isSignedIn, pageKind, webAppUrl, youtubeVideoId } from "./session";
 
@@ -195,6 +195,8 @@ function Page({ tab, ...props }: PageProps) {
   const [imported, setImported] = useState<Link | null>(null);
   const [savingWeb, setSavingWeb] = useState(false);
   const [webError, setWebError] = useState<string | null>(null);
+  const [webProjectIds, setWebProjectIds] = useState<number[]>([]);
+  const [webInQueue, setWebInQueue] = useState(false);
   const [subscribingRss, setSubscribingRss] = useState(false);
   const [subscribedFeed, setSubscribedFeed] = useState<RssFeed | null>(null);
   const [rssProjectIds, setRssProjectIds] = useState<number[]>([]);
@@ -244,7 +246,11 @@ function Page({ tab, ...props }: PageProps) {
     setSavingWeb(true);
     setWebError(null);
     try {
-      const saved = await linksApi.create({ url: tab.url, title: tab.title || null });
+      const saved = await linksApi.create({ url: tab.url, title: tab.title || null, project_ids: webProjectIds });
+      if (webInQueue) {
+        const q = await podcastQueueApi.add([saved.id]).catch(() => null);
+        if (q) props.onQueueChange(q);
+      }
       let finalLink = saved;
       if (saved.analysis_status !== "done") {
         finalLink = await linksApi.analyze(saved.id);
@@ -331,16 +337,40 @@ function Page({ tab, ...props }: PageProps) {
           {isYtChannel ? (
             rssCard
           ) : (
-            <button
-              type="button"
-              data-tip={lang === "fr" ? "Enregistrer et générer un résumé structuré" : "Save this page and create a structured brief"}
-              onClick={() => void saveAndSummarizeWeb()}
-              disabled={savingWeb || subscribingRss}
-            >
-              {savingWeb
-                ? lang === "fr" ? "Analyse de la page…" : "Summarizing page…"
-                : lang === "fr" ? "Enregistrer & résumer cette page" : "Save & brief this page"}
-            </button>
+            <>
+              <button
+                type="button"
+                className="ext-analyze-btn"
+                data-tip={lang === "fr" ? "Enregistrer et générer un résumé structuré" : "Save this page and create a structured brief"}
+                onClick={() => void saveAndSummarizeWeb()}
+                disabled={savingWeb || subscribingRss}
+              >
+                {savingWeb ? (
+                  <>
+                    <span className="spinner" aria-hidden /> {analyzeLabel("page", lang)}
+                  </>
+                ) : (
+                  analyzeLabel("page", lang)
+                )}
+              </button>
+              {savingWeb && (
+                <p className="ext-toast ext-toast-processing" role="status">
+                  <span className="spinner" aria-hidden /> {processingMessage("page", lang)}
+                </p>
+              )}
+              <PendingActions
+                projects={props.projects}
+                onProjectsChange={props.onProjectsChange}
+                selectedProjectIds={webProjectIds}
+                onSelectedProjectsChange={setWebProjectIds}
+                inQueue={webInQueue}
+                onToggleQueue={() => setWebInQueue((v) => !v)}
+                onError={(err) => setWebError(errorText(err))}
+              />
+              <a className="ext-go-brief4you" href={webAppUrl("page=links")} target="_blank" rel="noreferrer">
+                {lang === "fr" ? "Aller sur Brief4you ↗" : "Go to Brief4you ↗"}
+              </a>
+            </>
           )}
           {webError && <p className="error small-text" role="alert">{webError}</p>}
         </div>

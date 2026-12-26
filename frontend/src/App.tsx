@@ -283,12 +283,17 @@ function LinksApp() {
     return <SignIn message={authMessage} />;
   }
 
+  const goToPage = useCallback((next: Page) => {
+    setError(null);
+    setPage(next);
+  }, []);
+
   const tab = (name: typeof page, label: string) => (
     <button
       type="button"
       className={page === name ? "app-nav-link active" : "app-nav-link"}
       aria-current={page === name ? "page" : undefined}
-      onClick={() => setPage(name)}
+      onClick={() => goToPage(name)}
     >
       {label}
     </button>
@@ -304,7 +309,7 @@ function LinksApp() {
           <button
             type="button"
             className="app-brand"
-            onClick={() => setPage("links")}
+            onClick={() => goToPage("links")}
             aria-label={t("appTitle")}
             data-tip={lang === "fr" ? "Aller à la bibliothèque" : "Go to Library"}
             data-tip-pos="bottom"
@@ -353,7 +358,7 @@ function LinksApp() {
               type="button"
               className="app-icon-btn bell-btn"
               onClick={() => {
-                setPage("messages");
+                goToPage("messages");
                 void loadMessages();
               }}
               aria-label={unreadCount > 0 ? `${unreadCount} unread messages` : "Inbox"}
@@ -413,7 +418,7 @@ function LinksApp() {
                     className="user-dropdown-item"
                     role="menuitem"
                     onClick={() => {
-                      setPage("messages");
+                      goToPage("messages");
                       setUserMenuOpen(false);
                       void loadMessages();
                     }}
@@ -430,7 +435,7 @@ function LinksApp() {
                     className="user-dropdown-item"
                     role="menuitem"
                     onClick={() => {
-                      setPage("profile");
+                      goToPage("profile");
                       setUserMenuOpen(false);
                     }}
                   >
@@ -446,7 +451,7 @@ function LinksApp() {
                       className="user-dropdown-item"
                       role="menuitem"
                       onClick={() => {
-                        setPage("admin");
+                        goToPage("admin");
                         setUserMenuOpen(false);
                       }}
                     >
@@ -500,7 +505,7 @@ function LinksApp() {
           feeds={rssFeeds}
           projects={projects}
           onFeedsChanged={load}
-          onGoToLibrary={() => setPage("links")}
+          onGoToLibrary={() => goToPage("links")}
           onError={handleError}
         />
       ) : page === "messages" ? (
@@ -510,7 +515,7 @@ function LinksApp() {
           onChanged={loadMessages}
           onOpenSchedule={() => {
             setOpenScheduleFromMsg(true);
-            setPage("podcasts");
+            goToPage("podcasts");
           }}
           onError={handleError}
         />
@@ -519,6 +524,12 @@ function LinksApp() {
           projects={projects}
           library={links}
           isAdmin={!!me?.is_admin}
+          queueIds={queueIds}
+          onToggleQueue={toggleQueue}
+          onSetProjects={(id, ids) => run(() => linksApi.setProjects(id, ids))}
+          onUpdate={(id, input) => run(() => linksApi.update(id, input))}
+          onDelete={(id) => run(() => linksApi.remove(id))}
+          onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
           onChanged={load}
           onReanalyze={reanalyze}
           onError={handleError}

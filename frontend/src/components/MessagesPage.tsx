@@ -1,4 +1,5 @@
-import { messagesApi } from "../api";
+import { useState } from "react";
+import { ApiError, messagesApi } from "../api";
 import { useI18n } from "../i18n";
 import type { UserMessage } from "../types";
 
@@ -13,12 +14,17 @@ interface Props {
 export default function MessagesPage({ messages, unreadCount, onChanged, onOpenSchedule, onError }: Props) {
   const { lang } = useI18n();
   const fr = lang === "fr";
+  const [deletingIds, setDeletingIds] = useState<Set<number>>(new Set());
 
   const markRead = async (id: number) => {
     try {
       await messagesApi.markRead(id);
       await onChanged();
     } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        await onChanged();
+        return;
+      }
       onError(err);
     }
   };
@@ -33,11 +39,23 @@ export default function MessagesPage({ messages, unreadCount, onChanged, onOpenS
   };
 
   const remove = async (id: number) => {
+    if (deletingIds.has(id)) return;
+    setDeletingIds((prev) => new Set(prev).add(id));
     try {
       await messagesApi.remove(id);
       await onChanged();
     } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        await onChanged();
+        return;
+      }
       onError(err);
+    } finally {
+      setDeletingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
@@ -104,7 +122,12 @@ export default function MessagesPage({ messages, unreadCount, onChanged, onOpenS
                     {fr ? "Marquer comme lu" : "Mark as read"}
                   </button>
                 )}
-                <button type="button" className="danger small" onClick={() => void remove(m.id)}>
+                <button
+                  type="button"
+                  className="danger small"
+                  disabled={deletingIds.has(m.id)}
+                  onClick={() => void remove(m.id)}
+                >
                   {fr ? "Supprimer" : "Delete"}
                 </button>
               </div>

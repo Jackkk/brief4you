@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import { projectsApi, rssFeedsApi } from "../api";
 import { useI18n } from "../i18n";
 import PdfImport from "./PdfImport";
-import type { Link, Project, RssFeed } from "../types";
+import type { Link, LinkInput, Project, RssFeed } from "../types";
 import LinkList from "./LinkList";
 import { RssFeedSection } from "./RssComponents";
 
@@ -11,6 +11,12 @@ interface Props {
   projects: Project[];
   library: Link[];
   isAdmin: boolean;
+  queueIds?: number[];
+  onToggleQueue?: (id: number, inQueue: boolean) => void;
+  onSetProjects?: (id: number, projectIds: number[]) => Promise<boolean>;
+  onUpdate?: (id: number, input: LinkInput) => Promise<boolean>;
+  onDelete?: (id: number) => Promise<boolean>;
+  onProjectCreated?: (project: Project) => void;
   /** Reload the projects and the library (counts, chips, summaries' "outdated" state). */
   onChanged: () => Promise<unknown>;
   onReanalyze: (id: number) => Promise<boolean>;
@@ -18,7 +24,10 @@ interface Props {
 }
 
 /** List of the user's projects, or one project (its summary and its videos). */
-export default function ProjectsPage({ projects, library, isAdmin, onChanged, onReanalyze, onError }: Props) {
+export default function ProjectsPage({
+  projects, library, isAdmin, queueIds, onToggleQueue, onSetProjects, onUpdate, onDelete, onProjectCreated,
+  onChanged, onReanalyze, onError,
+}: Props) {
   const { t } = useI18n();
   const [openId, setOpenId] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -32,6 +41,12 @@ export default function ProjectsPage({ projects, library, isAdmin, onChanged, on
         projects={projects}
         library={library}
         isAdmin={isAdmin}
+        queueIds={queueIds}
+        onToggleQueue={onToggleQueue}
+        onSetProjects={onSetProjects}
+        onUpdate={onUpdate}
+        onDelete={onDelete}
+        onProjectCreated={onProjectCreated}
         onBack={() => setOpenId(null)}
         onChanged={onChanged}
         onReanalyze={onReanalyze}
@@ -112,13 +127,22 @@ interface DetailProps {
   projects: Project[];
   library: Link[];
   isAdmin: boolean;
+  queueIds?: number[];
+  onToggleQueue?: (id: number, inQueue: boolean) => void;
+  onSetProjects?: (id: number, projectIds: number[]) => Promise<boolean>;
+  onUpdate?: (id: number, input: LinkInput) => Promise<boolean>;
+  onDelete?: (id: number) => Promise<boolean>;
+  onProjectCreated?: (project: Project) => void;
   onBack: () => void;
   onChanged: () => Promise<unknown>;
   onReanalyze: (id: number) => Promise<boolean>;
   onError: (err: unknown) => void;
 }
 
-function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged, onReanalyze, onError }: DetailProps) {
+function ProjectDetail({
+  project, projects, library, isAdmin, queueIds, onToggleQueue, onSetProjects, onUpdate, onDelete, onProjectCreated,
+  onBack, onChanged, onReanalyze, onError,
+}: DetailProps) {
   const { t, lang } = useI18n();
   const [items, setItems] = useState<Link[] | null>(null);
   const [projectFeeds, setProjectFeeds] = useState<RssFeed[]>([]);
@@ -305,6 +329,27 @@ function ProjectDetail({ project, projects, library, isAdmin, onBack, onChanged,
           isAdmin={isAdmin}
           projects={projects}
           emptyText={t("projectEmpty")}
+          queueIds={queueIds}
+          onToggleQueue={onToggleQueue}
+          onSetProjects={onSetProjects ? async (id, ids) => {
+            const ok = await onSetProjects(id, ids);
+            await Promise.all([loadItems(), onChanged()]);
+            return ok;
+          } : undefined}
+          onUpdate={onUpdate ? async (id, input) => {
+            const ok = await onUpdate(id, input);
+            await Promise.all([loadItems(), onChanged()]);
+            return ok;
+          } : undefined}
+          onDelete={onDelete ? async (id) => {
+            const ok = await onDelete(id);
+            await Promise.all([loadItems(), onChanged()]);
+            return ok;
+          } : undefined}
+          onProjectCreated={onProjectCreated}
+          onChanged={async () => {
+            await Promise.all([loadItems(), onChanged()]);
+          }}
           onReanalyze={async (id) => {
             const ok = await onReanalyze(id);
             await Promise.all([loadItems(), onChanged()]);

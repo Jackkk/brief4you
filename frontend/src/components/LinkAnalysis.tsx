@@ -1,10 +1,21 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { shareApi } from "../api";
 import type { Link } from "../types";
 import { useI18n } from "../i18n";
 import ChatPanel, { ChatIcon } from "./ChatPanel";
 import PdfNotes from "./PdfNotes";
+
+const SECTION_TITLE_MAP: Record<string, { en: string; fr: string }> = {
+  summary: { en: "Summary", fr: "Résumé" },
+  "main insights": { en: "Main insights", fr: "Points clés" },
+  conclusion: { en: "Conclusion", fr: "Conclusion" },
+};
+
+export function localizeSectionTitle(title: string, lang: "en" | "fr"): string {
+  const mapped = SECTION_TITLE_MAP[title.trim().toLowerCase()];
+  return mapped ? mapped[lang] : title;
+}
 
 interface Props {
   link: Link;
@@ -14,6 +25,8 @@ interface Props {
   isAdmin: boolean;
   compact?: boolean;
   onOpenModal?: () => void;
+  /** Optional extra pill button rendered in the action badge row (e.g. "Remove from project"). */
+  extraAction?: ReactNode;
 }
 
 function buildMarkdown(link: Link): string {
@@ -125,9 +138,6 @@ export function AnalysisBody({
       {link.analysis ? (
         <>
           <div className="analysis-meta-row">
-            <span className="muted small-text">
-              {link.analysis.model} · {new Date(link.analysis.generated_at).toLocaleString(lang)}
-            </span>
             <span className="summary-utils">
               <button
                 type="button"
@@ -144,7 +154,7 @@ export function AnalysisBody({
           {chatOpen && <ChatPanel link={link} onClose={() => setChatOpen(false)} />}
           {link.analysis.sections.map((section) => (
             <section key={section.prompt_id} className="analysis-section">
-              <h3>{section.title}</h3>
+              <h3>{localizeSectionTitle(section.title, lang)}</h3>
               <div className="markdown">
                 <Markdown>{section.content}</Markdown>
               </div>
@@ -167,11 +177,15 @@ export function AnalysisBody({
 /**
  * Calm, unobtrusive summary disclosure for YouTube, PDF, and Web article links.
  */
-export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze, isAdmin, compact, onOpenModal }: Props) {
+export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze, isAdmin, compact, onOpenModal, extraAction }: Props) {
   const { t, lang } = useI18n();
+  const [open, setOpen] = useState(defaultOpen);
   const [chatOpen, setChatOpen] = useState(false);
   const isPdf = link.source_type === "pdf";
   const isWeb = link.source_type === "web";
+
+  const closeLabel = lang === "fr" ? `${t("analysisTitle")} — fermer` : `${t("analysisTitle")} — close`;
+  const openLabel = t("analysisTitle");
 
   const label =
     link.analysis_status === "none" ? t("analyze") : link.analysis_status === "error" ? t("retry") : t("reanalyze");
@@ -187,6 +201,7 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
         <p className="muted analysis-loading">
           <span className="spinner" aria-hidden /> {isPdf ? t("pdfAnalysingWait") : t("analysingWait")}
         </p>
+        {extraAction && <div className="analysis-action-bar">{extraAction}</div>}
       </div>
     );
   }
@@ -228,8 +243,10 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
           <div className="analysis analysis-row">
             <span className="status-label">{isWeb ? (lang === "fr" ? "Article web" : "Web article") : t("notAnalysed")}</span>
             {button}
+            {extraAction}
           </div>
         )}
+        {errorRow && extraAction && <div className="analysis-action-bar">{extraAction}</div>}
         {notes}
       </>
     );
@@ -240,41 +257,55 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
     <>
       {errorRow}
       {notes}
-      <div className="analysis-header-row">
-        <details className="analysis" open={defaultOpen}>
-          <summary className="analysis-summary">
-            <span className="status-dot ready" aria-hidden="true" />
-            <span className="analysis-summary-title">{t("analysisTitle")}</span>
-            <span className="muted small-text analysis-summary-meta">
-              {analysis.model} · {new Date(analysis.generated_at).toLocaleString(lang)}
-            </span>
-            <button
-              type="button"
-              className={chatOpen ? "chat-toggle-btn active push-right" : "chat-toggle-btn push-right"}
-              aria-expanded={chatOpen}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setChatOpen((o) => !o);
-              }}
-            >
-              <ChatIcon size={13} />
-              <span>{lang === "fr" ? "Discuter" : "Chat"}</span>
-            </button>
-          </summary>
-          <div className="analysis-inline-utils">
-            <SummaryUtilityButtons link={link} />
-            {!errorRow && button}
+      <div className="analysis">
+        <div className="analysis-action-bar">
+          <button
+            type="button"
+            className={open ? "chat-toggle-btn active" : "chat-toggle-btn"}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <span className={open ? "analysis-pill-dot active" : "analysis-pill-dot"} aria-hidden="true" />
+            <span>{open ? closeLabel : openLabel}</span>
+          </button>
+          <button
+            type="button"
+            className={chatOpen ? "chat-toggle-btn active" : "chat-toggle-btn"}
+            aria-expanded={chatOpen}
+            onClick={() => setChatOpen((o) => !o)}
+          >
+            <ChatIcon size={13} />
+            <span>{lang === "fr" ? "Discuter" : "Chat"}</span>
+          </button>
+          {extraAction}
+        </div>
+        {open && (
+          <div className="analysis-body">
+            <div className="analysis-inline-utils">
+              <SummaryUtilityButtons link={link} />
+              {!errorRow && button}
+            </div>
+            {analysis.sections.map((section) => (
+              <section key={section.prompt_id} className="analysis-section">
+                <h3>{localizeSectionTitle(section.title, lang)}</h3>
+                <div className="markdown">
+                  <Markdown>{section.content}</Markdown>
+                </div>
+              </section>
+            ))}
+            <div className="analysis-bottom-bar">
+              <button
+                type="button"
+                className="chat-toggle-btn active"
+                aria-expanded={true}
+                onClick={() => setOpen(false)}
+              >
+                <span className="analysis-pill-dot active" aria-hidden="true" />
+                <span>{closeLabel}</span>
+              </button>
+            </div>
           </div>
-          {analysis.sections.map((section) => (
-            <section key={section.prompt_id} className="analysis-section">
-              <h3>{section.title}</h3>
-              <div className="markdown">
-                <Markdown>{section.content}</Markdown>
-              </div>
-            </section>
-          ))}
-        </details>
+        )}
       </div>
       {chatOpen && <ChatPanel link={link} onClose={() => setChatOpen(false)} />}
     </>

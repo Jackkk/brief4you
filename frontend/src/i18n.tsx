@@ -98,7 +98,7 @@ const en = {
   alreadySaved: "This video is already in your library: here is its analysis.",
   analysingNew: "Saving and analysing the video (transcript + Gemini)… this takes about 10 seconds.",
   // Analysis
-  analysisTitle: "AI analysis",
+  analysisTitle: "My Brief",
   analysisFailed: "Analysis failed",
   notAnalysed: "Not analysed",
   analyze: "Analyze",
@@ -393,7 +393,7 @@ const fr: Record<Key, string> = {
   noLinks: "Aucun lien pour l'instant. Partagez une vidéo depuis votre téléphone, ajoutez un lien ou importez un PDF ci-dessus.",
   alreadySaved: "Cette vidéo est déjà dans votre bibliothèque : voici son analyse.",
   analysingNew: "Enregistrement et analyse de la vidéo (transcription + Gemini)… environ 10 secondes.",
-  analysisTitle: "Analyse IA",
+  analysisTitle: "Mon Brief",
   analysisFailed: "Échec de l'analyse",
   notAnalysed: "Non analysée",
   analyze: "Analyser",

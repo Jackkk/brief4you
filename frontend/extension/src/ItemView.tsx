@@ -3,7 +3,6 @@ import { documentsApi, linksApi, podcastQueueApi, podcastsApi, projectsApi } fro
 import { useI18n } from "../../src/i18n";
 import type { ExtensionSettings, Link, Me, Podcast, PodcastOptions, PodcastQueue, Project } from "../../src/types";
 import ChapterPanel from "../../src/components/ChapterPanel";
-import ChatPanel from "../../src/components/ChatPanel";
 import LinkAnalysis from "../../src/components/LinkAnalysis";
 import ProjectPicker from "../../src/components/ProjectPicker";
 import { PodcastBuilder } from "../../src/components/PodcastPage";
@@ -11,8 +10,46 @@ import { analyse as analyseItem, type ExtMessage, type TimeReply, errorText, nee
 
 const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
 
+type ContentKind = "video" | "pdf" | "page";
+
+function detectKind(url?: string, link?: Link | null): ContentKind {
+  if (link?.source_type === "pdf") return "pdf";
+  if (link?.video_id) return "video";
+  if (url) {
+    try {
+      if (new URL(url).pathname.toLowerCase().endsWith(".pdf")) return "pdf";
+    } catch {
+      if (url.toLowerCase().includes(".pdf")) return "pdf";
+    }
+    if (/youtube\.com|youtu\.be/i.test(url)) return "video";
+  }
+  return "page";
+}
+
+export function analyzeLabel(kind: ContentKind, lang: "en" | "fr"): string {
+  if (lang === "fr") {
+    return kind === "video" ? "Analyser cette vidéo" : kind === "pdf" ? "Analyser ce PDF" : "Analyser cette page";
+  }
+  return kind === "video" ? "Analyze this video" : kind === "pdf" ? "Analyze this PDF" : "Analyze this page";
+}
+
+export function processingMessage(kind: ContentKind, lang: "en" | "fr"): string {
+  if (lang === "fr") {
+    return kind === "video"
+      ? "Cette vidéo est en cours de traitement, vous pouvez quitter cette page si vous le souhaitez."
+      : kind === "pdf"
+        ? "Ce PDF est en cours de traitement, vous pouvez quitter cette page si vous le souhaitez."
+        : "Cette page est en cours de traitement, vous pouvez quitter cette page si vous le souhaitez.";
+  }
+  return kind === "video"
+    ? "This video is being processed, you can leave this page if you want to."
+    : kind === "pdf"
+      ? "This PDF is being processed, you can leave this page if you want to."
+      : "This page is being processed, you can leave this page if you want to.";
+}
+
 interface Props {
-  url?: string; // the page to save automatically (YouTube video or PDF)…
+  url?: string; // the page (YouTube video or PDF)…
   initial?: Link; // …or an item already saved (a PDF imported from the computer)
   tabId: number;
   me: Me;
@@ -24,11 +61,11 @@ interface Props {
   onSaved: () => void;
 }
 
-type Phase = "looking" | "saving" | "check" | "ready" | "login" | "failed";
+type Phase = "looking" | "unregistered" | "saving" | "check" | "ready" | "login" | "failed";
 
 /**
- * One video or PDF in the side panel: saved automatically, then the action buttons (projects, podcast list,
- * podcast), the chapters (videos) and the analysis, with the same components as the web app.
+ * One video or PDF in the side panel: shows the "Analyze this <video/PDF>" button, lets the user
+ * attach to a project or podcast queue even before analysis or chapters complete, and links to Brief4you.
  */
 export default function ItemView({ url, initial, tabId, me, projects, onProjectsChange, queue, onQueueChange, settings, onSaved }: Props) {
   const { t, lang } = useI18n();
@@ -36,52 +73,130 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
   const [phase, setPhase] = useState<Phase>(initial ? "ready" : "looking");
   const [failure, setFailure] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [pendingProjectIds, setPendingProjectIds] = useState<number[]>([]);
+  const [pendingQueue, setPendingQueue] = useState(false);
+  const pendingProjectIdsRef = useRef<number[]>([]);
+  const pendingQueueRef = useRef(false);
   const alive = useRef(true);
+
+  pendingProjectIdsRef.current = pendingProjectIds;
+  pendingQueueRef.current = pendingQueue;
+
+  const kind = detectKind(url, link);
 
   const celebrate = useCallback(() => {
     setPhase("check");
     window.setTimeout(() => {
       if (!alive.current) return;
       setPhase("ready");
-    }, 3000);
+    }, 2500);
   }, []);
+
+  const applyPendingSelections = useCallback(
+    async (item: Link): Promise<Link> => {
+      let updated = item;
+      const pids = pendingProjectIdsRef.current;
+      if (pids.length > 0) {
+        try {
+          const merged = Array.from(new Set([...updated.project_ids, ...pids]));
+          updated = await linksApi.setProjects(updated.id, merged);
+          if (alive.current) setPendingProjectIds([]);
+        } catch (err) {
+          if (alive.current) setFailure(errorText(err));
+        }
+      }
+      if (pendingQueueRef.current) {
+        try {
+          const q = await podcastQueueApi.add([updated.id]);
+          if (alive.current) {
+            onQueueChange(q);
+            setPendingQueue(false);
+          }
+        } catch (err) {
+          if (alive.current) setFailure(errorText(err));
+        }
+      }
+      return updated;
+    },
+    [onQueueChange],
+  );
 
   const analyse = useCallback(
     async (item: Link) => {
       setAnalyzing(true);
+      setProcessing(true);
+      setFailure(null);
       try {
         const done = await analyseItem(item.id);
         if (alive.current) setLink(done);
       } catch (err) {
         if (alive.current) setFailure(errorText(err));
       } finally {
-        if (alive.current) setAnalyzing(false);
+        if (alive.current) {
+          setAnalyzing(false);
+          setProcessing(false);
+        }
         onSaved();
       }
     },
     [onSaved],
   );
 
-  const saved = useCallback(
-    (item: Link) => {
-      setLink(item);
-      celebrate();
-      onSaved();
-      if (me.auto_analyze_on_capture !== false && item.source_type === "pdf" && item.analysis_status === "none") {
-        void analyse(item);
+  const triggerAnalysis = useCallback(async () => {
+    setFailure(null);
+    setProcessing(true);
+    setAnalyzing(true);
+    if (link) {
+      await analyse(link);
+      return;
+    }
+    if (!url) {
+      setAnalyzing(false);
+      setProcessing(false);
+      return;
+    }
+    try {
+      const isPdfUrl = kind === "pdf";
+      if (isPdfUrl) {
+        const item = await documentsApi.fromUrl(url, pendingProjectIdsRef.current);
+        const applied = await applyPendingSelections(item);
+        if (!alive.current) return;
+        setLink(applied);
+        setPhase("ready");
+        onSaved();
+        if (applied.analysis_status !== "done") {
+          const done = await analyseItem(applied.id);
+          if (alive.current) setLink(done);
+        }
+      } else {
+        const item = await linksApi.create({ url, project_ids: pendingProjectIdsRef.current });
+        const applied = await applyPendingSelections(item);
+        if (!alive.current) return;
+        setLink(applied);
+        celebrate();
+        onSaved();
       }
-    },
-    [celebrate, onSaved, analyse, me.auto_analyze_on_capture],
-  );
+    } catch (err) {
+      if (!alive.current) return;
+      if (needsLogin(err)) {
+        setPhase("login");
+      } else {
+        setFailure(errorText(err));
+        setPhase("unregistered");
+      }
+    } finally {
+      if (alive.current) {
+        setAnalyzing(false);
+        setProcessing(false);
+      }
+    }
+  }, [link, url, kind, analyse, applyPendingSelections, celebrate, onSaved]);
 
-  // Opening the panel on a video or a PDF saves it (unless it is already in the library).
+  // Opening the panel checks if the document is already saved; does NOT force-analyze before the user asks.
   useEffect(() => {
     alive.current = true;
-    if (initial) {
-      celebrate();
-      if (initial.source_type === "pdf" && initial.analysis_status === "none") void analyse(initial);
-    }
-    if (!url || initial) {
+    if (initial || !url) {
       return () => {
         alive.current = false;
       };
@@ -95,11 +210,7 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
           setPhase("ready");
           return;
         }
-        setPhase("saving");
-        const item = new URL(url).pathname.toLowerCase().endsWith(".pdf")
-          ? await documentsApi.fromUrl(url, [])
-          : await linksApi.create({ url, project_ids: [] }); // the server analyses a video while saving it
-        if (alive.current) saved(item);
+        setPhase("unregistered");
       } catch (err) {
         if (!alive.current) return;
         if (needsLogin(err)) return setPhase("login");
@@ -123,6 +234,7 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
       const granted = await chrome.permissions.request({ origins: [`${site}/*`] });
       if (!granted) throw new Error(t("extAccessRefused", { site: new URL(url).host }));
       setPhase("saving");
+      setProcessing(true);
       const response = await fetch(url, { credentials: "include" });
       if (!response.ok) throw new Error(t("extDownloadFailed", { status: response.status }));
       if (Number(response.headers.get("content-length") ?? 0) > MAX_DOWNLOAD_BYTES) throw new Error(t("extTooBig"));
@@ -131,10 +243,21 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
       if (!head.includes("%PDF-")) throw new Error(t("extNotPdf", { type: response.headers.get("content-type") ?? "?" }));
       const name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "document.pdf");
       const file = new File([blob], name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`, { type: "application/pdf" });
-      const item = await documentsApi.upload(file, [], url);
-      if (alive.current) saved(item);
+      const item = await documentsApi.upload(file, pendingProjectIdsRef.current, url);
+      const applied = await applyPendingSelections(item);
+      if (alive.current) {
+        setLink(applied);
+        celebrate();
+        onSaved();
+        if (applied.analysis_status !== "done") {
+          void analyse(applied);
+        } else {
+          setProcessing(false);
+        }
+      }
     } catch (err) {
       if (!alive.current) return;
+      setProcessing(false);
       setFailure(errorText(err));
       setPhase("login");
     }
@@ -145,14 +268,6 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
       <p className="muted analysis-loading">
         <span className="spinner" aria-hidden /> {t("extLoadingPage")}
       </p>
-    );
-  }
-  if (phase === "saving") {
-    return (
-      <div className="ext-status" role="status">
-        <span className="spinner" aria-hidden /> {t("extSaving")}
-        <p className="muted small-text">{url && !url.toLowerCase().includes(".pdf") ? t("analysingNew") : ""}</p>
-      </div>
     );
   }
   if (phase === "login") {
@@ -166,8 +281,59 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
       </section>
     );
   }
-  if (phase === "failed" || !link) {
+  if (phase === "failed") {
     return <p className="error" role="alert">{failure ?? t("loading")}</p>;
+  }
+
+  // Document not yet saved in Brief4you: show "Analyze this <video/PDF>", processing message,
+  // project + podcast queue assignment (even before analysis/chapters), and link to Brief4you.
+  if (phase === "unregistered" || phase === "saving" || !link) {
+    const openTarget = webAppUrl("page=links");
+    return (
+      <section className="ext-analyze-card">
+        <div className="ext-page-eyebrow">
+          {kind === "pdf" ? "PDF" : kind === "video" ? "YOUTUBE" : (lang === "fr" ? "PAGE WEB" : "WEBPAGE")}
+        </div>
+        {url && <p className="ext-page-title">{url}</p>}
+
+        <button
+          type="button"
+          className="ext-analyze-btn"
+          disabled={analyzing || processing}
+          onClick={() => void triggerAnalysis()}
+        >
+          {analyzing ? (
+            <>
+              <span className="spinner" aria-hidden /> {analyzeLabel(kind, lang)}
+            </>
+          ) : (
+            analyzeLabel(kind, lang)
+          )}
+        </button>
+
+        {processing && (
+          <p className="ext-toast ext-toast-processing" role="status">
+            <span className="spinner" aria-hidden /> {processingMessage(kind, lang)}
+          </p>
+        )}
+
+        {failure && <p className="error small-text" role="alert">{failure}</p>}
+
+        <PendingActions
+          projects={projects}
+          onProjectsChange={onProjectsChange}
+          selectedProjectIds={pendingProjectIds}
+          onSelectedProjectsChange={setPendingProjectIds}
+          inQueue={pendingQueue}
+          onToggleQueue={() => setPendingQueue((v) => !v)}
+          onError={(err) => setFailure(errorText(err))}
+        />
+
+        <a className="ext-go-brief4you" href={openTarget} target="_blank" rel="noreferrer">
+          {lang === "fr" ? "Aller sur Brief4you ↗" : "Go to Brief4you ↗"}
+        </a>
+      </section>
+    );
   }
 
   const openLabel = settings?.open_link_label[lang] ?? t("extOpenLabel");
@@ -198,6 +364,29 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         </span>
       </div>
 
+      {link.analysis_status !== "done" && (
+        <button
+          type="button"
+          className="ext-analyze-btn"
+          disabled={analyzing || processing}
+          onClick={() => void triggerAnalysis()}
+        >
+          {analyzing ? (
+            <>
+              <span className="spinner" aria-hidden /> {analyzeLabel(kind, lang)}
+            </>
+          ) : (
+            analyzeLabel(kind, lang)
+          )}
+        </button>
+      )}
+
+      {processing && (
+        <p className="ext-toast ext-toast-processing" role="status">
+          <span className="spinner" aria-hidden /> {processingMessage(kind, lang)}
+        </p>
+      )}
+
       <Actions
         link={link}
         onLink={setLink}
@@ -221,8 +410,96 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         onReanalyze={() => void analyse(link)}
       />
 
-      <ChatPanel link={link} compact />
+      <a className="ext-go-brief4you" href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">
+        {lang === "fr" ? "Aller sur Brief4you ↗" : "Go to Brief4you ↗"}
+      </a>
     </>
+  );
+}
+
+/** Attach to projects & queue for podcast even before the document is analyzed or chapters are created. */
+export function PendingActions({
+  projects,
+  onProjectsChange,
+  selectedProjectIds,
+  onSelectedProjectsChange,
+  inQueue,
+  onToggleQueue,
+  onError,
+}: {
+  projects: Project[];
+  onProjectsChange: (projects: Project[]) => void;
+  selectedProjectIds: number[];
+  onSelectedProjectsChange: (ids: number[]) => void;
+  inQueue: boolean;
+  onToggleQueue: () => void;
+  onError: (err: unknown) => void;
+}) {
+  const { t, lang } = useI18n();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+
+  const createProject = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    try {
+      const project = await projectsApi.create(name.trim());
+      onProjectsChange([...projects, project]);
+      onSelectedProjectsChange([...selectedProjectIds, project.id]);
+      setName("");
+      setNaming(false);
+    } catch (err) {
+      onError(err);
+    }
+  };
+
+  return (
+    <section className="ext-actions" aria-label={t("extProjects")}>
+      <details className="ext-projects-disclosure">
+        <summary>
+          {selectedProjectIds.length > 0
+            ? lang === "fr"
+              ? `Projets (${selectedProjectIds.length}) ▾`
+              : `Projects (${selectedProjectIds.length}) ▾`
+            : lang === "fr"
+              ? "+ Projet ▾"
+              : "+ Project ▾"}
+        </summary>
+        <div className="ext-projects-panel">
+          <ProjectPicker
+            projects={projects}
+            selected={selectedProjectIds}
+            onChange={onSelectedProjectsChange}
+            label={t("extProjects")}
+          />
+          {naming ? (
+            <form className="ext-new-project" onSubmit={(e) => void createProject(e)}>
+              <input
+                autoFocus
+                value={name}
+                maxLength={100}
+                placeholder={t("newProjectPlaceholder")}
+                aria-label={t("newProjectPlaceholder")}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <button type="submit" className="small">{t("save")}</button>
+              <button type="button" className="secondary small" onClick={() => setNaming(false)}>{t("cancel")}</button>
+            </form>
+          ) : (
+            <button type="button" className="chip" onClick={() => setNaming(true)}>{t("extNewProject")}</button>
+          )}
+        </div>
+      </details>
+
+      <button
+        type="button"
+        className={inQueue ? "secondary queue-on" : "secondary"}
+        aria-pressed={inQueue}
+        onClick={onToggleQueue}
+      >
+        {inQueue ? `✓ ${t("queueAdded")}` : t("queueAdd")}
+      </button>
+    </section>
   );
 }
 

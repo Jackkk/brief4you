@@ -203,6 +203,8 @@ def analyze_document(db: Session, link: Link, user: User) -> None:
         db.add(AnalysisRun(user_id=user.id, video_id=f"pdf:{doc.id}", language=language))
         db.commit()  # counted before the call; no transaction stays open during the slow Gemini call
         sections = gemini.generate_document_sections(request, prompts, pdf=pdf_bytes)
+        for s in sections:
+            s["title"] = gemini.localize_section_title(s.get("title", ""), language)
         out_chars = sum(len(s.get("content", "")) for s in sections)
         in_tok, out_tok = gemini.pop_last_usage(len(request), out_chars)
         usage.record_usage(

@@ -419,6 +419,8 @@ def summarize_rss_post(db: Session, post: RssPost, user: User, force: bool = Fal
 
         req_text, _ = gemini.build_document_request([text], post.title, prompts, language, page_count=1)
         sections = gemini.generate_document_sections(req_text, prompts)
+        for s in sections:
+            s["title"] = gemini.localize_section_title(s.get("title", ""), language)
         out_chars = sum(len(s.get("content", "")) for s in sections)
         in_tok, out_tok = gemini.pop_last_usage(len(req_text), out_chars)
         model_name = get_gemini_model()
