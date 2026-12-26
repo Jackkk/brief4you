@@ -276,7 +276,15 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
   const scrollItemToTop = () => {
     window.requestAnimationFrame(() => {
       const el = document.getElementById(`link-${link.id}`);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!el) return;
+      const stickyBar = document.querySelector<HTMLElement>(".sticky-library-bar");
+      const topBar = document.querySelector<HTMLElement>(".app-topbar");
+      const offset = Math.max(
+        stickyBar ? stickyBar.getBoundingClientRect().bottom : 0,
+        topBar ? topBar.getBoundingClientRect().bottom : 0,
+      );
+      const targetTop = Math.max(0, window.scrollY + el.getBoundingClientRect().top - offset - 12);
+      window.scrollTo({ top: targetTop, behavior: "smooth" });
     });
   };
 
