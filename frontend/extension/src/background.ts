@@ -1,8 +1,25 @@
-import { ApiError, documentsApi, linksApi } from "../../src/api";
+import { ApiError, documentsApi, linksApi, podcastQueueApi } from "../../src/api";
 import type { Link } from "../../src/types";
-import { analyseIfNeeded, type AddReply, type ExtMessage, errorText, isSignedIn, needsLogin, pageKind, saveUrl, startSession, webAppUrl, youtubeVideoId } from "./session";
+import {
+  analyseIfNeeded,
+  canonicalUrlKey,
+  clearPending,
+  getPending,
+  type AddReply,
+  type ExtMessage,
+  errorText,
+  isSignedIn,
+  needsLogin,
+  pageKind,
+  saveUrl,
+  startSession,
+  upsertPending,
+  webAppUrl,
+  youtubeVideoId,
+} from "./session";
 
 const MENU_ID = "brief4you-add-link";
+const inFlight = new Map<string, Promise<AddReply>>();
 const ready = startSession();
 const text = (name: string, ...subs: string[]) => chrome.i18n.getMessage(name, subs) || name;
 
@@ -25,8 +42,14 @@ chrome.runtime.onMessage.addListener((message: ExtMessage, sender, reply: (r: Ad
   if (message.type === "brief4you:add") {
     const tabId = sender.tab?.id;
     if (tabId !== undefined) chrome.sidePanel.open({ tabId }).catch(() => undefined); // works with the click's gesture
-    addFromAnywhere(message.url, tabId).then(reply);
+    addFromAnywhere(message.url, tabId, message.projectIds, message.inQueue).then(reply);
     return true; // answers later
+  }
+  if (message.type === "brief4you:pending-update") {
+    void upsertPending(message.url, { projectIds: message.projectIds, inQueue: message.inQueue }).then(() =>
+      reply({ ok: true }),
+    );
+    return true;
   }
   if (message.type === "brief4you:lookup") {
     void (async () => {
@@ -41,36 +64,75 @@ chrome.runtime.onMessage.addListener((message: ExtMessage, sender, reply: (r: Ad
 });
 
 /**
- * "Add to Brief4you" from the right-click menu or the button under a YouTube video.
- * YouTube → saved and analysed. Other links → imported as a PDF when the server finds one, else saved as a link.
+ * "Add to Brief4you" / "Make my Brief" from the right-click menu, the YouTube button, or the side panel.
+ * Persists pending project/podcast selections in chrome.storage.local so they are ALWAYS applied even if
+ * the side panel is closed before analysis completes.
  */
-async function addFromAnywhere(url: string, tabId?: number): Promise<AddReply> {
+async function addFromAnywhere(
+  url: string,
+  tabId?: number,
+  initialProjectIds?: number[],
+  initialInQueue?: boolean,
+): Promise<AddReply> {
   await ready;
   if (!isSignedIn()) {
     notify(text("notifySignInTitle"), text("notifySignInText"));
     return { ok: false, signedOut: true, error: text("notifySignInText") };
   }
-  await badge(tabId, "…", "#0969da");
-  try {
-    let result: { link: Link; created: boolean };
-    if (youtubeVideoId(url)) result = await saveUrl(url);
-    else result = await savePdfOrLink(url);
-    await badge(tabId, "✓", "#1a7f37");
-    setTimeout(() => void badge(tabId, "", "#1a7f37"), 3000);
-    const name = result.link.title || result.link.document?.filename || url;
-    notify(text("notifySavedTitle"), result.link.analysis_status === "error"
-      ? text("notifySavedWithError", name)
-      : text("notifySavedText", name), result.link.id);
-    void chrome.runtime.sendMessage({ type: "brief4you:saved", linkId: result.link.id, url } satisfies ExtMessage)
-      .catch(() => undefined); // the side panel may be closed
-    return { ok: true, saved: true, linkId: result.link.id };
-  } catch (err) {
-    await badge(tabId, "!", "#cf222e");
-    setTimeout(() => void badge(tabId, "", "#cf222e"), 5000);
-    const message = needsLogin(err) ? text("notifyLoginPdf") : errorText(err);
-    notify(text("notifyErrorTitle"), message);
-    return { ok: false, error: message };
-  }
+  const existingPending = await getPending(url);
+  await upsertPending(url, {
+    projectIds: initialProjectIds ?? existingPending?.projectIds ?? [],
+    inQueue: initialInQueue ?? existingPending?.inQueue ?? false,
+    startedAt: existingPending?.startedAt ?? Date.now(),
+  });
+  const key = canonicalUrlKey(url);
+  const running = inFlight.get(key);
+  if (running) return running; // already processing this video/page: wait for the same request
+
+  const task = (async (): Promise<AddReply> => {
+    await badge(tabId, "…", "#0969da");
+    try {
+      let result: { link: Link; created: boolean };
+      if (youtubeVideoId(url)) result = await saveUrl(url);
+      else result = await savePdfOrLink(url);
+
+      // Apply the LATEST pending project/podcast choices saved while processing was in flight.
+      const latestPending = await getPending(url);
+      let finalLink = result.link;
+      if (latestPending) {
+        if (latestPending.projectIds.length > 0) {
+          const merged = Array.from(new Set([...finalLink.project_ids, ...latestPending.projectIds]));
+          finalLink = await linksApi.setProjects(finalLink.id, merged).catch(() => finalLink);
+        }
+        if (latestPending.inQueue) {
+          await podcastQueueApi.add([finalLink.id]).catch(() => undefined);
+        }
+      }
+      await clearPending(url);
+
+      await badge(tabId, "✓", "#1a7f37");
+      setTimeout(() => void badge(tabId, "", "#1a7f37"), 3000);
+      const name = finalLink.title || finalLink.document?.filename || url;
+      notify(text("notifySavedTitle"), finalLink.analysis_status === "error"
+        ? text("notifySavedWithError", name)
+        : text("notifySavedText", name), finalLink.id);
+      void chrome.runtime.sendMessage({ type: "brief4you:saved", linkId: finalLink.id, url } satisfies ExtMessage)
+        .catch(() => undefined); // the side panel may be closed
+      return { ok: true, saved: true, linkId: finalLink.id };
+    } catch (err) {
+      await clearPending(url);
+      await badge(tabId, "!", "#cf222e");
+      setTimeout(() => void badge(tabId, "", "#cf222e"), 5000);
+      const message = needsLogin(err) ? text("notifyLoginPdf") : errorText(err);
+      notify(text("notifyErrorTitle"), message);
+      return { ok: false, error: message };
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+
+  inFlight.set(key, task);
+  return task;
 }
 
 async function savePdfOrLink(url: string): Promise<{ link: Link; created: boolean }> {

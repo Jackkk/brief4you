@@ -6,6 +6,25 @@ import { useI18n } from "../i18n";
 import ChatPanel, { ChatIcon } from "./ChatPanel";
 import PdfNotes from "./PdfNotes";
 
+const BriefIcon = ({ size = 13 }: { size?: number }) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 2v6h6" />
+    <line x1="8" y1="13" x2="16" y2="13" />
+    <line x1="8" y1="17" x2="13" y2="17" />
+  </svg>
+);
+
 const SECTION_TITLE_MAP: Record<string, { en: string; fr: string }> = {
   summary: { en: "Summary", fr: "Résumé" },
   "main insights": { en: "Main insights", fr: "Points clés" },
@@ -210,7 +229,7 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
     if (link.analysis) {
       return (
         <button type="button" className="summary-trigger" onClick={onOpenModal}>
-          <span className="status-dot ready" aria-hidden="true" />
+          <BriefIcon size={13} />
           <span>{t("analysisTitle")}</span>
         </button>
       );
@@ -253,6 +272,14 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
   }
 
   const { analysis } = link;
+
+  const scrollItemToTop = () => {
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`link-${link.id}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   return (
     <>
       {errorRow}
@@ -263,16 +290,22 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
             type="button"
             className={open ? "chat-toggle-btn active" : "chat-toggle-btn"}
             aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => {
+              setOpen((o) => !o);
+              scrollItemToTop();
+            }}
           >
-            <span className={open ? "analysis-pill-dot active" : "analysis-pill-dot"} aria-hidden="true" />
+            <BriefIcon size={13} />
             <span>{open ? closeLabel : openLabel}</span>
           </button>
           <button
             type="button"
             className={chatOpen ? "chat-toggle-btn active" : "chat-toggle-btn"}
             aria-expanded={chatOpen}
-            onClick={() => setChatOpen((o) => !o)}
+            onClick={() => {
+              setChatOpen((o) => !o);
+              scrollItemToTop();
+            }}
           >
             <ChatIcon size={13} />
             <span>{lang === "fr" ? "Discuter" : "Chat"}</span>
@@ -298,9 +331,12 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
                 type="button"
                 className="chat-toggle-btn active"
                 aria-expanded={true}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  setOpen(false);
+                  scrollItemToTop();
+                }}
               >
-                <span className="analysis-pill-dot active" aria-hidden="true" />
+                <BriefIcon size={13} />
                 <span>{closeLabel}</span>
               </button>
             </div>

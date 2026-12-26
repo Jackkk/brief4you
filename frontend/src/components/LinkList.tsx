@@ -94,6 +94,28 @@ const HeadphonesIcon = () => (
   </svg>
 );
 
+const ExternalLinkIcon = () => (
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    <polyline points="15 3 21 3 21 9" />
+    <line x1="10" y1="14" x2="21" y2="3" />
+  </svg>
+);
+
+const RefreshIcon = () => (
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+    <polyline points="21 3 21 9 15 9" />
+  </svg>
+);
+
+const FolderMinusIcon = () => (
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z" />
+    <line x1="9" y1="14" x2="15" y2="14" />
+  </svg>
+);
+
 const SourceTypeIcon = ({ link }: { link: Link }) => {
   if (link.source_type === "pdf") {
     return (
@@ -990,9 +1012,12 @@ export default function LinkList(props: Props) {
                 else window.open(ctxLink.url, "_blank", "noopener,noreferrer");
               }}
             >
-              {ctxIsPdf
-                ? (lang === "fr" ? "Ouvrir le PDF" : "Open PDF")
-                : (lang === "fr" ? "Ouvrir la source" : "Open source")}
+              <ExternalLinkIcon />
+              <span>
+                {ctxIsPdf
+                  ? (lang === "fr" ? "Ouvrir le PDF" : "Open PDF")
+                  : (lang === "fr" ? "Ouvrir la source" : "Open source")}
+              </span>
             </button>
             {canPlay(ctxLink) && (
               <button
@@ -1004,7 +1029,8 @@ export default function LinkList(props: Props) {
                   toggleViewer(ctxLink.id);
                 }}
               >
-                {ctxIsPdf ? (lang === "fr" ? "Aperçu PDF" : "Preview PDF") : (lang === "fr" ? "Lire la vidéo" : "Play video")}
+                {ctxIsPdf ? <EyeIcon /> : <PlayIcon />}
+                <span>{ctxIsPdf ? (lang === "fr" ? "Aperçu PDF" : "Preview PDF") : (lang === "fr" ? "Lire la vidéo" : "Play video")}</span>
               </button>
             )}
             {copyableUrl(ctxLink) && (
@@ -1017,7 +1043,8 @@ export default function LinkList(props: Props) {
                   void copyUrl(ctxLink);
                 }}
               >
-                {copyLabel}
+                <LinkCopyIcon />
+                <span>{copyLabel}</span>
               </button>
             )}
             {props.onToggleQueue && canPlay(ctxLink) && (
@@ -1030,9 +1057,12 @@ export default function LinkList(props: Props) {
                   props.onToggleQueue?.(ctxLink.id, ctxInQueue);
                 }}
               >
-                {ctxInQueue
-                  ? (lang === "fr" ? "Retirer du podcast" : "Remove from podcast")
-                  : (lang === "fr" ? "Ajouter au podcast" : "Add to podcast")}
+                <HeadphonesIcon />
+                <span>
+                  {ctxInQueue
+                    ? (lang === "fr" ? "Retirer du podcast" : "Remove from podcast")
+                    : (lang === "fr" ? "Ajouter au podcast" : "Add to podcast")}
+                </span>
               </button>
             )}
             {onSetProjects && projects.length > 0 && (
@@ -1046,7 +1076,8 @@ export default function LinkList(props: Props) {
                   setPicked(ctxLink.project_ids);
                 }}
               >
-                {t("linkProjects")}
+                <FolderIcon />
+                <span>{t("linkProjects")}</span>
               </button>
             )}
             {ctxCanReanalyze && (
@@ -1059,7 +1090,8 @@ export default function LinkList(props: Props) {
                   void reanalyze(ctxLink.id);
                 }}
               >
-                {ctxLink.analysis_status === "none" ? t("analyze") : t("reanalyze")}
+                <RefreshIcon />
+                <span>{ctxLink.analysis_status === "none" ? t("analyze") : t("reanalyze")}</span>
               </button>
             )}
             {onUpdate && (
@@ -1072,7 +1104,8 @@ export default function LinkList(props: Props) {
                   setEditingId(ctxLink.id);
                 }}
               >
-                {t("edit")}
+                <EditIcon />
+                <span>{t("edit")}</span>
               </button>
             )}
             {(onRemoveFromProject || onDelete) && <div className="context-menu-sep" />}
@@ -1086,7 +1119,8 @@ export default function LinkList(props: Props) {
                   void onRemoveFromProject(ctxLink.id);
                 }}
               >
-                {t("removeFromProject")}
+                <FolderMinusIcon />
+                <span>{t("removeFromProject")}</span>
               </button>
             )}
             {onDelete && (
@@ -1099,7 +1133,8 @@ export default function LinkList(props: Props) {
                   setPendingDelete({ id: ctxLink.id, title: ctxTitle });
                 }}
               >
-                {t("delete")}
+                <TrashIcon />
+                <span>{t("delete")}</span>
               </button>
             )}
           </div>

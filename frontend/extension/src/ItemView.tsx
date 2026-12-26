@@ -6,7 +6,19 @@ import ChapterPanel from "../../src/components/ChapterPanel";
 import LinkAnalysis from "../../src/components/LinkAnalysis";
 import ProjectPicker from "../../src/components/ProjectPicker";
 import { PodcastBuilder } from "../../src/components/PodcastPage";
-import { analyse as analyseItem, type ExtMessage, type TimeReply, errorText, needsLogin, webAppUrl } from "./session";
+import {
+  analyse as analyseItem,
+  canonicalUrlKey,
+  getPending,
+  isProcessingChange,
+  type AddReply,
+  type ExtMessage,
+  type TimeReply,
+  errorText,
+  needsLogin,
+  upsertPending,
+  webAppUrl,
+} from "./session";
 
 const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
 
@@ -143,6 +155,28 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
     [onSaved],
   );
 
+  const updatePendingProjects = useCallback(
+    (ids: number[]) => {
+      setPendingProjectIds(ids);
+      pendingProjectIdsRef.current = ids;
+      if (url) {
+        void upsertPending(url, { projectIds: ids, inQueue: pendingQueueRef.current });
+      }
+    },
+    [url],
+  );
+
+  const togglePendingQueue = useCallback(() => {
+    setPendingQueue((prev) => {
+      const next = !prev;
+      pendingQueueRef.current = next;
+      if (url) {
+        void upsertPending(url, { projectIds: pendingProjectIdsRef.current, inQueue: next });
+      }
+      return next;
+    });
+  }, [url]);
+
   const triggerAnalysis = useCallback(async () => {
     setFailure(null);
     setProcessing(true);
@@ -157,25 +191,51 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
       return;
     }
     try {
-      const isPdfUrl = kind === "pdf";
-      if (isPdfUrl) {
-        const item = await documentsApi.fromUrl(url, pendingProjectIdsRef.current);
-        const applied = await applyPendingSelections(item);
-        if (!alive.current) return;
-        setLink(applied);
-        setPhase("ready");
-        onSaved();
-        if (applied.analysis_status !== "done") {
-          const done = await analyseItem(applied.id);
-          if (alive.current) setLink(done);
+      // Persist current selections and hand the job off to the background service worker
+      // so closing the side panel before analysis finishes still applies project & podcast queue!
+      await upsertPending(url, {
+        projectIds: pendingProjectIdsRef.current,
+        inQueue: pendingQueueRef.current,
+        startedAt: Date.now(),
+      });
+      const reply = await new Promise<AddReply>((resolve) => {
+        chrome.runtime.sendMessage(
+          {
+            type: "brief4you:add",
+            url,
+            projectIds: pendingProjectIdsRef.current,
+            inQueue: pendingQueueRef.current,
+          } satisfies ExtMessage,
+          (res?: AddReply) => {
+            if (chrome.runtime.lastError || !res) {
+              resolve({ ok: false, error: chrome.runtime.lastError?.message || "Extension error" });
+            } else {
+              resolve(res);
+            }
+          },
+        );
+      });
+      if (!alive.current) return;
+      if (!reply.ok) {
+        const msg = reply.error || "Failed";
+        if (/login/i.test(msg)) setPhase("login");
+        else {
+          setFailure(msg);
+          setPhase("unregistered");
         }
-      } else {
-        const item = await linksApi.create({ url, project_ids: pendingProjectIdsRef.current });
-        const applied = await applyPendingSelections(item);
-        if (!alive.current) return;
-        setLink(applied);
-        celebrate();
-        onSaved();
+        return;
+      }
+      if (reply.linkId) {
+        const savedLink = await linksApi.get(reply.linkId).catch(() => null);
+        const refreshedQueue = await podcastQueueApi.get().catch(() => null);
+        if (refreshedQueue && alive.current) onQueueChange(refreshedQueue);
+        if (savedLink && alive.current) {
+          setLink(savedLink);
+          setPendingProjectIds([]);
+          setPendingQueue(false);
+          celebrate();
+          onSaved();
+        }
       }
     } catch (err) {
       if (!alive.current) return;
@@ -191,9 +251,9 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         setProcessing(false);
       }
     }
-  }, [link, url, kind, analyse, applyPendingSelections, celebrate, onSaved]);
+  }, [link, url, analyse, celebrate, onSaved, onQueueChange]);
 
-  // Opening the panel checks if the document is already saved; does NOT force-analyze before the user asks.
+  // Opening the panel checks if the document is already saved OR currently being processed by the background worker.
   useEffect(() => {
     alive.current = true;
     if (initial || !url) {
@@ -201,10 +261,56 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         alive.current = false;
       };
     }
+    const myKey = canonicalUrlKey(url);
+    const syncPending = async () => {
+      const pending = await getPending(url);
+      if (!alive.current) return;
+      if (pending) {
+        setPendingProjectIds(pending.projectIds);
+        setPendingQueue(pending.inQueue);
+        setProcessing(true);
+        setAnalyzing(true);
+      } else {
+        setProcessing(false);
+        setAnalyzing(false);
+      }
+    };
+    const onStorageChange = (changes: Record<string, unknown>, area: string) => {
+      if (isProcessingChange(changes, area)) void syncPending();
+    };
+    const onRuntimeMessage = (msg: ExtMessage) => {
+      if (msg.type === "brief4you:saved" && canonicalUrlKey(msg.url) === myKey) {
+        void Promise.all([
+          linksApi.get(msg.linkId).catch(() => null),
+          podcastQueueApi.get().catch(() => null),
+        ]).then(([savedLink, refreshedQueue]) => {
+          if (!alive.current) return;
+          if (refreshedQueue) onQueueChange(refreshedQueue);
+          if (savedLink) {
+            setLink(savedLink);
+            setPendingProjectIds([]);
+            setPendingQueue(false);
+            setAnalyzing(false);
+            setProcessing(false);
+            celebrate();
+            onSaved();
+          }
+        });
+      }
+    };
+    chrome.storage.onChanged.addListener(onStorageChange);
+    chrome.runtime.onMessage.addListener(onRuntimeMessage);
+
     (async () => {
       try {
-        const found = await linksApi.lookup(url);
+        const [found, pending] = await Promise.all([linksApi.lookup(url), getPending(url)]);
         if (!alive.current) return;
+        if (pending) {
+          setPendingProjectIds(pending.projectIds);
+          setPendingQueue(pending.inQueue);
+          setProcessing(true);
+          setAnalyzing(true);
+        }
         if (found) {
           setLink(found);
           setPhase("ready");
@@ -220,6 +326,8 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
     })();
     return () => {
       alive.current = false;
+      chrome.storage.onChanged.removeListener(onStorageChange);
+      chrome.runtime.onMessage.removeListener(onRuntimeMessage);
     };
     // Runs once per page (the parent gives each page its own ItemView).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -323,9 +431,9 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
           projects={projects}
           onProjectsChange={onProjectsChange}
           selectedProjectIds={pendingProjectIds}
-          onSelectedProjectsChange={setPendingProjectIds}
+          onSelectedProjectsChange={updatePendingProjects}
           inQueue={pendingQueue}
-          onToggleQueue={() => setPendingQueue((v) => !v)}
+          onToggleQueue={togglePendingQueue}
           onError={(err) => setFailure(errorText(err))}
         />
 
@@ -547,11 +655,17 @@ function Actions({ link, onLink, me, projects, onProjectsChange, queue, onQueueC
   const [started, setStarted] = useState<Podcast | null>(null);
   const inQueue = !!queue?.link_ids.includes(link.id);
 
-  const setProjects = (ids: number[]) =>
-    linksApi
+  const setProjects = (ids: number[]) => {
+    const previous = link;
+    onLink({ ...link, project_ids: ids }); // optimistic instant feedback
+    return linksApi
       .setProjects(link.id, ids)
       .then((updated) => onLink(updated.analysis ? updated : { ...link, project_ids: updated.project_ids }))
-      .catch(onError);
+      .catch((err) => {
+        onLink(previous);
+        onError(err);
+      });
+  };
 
   const createProject = async (e: FormEvent) => {
     e.preventDefault();
@@ -567,8 +681,22 @@ function Actions({ link, onLink, me, projects, onProjectsChange, queue, onQueueC
     }
   };
 
-  const toggleQueue = () =>
-    (inQueue ? podcastQueueApi.remove(link.id) : podcastQueueApi.add([link.id])).then(onQueueChange).catch(onError);
+  const toggleQueue = () => {
+    const prev = queue;
+    if (prev) {
+      const nextIds = inQueue ? prev.link_ids.filter((id) => id !== link.id) : [...prev.link_ids, link.id];
+      const nextItems = inQueue
+        ? prev.items.filter((i) => i.link_id !== link.id)
+        : [...prev.items, { link_id: link.id, added_at: new Date().toISOString(), link }];
+      onQueueChange({ ...prev, link_ids: nextIds, items: nextItems }); // optimistic instant feedback
+    }
+    return (inQueue ? podcastQueueApi.remove(link.id) : podcastQueueApi.add([link.id]))
+      .then(onQueueChange)
+      .catch((err) => {
+        if (prev) onQueueChange(prev);
+        onError(err);
+      });
+  };
 
   const openPodcast = () => {
     setPodcastOpen((open) => !open);

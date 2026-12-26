@@ -993,6 +993,10 @@ button.secondary.queue-on { background: #ddf4ff; border-color: var(--accent); co
   box-shadow: 0 0 0 2px rgba(0, 85, 235, 0.12);
 }
 
+.link-item {
+  scroll-margin-top: 132px;
+}
+
 .link-title-row {
   display: flex;
   align-items: flex-start;
@@ -2366,6 +2370,34 @@ button.secondary.queue-on { background: #ddf4ff; border-color: var(--accent); co
   gap: 8px;
 }
 
+/* In library & project list/thumbnails: no divider, buttons right-aligned directly under the icon row */
+.link-list.view-list .analysis,
+.link-list.view-thumbnails .analysis {
+  border-top: none;
+  margin-top: 2px;
+  padding-top: 0;
+}
+
+.link-list.view-list .analysis-action-bar,
+.link-list.view-thumbnails .analysis-action-bar {
+  justify-content: flex-end;
+  margin-top: -10px;
+}
+
+@media (max-width: 640px) {
+  .link-list.view-list .analysis-action-bar,
+  .link-list.view-thumbnails .analysis-action-bar {
+    justify-content: flex-start;
+    margin-top: 6px;
+  }
+}
+
+.link-list.view-list .analysis-body,
+.link-list.view-thumbnails .analysis-body {
+  border-top: 1px solid #eef2f6;
+  padding-top: 10px;
+}
+
 .analysis-pill-dot {
   width: 7px;
   height: 7px;
@@ -2417,6 +2449,22 @@ button.secondary.queue-on { background: #ddf4ff; border-color: var(--accent); co
   font-weight: 500;
   color: #0f172a;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.context-menu-item svg {
+  flex-shrink: 0;
+  color: #475569;
+}
+
+.context-menu-item:hover svg {
+  color: #0055eb;
+}
+
+.context-menu-item.danger svg {
+  color: #cf222e;
 }
 
 .context-menu-item:hover {

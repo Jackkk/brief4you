@@ -135,10 +135,60 @@ export const needsLogin = (err: unknown) => err instanceof ApiError && err.code 
 
 export const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
+// ---------- Pending / processing items (survive side panel closing) ----------
+
+const PROCESSING_KEY = "brief4youProcessing";
+
+export interface PendingItem {
+  url: string;
+  projectIds: number[];
+  inQueue: boolean;
+  startedAt: number;
+}
+
+export const canonicalUrlKey = (url: string): string => youtubeVideoId(url) || url.trim();
+
+export async function readAllPending(): Promise<Record<string, PendingItem>> {
+  const raw = (await chrome.storage.local.get(PROCESSING_KEY))[PROCESSING_KEY];
+  return raw && typeof raw === "object" ? (raw as Record<string, PendingItem>) : {};
+}
+
+export async function getPending(url: string): Promise<PendingItem | null> {
+  const map = await readAllPending();
+  return map[canonicalUrlKey(url)] ?? null;
+}
+
+export async function upsertPending(url: string, patch: Partial<Omit<PendingItem, "url">>): Promise<PendingItem> {
+  const key = canonicalUrlKey(url);
+  const map = await readAllPending();
+  const prev = map[key] ?? { url, projectIds: [], inQueue: false, startedAt: Date.now() };
+  const next: PendingItem = {
+    url,
+    projectIds: patch.projectIds ?? prev.projectIds,
+    inQueue: patch.inQueue ?? prev.inQueue,
+    startedAt: patch.startedAt ?? prev.startedAt,
+  };
+  map[key] = next;
+  await chrome.storage.local.set({ [PROCESSING_KEY]: map });
+  return next;
+}
+
+export async function clearPending(url: string): Promise<void> {
+  const key = canonicalUrlKey(url);
+  const map = await readAllPending();
+  if (!(key in map)) return;
+  delete map[key];
+  await chrome.storage.local.set({ [PROCESSING_KEY]: map });
+}
+
+export const isProcessingChange = (changes: Record<string, unknown>, area: string) =>
+  area === "local" && PROCESSING_KEY in changes;
+
 // ---------- Messages between the side panel, the service worker and the YouTube page ----------
 
 export type ExtMessage =
-  | { type: "brief4you:add"; url: string } // YouTube button → service worker
+  | { type: "brief4you:add"; url: string; projectIds?: number[]; inQueue?: boolean } // YouTube button or side panel → service worker
+  | { type: "brief4you:pending-update"; url: string; projectIds: number[]; inQueue: boolean } // side panel → service worker
   | { type: "brief4you:lookup"; url: string } // YouTube button → service worker (already saved?)
   | { type: "brief4you:seek"; seconds: number } // side panel → YouTube page
   | { type: "brief4you:time" } // side panel → YouTube page (current time of the video)
