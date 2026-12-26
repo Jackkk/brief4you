@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import budget, podcast_costs, podcast_queue, podcast_script, podcast_voice, podcast_worker, storage, tts
+from . import budget, events, podcast_costs, podcast_queue, podcast_script, podcast_voice, podcast_worker, storage, tts
 from .auth import current_user, require_admin
 from .config import (get_fish_api_key, get_fish_model, get_gemini_api_key, get_gemini_tts_model,
                      get_podcast_daily_limit, get_podcast_max_queued, get_podcast_script_model,
@@ -425,6 +425,7 @@ def create_podcast(body: PodcastIn, user: User = Depends(current_user), db: Sess
     db.commit()
     podcast_worker.submit(p.id)
     db.refresh(p)
+    events.notify(user.id, "podcasts", "queue")
     return podcast_out(db, p, lang)
 
 
@@ -509,6 +510,7 @@ def retry_podcast(podcast_id: int, body: Optional[RetryIn] = None, user: User = 
     db.commit()
     podcast_worker.submit(p.id)
     db.refresh(p)
+    events.notify(user.id, "podcasts")
     return podcast_out(db, p, lang)
 
 
@@ -526,6 +528,7 @@ def delete_podcast(podcast_id: int, user: User = Depends(current_user), db: Sess
     if not podcast_worker.delete_files(prefix):
         podcast_worker.record_orphan(db, prefix)  # deleted again later by the sweeper
         db.commit()
+    events.notify(user.id, "podcasts")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

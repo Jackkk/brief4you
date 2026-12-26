@@ -12,7 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from . import projects as proj
+from . import events, projects as proj
 from . import storage
 from .auth import current_user
 from .config import get_pdf_max_bytes
@@ -84,6 +84,7 @@ async def upload_document(
         import_pdf, db, user, bytes(data), filename, clean_title(title), source_url, projects)
     if not created:
         response.status_code = status.HTTP_200_OK
+    events.notify(user.id, "links", "projects")
     return link
 
 
@@ -101,6 +102,7 @@ def import_document_from_url(payload: DocumentFromUrlIn, response: Response, use
     link, created = import_pdf(db, user, fetched.data, fetched.filename, payload.title, payload.url, projects)
     if not created:
         response.status_code = status.HTTP_200_OK
+    events.notify(user.id, "links", "projects")
     return link
 
 

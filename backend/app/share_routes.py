@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import events
 from .auth import current_user
 from .database import get_db
 from .models import STANDARD, Link, SharedBrief, User, VideoAnalysis, VideoChapters, VideoMeta
@@ -48,6 +49,7 @@ def create_share(link_id: int, user: User = Depends(current_user), db: Session =
     db.add(row)
     db.commit()
     db.refresh(row)
+    events.notify(user.id, "links")
     return _share_out(row)
 
 
@@ -58,6 +60,7 @@ def delete_share(link_id: int, user: User = Depends(current_user), db: Session =
     if row is not None:
         db.delete(row)
         db.commit()
+        events.notify(user.id, "links")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

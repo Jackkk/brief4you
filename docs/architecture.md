@@ -36,6 +36,14 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - Users queue items across projects (`podcast_queue.py`) or pick a project. `podcast_worker.py` runs in-process inside FastAPI to script (Gemini), synthesize (Gemini TTS or Fish Audio), assemble MP3 chunks in private object storage, and expose a short-lived signed audio URL plus a revocable **`Private Podcast Feed`** XML endpoint (`/api/podcasts/feed/{token}.xml`).
 - `scheduler.py` evaluates local-timezone schedules every 60 seconds, prioritizes overflow posts, and posts completion/alert items into `user_messages` (displayed in the Bell inbox).
 
+### Live Cross-Client Auto-Refresh (SSE)
+- **Backend (`events.py`):** Thread-safe in-memory per-user pub/sub hub (`GET /api/events`, `text/event-stream`). Validates the Bearer token in a short-lived `SessionLocal()` block and closes the DB session *before* returning `StreamingResponse` (zero held DB connections, zero DB queries while waiting). Emits `event: connected`, `event: change` with `{"domains":[...]}`, and `: ping` heartbeats every 25s.
+- **Domains:** `"links"`, `"projects"`, `"rss"`, `"podcasts"`, `"queue"`, `"messages"`, `"me"`. Every user-data mutation route and background worker (`podcast_worker.py`, `feed_service.py`) calls `events.notify(user_id, *domains)` right after `db.commit()`.
+- **Clients & Render free-tier sleep guard:**
+  - **Web (`frontend/src/events.ts`, `App.tsx`) & Chrome Extension (`SidePanel.tsx`, `ItemView.tsx`):** Stream via `fetch()` with `Authorization: Bearer`, coalesce bursts over 250ms, and perform **silent** domain-only refreshes (no spinners, no error banners, preserving modals/players/forms). Streams close automatically when `document.hidden` is true or after 5 minutes of inactivity so Render free tier can still sleep, reconnecting with a silent catch-up refresh on return.
+  - **iOS (`EventStream.swift`, `AppModel.swift`, `MainView.swift`) & Share Extension (`AppGroup.swift`, `ShareView.swift`):** Stream via `URLSession.shared.bytes` while `scenePhase == .active` and stop immediately on `.background` / `.inactive`. `ShareView.swift` writes `AppGroup.markExternalMutation()` so returning to the main app refreshes immediately even within cooldown.
+- **Rule for future features:** Any new feature that creates, updates, or deletes user-visible data MUST call `events.notify(user_id, ...)` after `db.commit()` (adding a new domain to `events.py` + `events.ts` + `AppModel.swift` if needed) and wire silent refresh handlers on all affected clients.
+
 ## 3. Authentication & Security
 
 - **Web:** Google sign-in via Neon Auth JWT exchanged at `POST /api/auth/session` for a 365-day SHA-256-hashed app token (`lk_...`).
@@ -49,14 +57,14 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 ### Backend (`links-app/backend/app`)
 - `main.py` — FastAPI app, lifecycle, CORS, static serving, health/version endpoints.
 - `auth.py`, `auth_routes.py` — Neon JWT verification, app tokens, PKCE mobile/extension auth, `DELETE /api/me`.
-- `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages.
+- `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py`, `events.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages, live SSE sync hub.
 - `feed_discovery.py`, `feed_service.py`, `feed_routes.py` — RSS/YouTube channel discovery & stream engine.
 - `podcast_routes.py`, `podcast_queue.py`, `podcast_worker.py`, `podcast_script.py`, `rss_routes.py`, `scheduler.py`, `tts.py`, `storage.py`, `budget.py` — Podcasts, private feed XML, scheduler, TTS, storage, budget.
 - `admin_routes.py`, `admin_settings.py`, `usage.py` — Role management, cost metering, pricing overrides, and per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`).
 - `models.py`, `schemas.py`, `migrations.py`, `database.py` — See [`database.md`](./database.md).
 
 ### Web & Chrome (`links-app/frontend`)
-- `src/App.tsx`, `src/api.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/styles.css`
+- `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/styles.css`
 - `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`.
 - `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
 
@@ -69,7 +77,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 | Area | Key Routes |
 |---|---|
-| Health / Version / Config | `GET /health`, `GET /api/version`, `GET /api/config`, `GET /api/demo-brief` |
+| Health / Version / Config | `GET /health`, `GET /api/version`, `GET /api/config`, `GET /api/demo-brief`, `GET /api/events` (SSE live sync) |
 | Auth & Profile | `POST /api/auth/session`, `/api/auth/mobile/authorize`, `/api/auth/mobile/token`, `/api/auth/logout`, `GET/PATCH/DELETE /api/me` |
 | Library & Analysis | `GET/POST /api/links`, `GET /api/links/lookup?url=`, `GET/PUT/DELETE /api/links/{id}`, `POST /api/links/{id}/analyze`, `/chapters`, `/chat`, `/share` |
 | PDFs | `POST /api/documents`, `POST /api/documents/from-url`, `GET /api/links/{id}/document` |

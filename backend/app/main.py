@@ -17,6 +17,7 @@ from . import (
     admin_routes,
     chat_routes,
     document_routes,
+    events,
     feed_routes,
     player_routes,
     podcast_queue,
@@ -101,6 +102,7 @@ def version():
 
 app.include_router(public_router)
 app.include_router(router)
+app.include_router(events.router)
 app.include_router(prompts_router)
 app.include_router(chat_routes.router)
 app.include_router(document_routes.router)

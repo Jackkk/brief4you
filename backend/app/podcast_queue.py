@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from . import events
 from .auth import current_user
 from .database import get_db
 from .models import Link, PodcastQueueItem, User, utcnow
@@ -71,6 +72,8 @@ def add_to_queue(body: QueueIn, user: User = Depends(current_user), db: Session 
         db.add(PodcastQueueItem(user_id=user.id, link_id=link_id, added_at=utcnow()))
     try:
         db.commit()
+        if new:
+            events.notify(user.id, "queue")
     except IntegrityError:  # the same item added at the same moment by another request
         db.rollback()
     return queue_out(db, user)
@@ -80,6 +83,7 @@ def add_to_queue(body: QueueIn, user: User = Depends(current_user), db: Session 
 def remove_from_queue(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     remove_items(db, user, [link_id])
     db.commit()
+    events.notify(user.id, "queue")
     return queue_out(db, user)
 
 
@@ -87,4 +91,5 @@ def remove_from_queue(link_id: int, user: User = Depends(current_user), db: Sess
 def clear_queue(user: User = Depends(current_user), db: Session = Depends(get_db)):
     db.execute(delete(PodcastQueueItem).where(PodcastQueueItem.user_id == user.id))
     db.commit()
+    events.notify(user.id, "queue")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

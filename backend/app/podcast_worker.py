@@ -20,7 +20,7 @@ from typing import Optional
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from . import budget, podcast_costs, podcast_script, podcast_voice, storage, tts, usage as usage_log
+from . import budget, events, podcast_costs, podcast_script, podcast_voice, storage, tts, usage as usage_log
 from .audio import pcm_to_mp3
 from .config import get_podcast_max_concurrent, get_podcast_worker_mode
 from .database import SessionLocal
@@ -132,7 +132,7 @@ def _heartbeat(podcast_id: int, token: str, done: threading.Event) -> None:
             db.commit()
 
 
-def _claim(podcast_id: int) -> Optional[str]:
+def _claim(podcast_id: int) -> Optional[tuple]:
     token = str(uuid.uuid4())
     with SessionLocal() as db:
         result = db.execute(
@@ -140,13 +140,19 @@ def _claim(podcast_id: int) -> Optional[str]:
             .values(status="running", run_token=token, heartbeat_at=utcnow(), updated_at=utcnow())
             .execution_options(synchronize_session=False))
         db.commit()
-    return token if result.rowcount == 1 else None
+        if result.rowcount != 1:
+            return None
+        user_id = db.scalar(select(Podcast.user_id).where(Podcast.id == podcast_id))
+    return (token, user_id)
 
 
 def process(podcast_id: int) -> None:
-    token = _claim(podcast_id)
-    if token is None:
+    claimed = _claim(podcast_id)
+    if claimed is None:
         return
+    token, user_id = claimed
+    if user_id:
+        events.notify(user_id, "podcasts")
     _tokens.add(token)
     done = threading.Event()
     beat = threading.Thread(target=_heartbeat, args=(podcast_id, token, done), daemon=True)
@@ -167,6 +173,8 @@ def process(podcast_id: int) -> None:
     finally:
         done.set()
         _tokens.discard(token)
+        if user_id:
+            events.notify(user_id, "podcasts")
 
 
 def _run(podcast_id: int, token: str) -> None:
@@ -504,10 +512,14 @@ def recover() -> None:
     with SessionLocal() as db:
         stale = db.scalars(select(Podcast).where(
             Podcast.status == "running", Podcast.heartbeat_at < utcnow() - STALE_AFTER).with_for_update()).all()
+        abandoned_users = set()
         for p in stale:
             if p.run_token not in _tokens:
                 _abandon(db, p)
+                abandoned_users.add(p.user_id)
         db.commit()
+        for uid in abandoned_users:
+            events.notify(uid, "podcasts")
         queued = db.scalars(select(Podcast.id).where(Podcast.status == "queued").order_by(Podcast.id)).all()
         orphans = db.scalars(select(StorageOrphan).limit(50)).all()
         for orphan in orphans:

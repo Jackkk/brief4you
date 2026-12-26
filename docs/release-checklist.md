@@ -12,6 +12,7 @@ Temporary checklist for items that require external dashboards, manual device te
 - [x] Admin toggle for **Auto-analyze on capture** (`Admin` → `RSS & plans` → Section 4).
 - [x] In-app **Delete Account** (`DELETE /api/me`, Web `ProfilePage`, iOS `ProfileView` — Apple Guideline 5.1.1(v)).
 - [x] Legacy shared `X-API-Key` fallback disabled in `backend/app/auth.py`.
+- [x] Live cross-client auto-refresh via SSE (`GET /api/events`) across FastAPI backend, Web App, Chrome Extension, and iOS App + Share Extension (with silent UI updates and Render free-tier visibility/idle sleep guards).
 
 ## Pending Before App Store / Public Launch
 - [ ] **Sign in with Apple (Apple Guideline 4.8):**

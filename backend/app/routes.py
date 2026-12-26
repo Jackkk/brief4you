@@ -5,7 +5,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .analysis import attach_web_analyses, ensure_analysis, ensure_web_analysis
-from . import chapters, documents, video_meta
+from . import chapters, documents, events, video_meta
 from .auth import current_user, require_admin
 from .auth_routes import me_out
 from .database import get_db
@@ -33,6 +33,7 @@ def get_me(user: User = Depends(current_user), db: Session = Depends(get_db)):
 def update_me(payload: MeUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     user.language = payload.language
     db.commit()
+    events.notify(user.id, "me", "projects")
     return me_out(db, user)
 
 
@@ -115,6 +116,7 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
         db.expire(existing, ["video_meta"])  # the transcript step may have saved the thumbnail
         _fill_thumbnails(background, [existing])
         _chapters_after_analysis(background, db, existing, user)
+        events.notify(user.id, "links", "projects", "me")
         return existing
 
     link = Link(user_id=user.id, url=payload.url, title=payload.title, language=user.language if video_id else None)
@@ -128,6 +130,7 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
         db.expire(link, ["video_meta"])  # the transcript step may have saved the thumbnail
         _fill_thumbnails(background, [link])
         _chapters_after_analysis(background, db, link, user)
+    events.notify(user.id, "links", "projects", "me")
     return link
 
 
@@ -155,6 +158,7 @@ def update_link(link_id: int, payload: LinkUpdate, user: User = Depends(current_
     db.commit()
     db.refresh(link)
     attach_web_analyses(db, [link])
+    events.notify(user.id, "links")
     return link
 
 
@@ -170,6 +174,7 @@ def delete_link(link_id: int, user: User = Depends(current_user), db: Session = 
     db.commit()
     if prefix:
         documents.delete_files_later_if_needed(db, prefix)
+    events.notify(user.id, "links", "projects", "queue")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -181,10 +186,12 @@ def reanalyze_link(link_id: int, background: BackgroundTasks, user: User = Depen
     link = _get_or_404(db, user, link_id)
     if link.kind == "pdf" and link.document is not None:
         documents.analyze_document(db, link, user)
+        events.notify(user.id, "links", "projects", "me")
         return link
     if not link.video_id:
         admin = is_admin(user)
         ensure_web_analysis(db, link, user, force=admin)
+        events.notify(user.id, "links", "projects", "me")
         return link
     admin = is_admin(user)
     if not admin and link.analysis_status == "done":
@@ -192,6 +199,7 @@ def reanalyze_link(link_id: int, background: BackgroundTasks, user: User = Depen
                             detail="This video is already analysed. Only an admin can re-run the analysis.")
     ensure_analysis(db, link, user, force=admin)
     _chapters_after_analysis(background, db, link, user)
+    events.notify(user.id, "links", "projects", "me")
     return link
 
 
@@ -214,6 +222,7 @@ def set_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depend
     link = _get_or_404(db, user, link_id)
     proj.set_link_projects(db, link, proj.owned_projects(db, user, payload.project_ids))
     attach_web_analyses(db, [link])
+    events.notify(user.id, "links", "projects")
     return link
 
 
@@ -224,6 +233,7 @@ def add_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depend
     link = _get_or_404(db, user, link_id)
     proj.add_link_to_projects(db, link, proj.owned_projects(db, user, payload.project_ids))
     attach_web_analyses(db, [link])
+    events.notify(user.id, "links", "projects")
     return link
 
 
@@ -246,6 +256,7 @@ def create_project(payload: ProjectIn, user: User = Depends(current_user), db: S
     project = Project(user_id=user.id, name=payload.name)
     db.add(project)
     db.commit()
+    events.notify(user.id, "projects")
     return _project(project, user)
 
 
@@ -262,6 +273,7 @@ def rename_project(project_id: int, payload: ProjectIn, user: User = Depends(cur
     project.name = payload.name
     project.updated_at = utcnow()
     db.commit()
+    events.notify(user.id, "projects")
     return _project(project, user)
 
 
@@ -272,6 +284,7 @@ def delete_project(project_id: int, user: User = Depends(current_user), db: Sess
     db.execute(update(Podcast).where(Podcast.project_id == project.id).values(project_id=None))
     db.delete(project)
     db.commit()
+    events.notify(user.id, "projects", "links")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -287,6 +300,7 @@ def add_project_links(project_id: int, payload: ProjectLinksIn, user: User = Dep
                       db: Session = Depends(get_db)):
     project = proj.get_project_or_404(db, user, project_id)
     proj.add_links_to_project(db, project, proj.owned_links(db, user, payload.link_ids))
+    events.notify(user.id, "projects", "links")
     return _project(project, user)
 
 
@@ -295,6 +309,7 @@ def remove_project_link(project_id: int, link_id: int, user: User = Depends(curr
                         db: Session = Depends(get_db)):
     """Takes the item out of the project only (it stays in the library)."""
     proj.remove_link_from_project(db, proj.get_project_or_404(db, user, project_id), link_id)
+    events.notify(user.id, "projects", "links")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -303,6 +318,7 @@ def generate_project_summary(project_id: int, user: User = Depends(current_user)
     """Writes (or updates) the combined summary from the items' saved analyses, in the profile language."""
     project = proj.get_project_or_404(db, user, project_id)
     proj.generate_summary(db, project, user.language)
+    events.notify(user.id, "projects")
     return _project(proj.get_project_or_404(db, user, project_id), user)
 
 

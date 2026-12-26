@@ -7,6 +7,7 @@ import { PostReaderOverlay, RssWaveIcon } from "./RssComponents";
 interface Props {
   feeds: RssFeed[];
   projects: Project[];
+  refreshKey?: number;
   onFeedsChanged: () => Promise<unknown> | void;
   onGoToLibrary: () => void;
   onError: (err: unknown) => void;
@@ -15,7 +16,7 @@ interface Props {
 /** "From my RSS": chronological stream of all collected RSS posts (most recent at top).
  *  Tapping a row opens the full content overlay; closing returns to the exact scroll position.
  */
-export default function RssStreamPage({ feeds, projects, onFeedsChanged, onGoToLibrary, onError }: Props) {
+export default function RssStreamPage({ feeds, projects, refreshKey = 0, onFeedsChanged, onGoToLibrary, onError }: Props) {
   const { lang } = useI18n();
   const fr = lang === "fr";
   const [posts, setPosts] = useState<RssPostHeader[]>([]);
@@ -25,20 +26,24 @@ export default function RssStreamPage({ feeds, projects, onFeedsChanged, onGoToL
   const [query, setQuery] = useState("");
   const [activePost, setActivePost] = useState<RssPostHeader | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       setPosts(await rssFeedsApi.listPosts({ feedId: filterFeedId ?? undefined, limit: 200 }));
     } catch (err) {
-      onError(err);
+      if (!silent) onError(err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [filterFeedId, onError]);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
+
+  useEffect(() => {
+    if (refreshKey > 0) void load(true);
+  }, [refreshKey, load]);
 
   const checkAllNow = async () => {
     setPolling(true);

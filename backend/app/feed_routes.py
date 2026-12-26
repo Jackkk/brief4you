@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import feed_discovery, feed_service, podcast_routes
+from . import events, feed_discovery, feed_service, podcast_routes
 from .auth import current_user
 from .database import get_db
 from .errors import AnalysisError
@@ -140,6 +140,7 @@ def create_feed(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
     if not created:
         response.status_code = status.HTTP_200_OK
+    events.notify(user.id, "rss")
     return feed_service.feed_out(db, feed)
 
 
@@ -162,6 +163,7 @@ def update_feed(
     feed.updated_at = utcnow()
     db.commit()
     db.refresh(feed)
+    events.notify(user.id, "rss")
     return feed_service.feed_out(db, feed)
 
 
@@ -170,6 +172,7 @@ def delete_feed(feed_id: int, user: User = Depends(current_user), db: Session = 
     feed = _owned_feed(db, user, feed_id)
     db.delete(feed)
     db.commit()
+    events.notify(user.id, "rss")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -177,6 +180,7 @@ def delete_feed(feed_id: int, user: User = Depends(current_user), db: Session = 
 def poll_all_feeds(user: User = Depends(current_user), db: Session = Depends(get_db)):
     feeds = db.scalars(select(RssFeed).where(RssFeed.user_id == user.id, RssFeed.enabled.is_(True))).all()
     new_posts = sum(feed_service.poll_feed(db, f, owner=user) for f in feeds)
+    events.notify(user.id, "rss")
     return {"checked_feeds": len(feeds), "new_posts": new_posts}
 
 
@@ -185,6 +189,7 @@ def poll_one_feed(feed_id: int, user: User = Depends(current_user), db: Session 
     feed = _owned_feed(db, user, feed_id)
     new_posts = feed_service.poll_feed(db, feed, owner=user)
     db.refresh(feed)
+    events.notify(user.id, "rss")
     return {"new_posts": new_posts, "feed": feed_service.feed_out(db, feed)}
 
 
@@ -228,6 +233,7 @@ def summarize_post(post_id: int, user: User = Depends(current_user), db: Session
     except AnalysisError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
     db.refresh(post)
+    events.notify(user.id, "rss")
     return feed_service.post_detail_out(post, feed)
 
 
@@ -289,7 +295,9 @@ def update_podcast_schedule(
 @router.post("/podcast-schedule/run-now")
 def run_podcast_schedule_now(user: User = Depends(current_user), db: Session = Depends(get_db)):
     sched = feed_service.get_or_create_schedule(db, user)
-    return feed_service.execute_schedule_run(db, user, sched, poll_first=True)
+    res = feed_service.execute_schedule_run(db, user, sched, poll_first=True)
+    events.notify(user.id, "podcasts", "messages", "rss")
+    return res
 
 
 # ---------- User Inbox Messages ----------
@@ -328,6 +336,7 @@ def mark_message_read(message_id: int, user: User = Depends(current_user), db: S
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
     m.is_read = True
     db.commit()
+    events.notify(user.id, "messages")
     return _msg_out(m)
 
 
@@ -339,6 +348,7 @@ def mark_all_messages_read(user: User = Depends(current_user), db: Session = Dep
     for r in rows:
         r.is_read = True
     db.commit()
+    events.notify(user.id, "messages")
     return {"ok": True}
 
 
@@ -349,4 +359,5 @@ def delete_message(message_id: int, user: User = Depends(current_user), db: Sess
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
     db.delete(m)
     db.commit()
+    events.notify(user.id, "messages")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

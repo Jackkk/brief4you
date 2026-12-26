@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import admin_settings, analysis, article, budget, feed_discovery, gemini, podcast_costs, podcast_routes, podcast_script, podcast_voice, podcast_worker, storage, usage
+from . import admin_settings, analysis, article, budget, events, feed_discovery, gemini, podcast_costs, podcast_routes, podcast_script, podcast_voice, podcast_worker, storage, usage
 from .config import get_gemini_api_key, get_gemini_model, get_podcast_script_model
 from .errors import AnalysisError
 from .models import (
@@ -246,6 +246,8 @@ def poll_feed(db: Session, feed: RssFeed, owner: Optional[User] = None) -> int:
                 logger.warning("Eager summary failed for RSS post %s", post.id)
 
     prune_expired_posts(db, user)
+    if added_posts:
+        events.notify(feed.user_id, "rss")
     return len(added_posts)
 
 
@@ -887,6 +889,8 @@ def execute_schedule_run(
 
     sched.last_run_at = now
     db.commit()
+    if created_ids:
+        events.notify(user.id, "podcasts", "messages")
     return {
         "created_podcast_ids": created_ids,
         "skipped_reason": None if created_ids else "no_new_posts_or_busy",

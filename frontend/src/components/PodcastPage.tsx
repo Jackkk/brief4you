@@ -22,6 +22,7 @@ interface Props {
   projects: Project[];
   defaultLanguage: Language;
   autoOpenSchedule?: boolean;
+  refreshKey?: number;
   onQueueChange?: (linkIds: number[]) => void;
   onError: (err: unknown) => void;
 }
@@ -162,7 +163,7 @@ async function download(id: number) {
 }
 
 /** My podcast list or a project → pick videos → create; plus the user's podcasts (followed until ready). */
-export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedule = false, onQueueChange, onError }: Props) {
+export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedule = false, refreshKey = 0, onQueueChange, onError }: Props) {
   const { t } = useI18n();
   const [options, setOptions] = useState<PodcastOptions | null>(null);
   const [podcasts, setPodcasts] = useState<Podcast[] | null>(null);
@@ -212,6 +213,13 @@ export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedul
     // Runs once when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadOptions, loadList]);
+
+  useEffect(() => {
+    if (refreshKey <= 0) return;
+    void loadList();
+    void loadOptions();
+    podcastQueueApi.get().then(showQueue).catch(() => undefined);
+  }, [refreshKey, loadList, loadOptions, showQueue]);
 
   const removeFromQueue = (linkId: number) => podcastQueueApi.remove(linkId).then(showQueue).catch(onError);
   const clearQueue = () =>

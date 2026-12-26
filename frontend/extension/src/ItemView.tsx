@@ -70,6 +70,7 @@ interface Props {
   queue: PodcastQueue | null;
   onQueueChange: (queue: PodcastQueue) => void;
   settings: ExtensionSettings | null;
+  refreshKey?: number;
   onSaved: () => void;
 }
 
@@ -79,7 +80,7 @@ type Phase = "looking" | "unregistered" | "saving" | "check" | "ready" | "login"
  * One video or PDF in the side panel: shows the "Analyze this <video/PDF>" button, lets the user
  * attach to a project or podcast queue even before analysis or chapters complete, and links to Brief4you.
  */
-export default function ItemView({ url, initial, tabId, me, projects, onProjectsChange, queue, onQueueChange, settings, onSaved }: Props) {
+export default function ItemView({ url, initial, tabId, me, projects, onProjectsChange, queue, onQueueChange, settings, refreshKey = 0, onSaved }: Props) {
   const { t, lang } = useI18n();
   const [link, setLink] = useState<Link | null>(initial ?? null);
   const [phase, setPhase] = useState<Phase>(initial ? "ready" : "looking");
@@ -96,6 +97,30 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
   pendingQueueRef.current = pendingQueue;
 
   const kind = detectKind(url, link);
+
+  // Silent SSE refresh of the currently viewed item (preserves pending project/queue picks).
+  useEffect(() => {
+    if (refreshKey <= 0 || analyzing || processing) return;
+    if (phase !== "ready" && phase !== "unregistered") return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const fresh = url ? await linksApi.lookup(url) : link ? await linksApi.get(link.id) : null;
+        if (cancelled || !alive.current) return;
+        if (fresh) {
+          setLink(fresh);
+          if (phase === "unregistered") setPhase("ready");
+        }
+      } catch {
+        // 404 (not saved or deleted) or transient network error — keep current view stable
+      }
+    };
+    void refresh();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey]);
 
   const celebrate = useCallback(() => {
     setPhase("check");

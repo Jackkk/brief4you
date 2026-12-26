@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, authApi, linksApi, messagesApi, podcastQueueApi, projectsApi, rssFeedsApi, tokenStore } from "./api";
+import { connectEvents, type SyncDomain } from "./events";
 import { getNeonJwt, neonSignOut } from "./auth";
 import { useI18n, type Language } from "./i18n";
 import type { Link, LinkInput, Me, Project, RssFeed, UserMessage } from "./types";
@@ -65,8 +66,12 @@ function LinksApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [scrollToId, setScrollToId] = useState<number | null>(startLink);
   const [queueIds, setQueueIds] = useState<number[]>([]);
+  const [rssRefreshKey, setRssRefreshKey] = useState(0);
+  const [podcastRefreshKey, setPodcastRefreshKey] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const inFlightSyncRef = useRef<Set<SyncDomain>>(new Set());
+  const lastCatchUpRef = useRef<number>(0);
 
   useEffect(() => {
     if (!userMenuOpen) return;
@@ -186,6 +191,80 @@ function LinksApp() {
     void loadMe().then((user) => user && setLang(user.language));
     void load();
   }, [token, load, loadMe, setLang]);
+
+  // Silent background refreshers for live SSE sync (never toggle `loading` or flash error banners).
+  const syncDomains = useCallback(
+    (domains: SyncDomain[]) => {
+      const handleSilentError = (err: unknown) => {
+        if (err instanceof ApiError && err.status === 401) {
+          signedOut(tRef.current("sessionExpired"));
+        }
+      };
+      const runOnce = (domain: SyncDomain, task: () => Promise<unknown>) => {
+        if (inFlightSyncRef.current.has(domain)) return;
+        inFlightSyncRef.current.add(domain);
+        void task()
+          .catch(handleSilentError)
+          .finally(() => {
+            inFlightSyncRef.current.delete(domain);
+          });
+      };
+
+      for (const domain of domains) {
+        if (domain === "links") {
+          runOnce("links", () => linksApi.list().then(setLinks));
+        } else if (domain === "projects") {
+          runOnce("projects", () => projectsApi.list().then(setProjects));
+        } else if (domain === "rss") {
+          runOnce("rss", () =>
+            rssFeedsApi.list().then((allFeeds) => {
+              setRssFeeds(allFeeds);
+              setRssRefreshKey((k) => k + 1);
+            }),
+          );
+        } else if (domain === "queue") {
+          runOnce("queue", () =>
+            podcastQueueApi.get().then((q) => {
+              setQueueIds(q.link_ids);
+              setPodcastRefreshKey((k) => k + 1);
+            }),
+          );
+        } else if (domain === "podcasts") {
+          setPodcastRefreshKey((k) => k + 1);
+        } else if (domain === "messages") {
+          runOnce("messages", () =>
+            messagesApi.list().then((inbox) => {
+              setMessages(inbox.messages);
+              setUnreadCount(inbox.unread_count);
+            }),
+          );
+        } else if (domain === "me") {
+          runOnce("me", () =>
+            authApi.me().then((user) => {
+              setMe(user);
+            }),
+          );
+        }
+      }
+    },
+    [signedOut],
+  );
+
+  // Live SSE subscription: instant cross-device updates while tab is visible & active,
+  // auto-pauses when hidden or idle so Render free tier can still sleep.
+  useEffect(() => {
+    if (!token) return;
+    return connectEvents({
+      onDomains: syncDomains,
+      onUnauthorized: () => signedOut(tRef.current("sessionExpired")),
+      onReconnect: () => {
+        const now = Date.now();
+        if (now - lastCatchUpRef.current < 10_000) return;
+        lastCatchUpRef.current = now;
+        syncDomains(["links", "projects", "rss", "queue", "podcasts", "messages"]);
+      },
+    });
+  }, [token, syncDomains, signedOut]);
 
   const changeLanguage = (lang: Language) => {
     // Project summaries are per language: reload them after the change.
@@ -331,7 +410,10 @@ function LinksApp() {
               <button
                 type="button"
                 className={loading ? "app-icon-btn spinning" : "app-icon-btn"}
-                onClick={() => void load()}
+                onClick={() => {
+                  void load();
+                  if (page === "rss") setRssRefreshKey((k) => k + 1);
+                }}
                 disabled={loading}
                 aria-label={loading ? t("loading") : t("refresh")}
                 data-tip={loading ? t("loading") : (lang === "fr" ? "Actualiser la bibliothèque" : "Refresh library")}
@@ -504,6 +586,7 @@ function LinksApp() {
         <RssStreamPage
           feeds={rssFeeds}
           projects={projects}
+          refreshKey={rssRefreshKey}
           onFeedsChanged={load}
           onGoToLibrary={() => goToPage("links")}
           onError={handleError}
@@ -539,6 +622,7 @@ function LinksApp() {
           projects={projects}
           defaultLanguage={me?.language ?? "en"}
           autoOpenSchedule={openScheduleFromMsg}
+          refreshKey={podcastRefreshKey}
           onQueueChange={setQueueIds}
           onError={handleError}
         />

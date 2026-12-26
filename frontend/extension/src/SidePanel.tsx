@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, authApi, extensionSettingsApi, linksApi, podcastQueueApi, projectsApi, rssFeedsApi } from "../../src/api";
+import { connectEvents, type SyncDomain } from "../../src/events";
 import { useI18n } from "../../src/i18n";
 import type { ExtensionSettings, Link, Me, PodcastQueue, Project, RssFeed } from "../../src/types";
 import { isYouTubeChannelUrl } from "../../src/types";
@@ -24,8 +25,10 @@ export default function SidePanel() {
   const [queue, setQueue] = useState<PodcastQueue | null>(null);
   const [settings, setSettings] = useState<ExtensionSettings | null>(null);
   const [recentKey, setRecentKey] = useState(0);
+  const [itemRefreshKey, setItemRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const lastCatchUpRef = useRef<number>(0);
 
   // Follow the active tab of the window this panel belongs to.
   useEffect(() => {
@@ -88,6 +91,38 @@ export default function SidePanel() {
     extensionSettingsApi.get().then(setSettings).catch(() => undefined);
   }, [signedIn, setLang]);
 
+  // Live SSE sync while the side panel is open & visible (auto-pauses when hidden or idle).
+  useEffect(() => {
+    if (!signedIn) return;
+    const syncDomains = (domains: SyncDomain[]) => {
+      for (const d of domains) {
+        if (d === "projects") {
+          projectsApi.list().then(setProjects).catch(() => undefined);
+        } else if (d === "queue") {
+          podcastQueueApi.get().then(setQueue).catch(() => undefined);
+        } else if (d === "links") {
+          setRecentKey((k) => k + 1);
+          setItemRefreshKey((k) => k + 1);
+        } else if (d === "me") {
+          authApi.me().then((u) => {
+            setMe(u);
+            setLang(u.language);
+          }).catch(() => undefined);
+        }
+      }
+    };
+    return connectEvents({
+      onDomains: syncDomains,
+      onUnauthorized: () => void signOut().then(() => setSignedIn(false)),
+      onReconnect: () => {
+        const now = Date.now();
+        if (now - lastCatchUpRef.current < 10_000) return;
+        lastCatchUpRef.current = now;
+        syncDomains(["projects", "queue", "links"]);
+      },
+    });
+  }, [signedIn, setLang]);
+
   const startSignIn = async () => {
     setSigningIn(true);
     setError(null);
@@ -148,6 +183,7 @@ export default function SidePanel() {
             queue={queue}
             onQueueChange={setQueue}
             settings={settings}
+            refreshKey={itemRefreshKey}
             onSaved={refreshRecent}
           />
         </main>
@@ -187,6 +223,7 @@ interface PageProps {
   queue: PodcastQueue | null;
   onQueueChange: (queue: PodcastQueue) => void;
   settings: ExtensionSettings | null;
+  refreshKey?: number;
   onSaved: () => void;
 }
 
