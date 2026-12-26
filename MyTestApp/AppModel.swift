@@ -28,6 +28,10 @@ final class AppModel {
     let player = PodcastPlayer()
     /// Pending video ID when opened via `linksapp://video/<id>` before sign-in finishes loading.
     private var pendingVideoLinkID: String?
+    /// Live SSE client while the app is active in the foreground.
+    @ObservationIgnored private let eventStream = EventStream()
+    @ObservationIgnored private var lastForegroundSync: Date = .distantPast
+    @ObservationIgnored private var inFlightSync: Set<String> = []
 
     var isAdmin: Bool { me?.isAdmin ?? false }
 
@@ -74,6 +78,95 @@ final class AppModel {
             apply(try await LinksAPI.me())
         } catch {
             _ = handle(error)
+        }
+    }
+
+    // MARK: - Live SSE & Foreground Sync
+
+    func startLiveSync() {
+        guard phase == .signedIn else { return }
+        eventStream.start(
+            onDomains: { [weak self] domains in
+                guard let self else { return }
+                self.handleLiveDomains(domains)
+            },
+            onReconnect: { [weak self] in
+                guard let self else { return }
+                Task { await self.syncOnForeground(activePage: self.page) }
+            },
+            onUnauthorized: { [weak self] in
+                self?.endSession(message: L("Your session has expired. Please sign in again."))
+            }
+        )
+    }
+
+    func stopLiveSync() {
+        eventStream.stop()
+    }
+
+    func syncOnForeground(activePage: MainView.Page) async {
+        guard phase == .signedIn else { return }
+        let shareSavedAfterLastSync: Bool = {
+            guard let ts = AppGroup.lastExternalMutation else { return false }
+            return ts > lastForegroundSync
+        }()
+        let cooldownElapsed = Date().timeIntervalSince(lastForegroundSync) >= 15
+        guard shareSavedAfterLastSync || cooldownElapsed else { return }
+        lastForegroundSync = Date()
+
+        switch activePage {
+        case .links:
+            await library.load(self, silent: true)
+            await projects.load(self, silent: true)
+            await rss.load(self, silent: true)
+        case .rss:
+            await rss.load(self, silent: true)
+        case .projects:
+            await projects.load(self, silent: true)
+            await library.load(self, silent: true)
+            await rss.load(self, silent: true)
+        case .podcast:
+            await podcasts.load(self, silent: true)
+            await projects.load(self, silent: true)
+            await library.load(self, silent: true)
+            await rss.refreshMessages()
+        case .messages:
+            await rss.refreshMessages()
+        case .prompts:
+            await prompts.load(self)
+            await rss.refreshMessages()
+        case .profile:
+            await refreshProfile()
+            await rss.refreshMessages()
+        }
+    }
+
+    private func handleLiveDomains(_ domains: [String]) {
+        func runOnce(_ key: String, _ work: @escaping @MainActor () async -> Void) {
+            guard !inFlightSync.contains(key) else { return }
+            inFlightSync.insert(key)
+            Task { @MainActor [weak self] in
+                defer { self?.inFlightSync.remove(key) }
+                await work()
+            }
+        }
+        for domain in domains {
+            switch domain {
+            case "links":
+                runOnce("links") { await self.library.load(self, silent: true) }
+            case "projects":
+                runOnce("projects") { await self.projects.load(self, silent: true) }
+            case "rss":
+                runOnce("rss") { await self.rss.load(self, silent: true) }
+            case "podcasts", "queue":
+                runOnce("podcasts") { await self.podcasts.load(self, silent: true) }
+            case "messages":
+                runOnce("messages") { await self.rss.refreshMessages() }
+            case "me":
+                runOnce("me") { await self.refreshProfile() }
+            default:
+                break
+            }
         }
     }
 
@@ -182,6 +275,7 @@ final class AppModel {
     }
 
     private func endSession(message: String?) {
+        stopLiveSync()
         TokenStore.delete()
         me = nil
         library = LibraryModel()

@@ -120,6 +120,7 @@ struct ShareView: View {
         retryAnalysisError = nil
         do {
             let result = try await LinksAPI.save(url.absoluteString)
+            AppGroup.markExternalMutation()
             saveState = .saved(result.link, isNew: result.isNew)
         } catch LinksAPI.APIError.signedOut {
             saveState = .signedOut
@@ -216,6 +217,7 @@ struct ShareView: View {
                 title: discoveredFeed?.title,
                 projectIDs: Array(selectedProjects)
             )
+            AppGroup.markExternalMutation()
             subscribedFeed = feed
         } catch {
             rssError = LinksAPI.message(for: error)
@@ -315,7 +317,9 @@ struct ShareView: View {
         saveState = .reanalyzing(link)
         retryAnalysisError = nil
         do {
-            saveState = .saved(try await LinksAPI.analyze(id: id) ?? link, isNew: true)
+            let updated = try await LinksAPI.analyze(id: id) ?? link
+            AppGroup.markExternalMutation()
+            saveState = .saved(updated, isNew: true)
         } catch {
             retryAnalysisError = LinksAPI.message(for: error)
             saveState = .saved(link, isNew: true)

@@ -8,6 +8,19 @@ nonisolated enum AppGroup {
 
     /// Falls back to the app's own settings if the App Group isn't available (e.g. unsigned builds).
     nonisolated(unsafe) static let defaults: UserDefaults = UserDefaults(suiteName: id) ?? .standard
+
+    private static let lastShareMutationKey = "lastShareMutationAt"
+
+    /// Recorded by the Share Extension after saving a link or subscribing to a feed so the main app
+    /// refreshes immediately on return (bypassing foreground cooldown).
+    static func markExternalMutation() {
+        defaults.set(Date().timeIntervalSince1970, forKey: lastShareMutationKey)
+    }
+
+    static var lastExternalMutation: Date? {
+        let ts = defaults.double(forKey: lastShareMutationKey)
+        return ts > 0 ? Date(timeIntervalSince1970: ts) : nil
+    }
 }
 
 /// The two languages of the app. The whole UI follows the language chosen in the profile,

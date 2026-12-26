@@ -76,9 +76,9 @@ final class PodcastModel {
         savedIDs.contains(podcast.id)
     }
 
-    func load(_ app: AppModel) async {
-        isLoading = true
-        defer { isLoading = false }
+    func load(_ app: AppModel, silent: Bool = false) async {
+        if !silent { isLoading = true }
+        defer { if !silent { isLoading = false } }
         do {
             async let list = LinksAPI.podcasts()
             async let serverOptions = try? LinksAPI.podcastOptions()
@@ -91,7 +91,8 @@ final class PodcastModel {
             downloadReadyOnes(app)
             pollIfNeeded(app)
         } catch {
-            self.error = app.handle(error)
+            let message = app.handle(error)
+            if !silent { self.error = message }
         }
     }
 

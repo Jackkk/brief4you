@@ -72,12 +72,21 @@ struct MainView: View {
         .onChange(of: model.isAdmin) { _, isAdmin in
             if !isAdmin && page == .prompts { page = .links }
         }
-        // Podcasts are made on the server: check them again when the app comes back.
+        // Live SSE sync + foreground catch-up while active; stop immediately when backgrounded.
+        .onAppear {
+            if scenePhase == .active {
+                model.startLiveSync()
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                if model.podcasts.hasLoaded { Task { await model.podcasts.load(model) } }
-            case .background:
+                Task {
+                    await model.syncOnForeground(activePage: page)
+                    model.startLiveSync()
+                }
+            case .background, .inactive:
+                model.stopLiveSync()
                 model.podcasts.stopPolling()
             default:
                 break

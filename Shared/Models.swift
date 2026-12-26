@@ -663,6 +663,7 @@ nonisolated struct Me: Decodable, Sendable, Equatable {
         case canSeeCosts = "can_see_costs"
         case dailyLimit = "daily_limit"
         case analysesToday = "analyses_today"
+        case autoAnalyzeOnCapture = "auto_analyze_on_capture"
     }
 
     init(from decoder: Decoder) throws {
@@ -683,6 +684,7 @@ nonisolated struct Me: Decodable, Sendable, Equatable {
         canSeeCosts = (try? container.decodeIfPresent(Bool.self, forKey: .canSeeCosts)) ?? isOwner
         dailyLimit = try? container.decodeIfPresent(Int.self, forKey: .dailyLimit)
         analysesToday = (try? container.decodeIfPresent(Int.self, forKey: .analysesToday)) ?? 0
+        autoAnalyzeOnCapture = try? container.decodeIfPresent(Bool.self, forKey: .autoAnalyzeOnCapture)
     }
 }
 

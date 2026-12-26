@@ -16,15 +16,16 @@ final class LibraryModel {
     var error: String?
     var notice: String?
 
-    func load(_ app: AppModel) async {
-        isLoading = true
-        defer { isLoading = false }
+    func load(_ app: AppModel, silent: Bool = false) async {
+        if !silent { isLoading = true }
+        defer { if !silent { isLoading = false } }
         do {
             links = try await LinksAPI.links()
             hasLoaded = true
             error = nil
         } catch {
-            self.error = app.handle(error)
+            let message = app.handle(error)
+            if !silent { self.error = message }
         }
     }
 

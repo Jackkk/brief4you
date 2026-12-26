@@ -14,9 +14,9 @@ final class RssModel {
     var error: String?
     var openScheduleRequested = false
 
-    func load(_ app: AppModel) async {
-        isLoading = true
-        defer { isLoading = false }
+    func load(_ app: AppModel, silent: Bool = false) async {
+        if !silent { isLoading = true }
+        defer { if !silent { isLoading = false } }
         do {
             async let f = LinksAPI.rssFeeds()
             async let p = LinksAPI.rssPosts()
@@ -29,7 +29,8 @@ final class RssModel {
         } catch {
             // Gracefully ignore 404 on older servers; surface real errors
             if case LinksAPI.APIError.notFound = error { return }
-            self.error = app.handle(error)
+            let message = app.handle(error)
+            if !silent { self.error = message }
         }
     }
 
