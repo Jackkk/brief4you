@@ -1,34 +1,39 @@
 # Brief4you — Design System (`design.md`)
 
-**Single source of truth** for visual identity, interaction patterns, components, and UI rules across **Web**, **Chrome Extension**, and **iPhone App**.  
+**Single source of truth** for visual identity, interaction patterns, components, and UI rules across **Web**, **Chrome Extension**, and **iPhone App** (`v3.0`).  
 **Exact values:** [`design-tokens.json`](./design-tokens.json) (never duplicate hex codes in prose).  
 **Pending store tasks:** [`release-checklist.md`](./release-checklist.md).
 
 ---
 
-## 1. Brand Identity — *The Brief Ribbon*
+## 1. Brand Identity — *Violet, Light Grey & White*
 
-- **Logo:** Active mark is **Logo B** (continuous monoline cyan→blue→violet `B` with centered play triangle; PNG assets in `frontend/public/logo-b.png`, `favicon.png`, extension icons, and iOS `BrandMark` / `AppIcon-1024`). Keep 25% clear space; never distort or place on busy photos. *(Original Logo A remains at `frontend/public/logo.svg` for archive.)*
-- **Wordmark:** **`Brief`** (primary ink) **`4`** (brand blue) **`you`** (brand violet).
-- **Mode Grammar (Color as Meaning):**
-  - **Blue ribbon** (`brand.cyan → brand.blue`) = **Watch, Read & Capture** (*Library, Projects, YouTube, PDFs, Web*).
-  - **Dark-violet audio cards** (`gradient.audioDarkCard`) = **Listen & Podcasts** (*Episodes, Mini-player, Private Podcast Feed*) with crisp white titles, `#DDD6FE` metadata, **white play/pause buttons**, and luminous white→lavender capsule waveforms.
-- **85 / 15 Daylight Rule:** ~85% of reading/library screens stay airy canvas/surface (`theme.light` or `theme.dark`). Reserve blue and dark-violet fills strictly for mode accents, active states, and audio cards.
-- **Signature Details:** Tabular mono timecodes (`06:14`, `4m read`) and tactile rounded capsule buttons.
+- **Logos:**
+  - **Long Wordmark (`Brief4you`):** Geometric `B` with embedded play triangle transitioning into calligraphic `rief4you`. Rendered in **white over the solid brand-violet header** on Web (`frontend/public/logo-wordmark-white.png`) and Chrome Extension (`frontend/extension/public/logo-wordmark-white.png`). A violet-on-transparent variant (`frontend/public/logo-wordmark-violet.png`) is available for light surfaces.
+  - **Short Mark (`B`):** The `B` + play triangle alone, rendered in **white over a solid brand-violet background**. Used for compact/icon surfaces: Web `logo-b.png` / `favicon.png` / `apple-touch-icon.png`, Chrome Extension `icon16/32/48/128.png`, and iOS `BrandMark` / `AppIcon-1024`. Keep comfortable padding; never distort or place on busy photos.
+- **Palette Grammar (Restraint & Clarity):**
+  - **Primary Brand Violet (`brand.violet`):** Reserved for the **Web & Chrome top header bar**, **one primary CTA per screen** (`+ Add source`, primary play/save actions), and active icon/tab highlights.
+  - **Soft Lavender (`brand.violetSoft` + `brand.violetBorder`):** Used for active filters, selected pills, playing podcast highlights, and subtle borders.
+  - **Neutral Light Grey Canvas & Crisp White Surfaces (`theme.light` / `theme.dark`):** ~85% of every screen remains calm neutral light grey (`bgCanvas`) and white cards (`bgSurface`) so content leads.
+  - **Semantic Status Colors:** Keep green (`success`), red (`danger`), and amber (`warning`) untouched for instant status scannability.
+- **Signature Details:** Tabular mono timecodes (`06:14`, `4m read`), crisp pill CTAs, and clean icon segmented controls.
 
 ---
 
 ## 2. Navigation & Copy Rules
 
 - **Primary navigation:** **`Library · Feeds · Projects · Podcasts`** on Web & iOS; compact footer links (`Library · Feeds · Podcasts`) in Chrome.
-- **Header hygiene:** No duplicate `Admin` tab in Web top nav (keep inside avatar menu). No plan badge (`Free`/`Admin`/`Owner`) in top bar (keep in Profile). Use a dedicated **Notifications Bell** for Inbox/Messages.
+- **Header hygiene:**
+  - **Web & Landing/Shared pages:** Solid brand-violet header bar with white long `Brief4you` wordmark, white nav labels, translucent white pill (`brand.headerPill`) for the active tab, white utility icons (Refresh, Notifications Bell), and white-ringed avatar menu. No duplicate `Admin` tab or plan badge in the top bar.
+  - **Chrome Extension:** Slim solid brand-violet header bar with white long wordmark and translucent avatar button.
+  - **iPhone App:** Clean native light header with the short white-`B`-on-violet `BrandMark`, violet active tab tint (`Theme.accent`), and native bottom `TabView` + docked `PlayerBar`.
 - **Neutral wording:** Always say **`Private Podcast Feed`** — *"Listen in your favorite podcast app."* Never use proprietary app/platform names (`CarPlay`, etc.) in headings.
 - **Plain-language copy (no cryptic abbreviations):**
 
 | Don't Use | Use Instead |
 |---|---|
 | `Links` / `From my RSS` / `Podcast` | `Library` / `Feeds` / `Podcasts` |
-| `✓ Q · 02` or `✓ Queued · 02` | `+ Add to podcast` → `✓ In podcast` (card) · `In podcast (2)` (filter chip) |
+| `✓ Q · 02` or `✓ Queued · 02` | `+ Add to podcast` → `✓ In podcast` (card) · `In podcast` + count pill (filter strip) |
 | `Private Podcast RSS Feed (Apple Podcasts / CarPlay)` | `Private Podcast Feed` — *"Listen in your favorite podcast app."* |
 | `AI Analysis Complete!` | `Brief ready` |
 | `confirm("Delete?")` / `alert(...)` | In-app `ConfirmDialog` / `Toast` |
@@ -37,22 +42,26 @@
 
 ## 3. Reusable Component Specs
 
+### Web Library Toolbar (2-Tier Hierarchy)
+To avoid pill clutter above library content, separate **Actions & Search** from **Filters**:
+- **Row 1 (Primary bar):** `[ + Add source ]` (solid violet primary CTA) · flexible search input (`Search title, PDF, project…`) · quiet ghost `Select` toggle · compact **3-icon segmented view switcher** (`List` / `Thumbnails` / `Gallery`, each with instant tooltip and `aria-label`).
+- **Row 2 (Quiet filter strip):** Borderless horizontal filter tabs (`All · YouTube · PDF · Web`) separated by a subtle divider from `In podcast` (with headphone icon and tabular count badge). Only the active filter receives a soft lavender pill (`brand.violetSoft` + `brand.violetBorder`).
+
 ### Buttons & Controls
-- Full pill shape (`radius.pill` / SwiftUI `Capsule()`). Variants: **Primary (Read blue)**, **Audio Primary (dark violet / white on dark card)**, **Secondary (subtle surface)**, **Ghost Icon**, **Destructive (danger red)**.
+- Full pill shape (`radius.pill` / SwiftUI `Capsule()`). Variants: **Primary (Brand Violet)**, **Secondary (white surface + border)**, **Ghost / Quiet**, **Destructive (danger red)**.
 - Press feedback: `scale(0.97)` on Web/Chrome; native spring/haptics on iOS. Minimum touch target: `44×44pt` (iOS), `36×36px` (Web/Chrome).
 
 ### Mandatory Instant Tooltips *(Web & Chrome)*
-- **Every button, icon button, and action pill** on Web and Chrome MUST provide an instant accessible tooltip (`[data-tip]` CSS token, `150ms` hover/focus delay, `aria-describedby`, `bgTooltip` / `textTooltip`). Never rely solely on native HTML `title`.
+- **Every button, icon button, and action pill** on Web and Chrome MUST provide an instant accessible tooltip (`[data-tip]` CSS token, `150ms` hover/focus delay, `aria-label` on icon-only controls, `bgTooltip` / `textTooltip`). Never rely solely on native HTML `title`.
 
 ### Core Cards
-- **`BriefCard`:** `radius.card`, `1px solid borderDefault`, top blue ribbon accent. Shows: mono `TimecodeChip` + source tag → title (max 2 lines) → status line → **max 2 primary actions** (`Read brief` + `+ Add to podcast` / `✓ In podcast`) + `⋯` overflow menu (*Projects, Copy link/MD, Download PDF, Edit, Delete*).
-- **`AudioPlayerCard`:** `gradient.audioDarkCard`, `#6D28D9` border, `shadow.audioCard`. White circular play/pause button, white→lavender played waveform capsules, translucent unplayed bars, frosted ghost pills (`Download`, `Open player`).
-- **`PrivatePodcastFeedCard`:** Dark-violet soft gradient (`#240A60 → #351182`), masked recessed URL box, crisp white `Copy URL` pill, secondary `Rotate` / `Revoke` pills.
+- **`BriefCard`:** `radius.card`, white surface (`bgSurface`), `1px solid borderDefault`. Shows: source icon + title → metadata & status → primary actions (`Read brief`, `+ Add to podcast` / `✓ In podcast`) + overflow/context actions (*Projects, Copy link/MD, Download PDF, Edit, Delete*).
+- **`PodcastCard` & `PrivatePodcastFeedCard` (Light Violet-Accented):** White card (`podcast.cardBg`) with subtle lavender border (`podcast.cardBorder`), soft lavender hover/playing state (`podcast.cardPlayingBg` / `podcast.cardPlayingBorder`), crisp dark primary text, **solid brand-violet primary play/copy buttons**, and soft lavender metadata badges. *(Replaces the heavy dark-indigo cards from v2.0.)*
 
 ### Navigation, Dialogs & States
-- **Podcast Sub-tabs:** **`Episodes · Create (n) · Schedule`** segmented pill bar on Web.
+- **Podcast Sub-tabs:** **`Episodes · Create (n) · Schedule`** segmented pill bar on Web (neutral subtle track, solid violet active tab).
 - **Dialogs & Toasts:** In-app `ConfirmDialog` (`role="alertdialog"`) replaces native `confirm()`; floating pill `Toast` offers explicit **`Play` / `Download`** (never surprise auto-download).
-- **Loading & Cold Start:** Calm spinner + *"Waking up your library…"* on Render cold starts — never styled as a red error.
+- **Loading & Cold Start:** Calm spinner + *"Waking up your library…"* on cold starts — never styled as a red error.
 - **Empty & Error States:** Friendly action-oriented copy with an inline button (never redirect users to another tab just to add an item). Never expose raw debug dumps in UI.
 
 ---
@@ -61,9 +70,10 @@
 
 | Aspect | Web App (`frontend/src`) | Chrome Extension (`frontend/extension`) | iPhone App (`MyTestApp`) |
 |---|---|---|---|
-| **Layout** | Responsive desktop (`max-width: 1120px`), sticky header, pill nav | Narrow **320–420px** vertical side panel | Native bottom `TabView` (`Library · Feeds · Projects · Podcasts`) + docked `PlayerBar` |
-| **Tokens** | `:root` CSS vars + `@media (prefers-color-scheme: dark)` in `styles.css` | Inherits `styles.css` tokens in `ext.css` | `Shared/Theme.swift` matching `design-tokens.json` |
-| **Capture** | Unified `+ Add` modal (auto-detects type) | Context-smart 1-CTA card + collapsed `More options` | Share Extension (no debug dumps) + in-app add |
+| **Header** | Solid violet bar + white long `Brief4you` wordmark | Slim solid violet bar + white long wordmark | Clean light native header + short white-`B`-on-violet `BrandMark` |
+| **Layout** | Responsive desktop (`max-width: 1160px`), sticky violet header, 2-tier library toolbar | Narrow **320–420px** vertical side panel | Native bottom `TabView` (`Library · Feeds · Projects · Podcasts`) + docked `PlayerBar` |
+| **Tokens** | `:root` CSS vars + `@media (prefers-color-scheme: dark)` in `styles.css` | Inherits `styles.css` tokens in `ext.css` | `Shared/Theme.swift` + `AccentColor` matching `design-tokens.json` |
+| **Capture** | Unified `+ Add source` modal (auto-detects type) | Context-smart 1-CTA card + collapsed `More options` | Share Extension (no debug dumps) + in-app add |
 | **Icons** | Rounded-cap stroke SVG (`1.75–2px`) | Same SVG icon set | Valid **SF Symbols** (never AI sparkle icons) |
 
 ---
