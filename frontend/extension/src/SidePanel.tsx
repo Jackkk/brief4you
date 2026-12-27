@@ -141,10 +141,12 @@ export default function SidePanel() {
   return (
     <div className="ext">
       <header className="ext-header">
-        <img src="icons/icon48.png" alt="" width={28} height={28} />
-        <h1>
-          Brief<span className="b4y-4">4</span><span className="b4y-you">you</span>
-        </h1>
+        <img
+          className="ext-brand-wordmark"
+          src="logo-wordmark-white.png"
+          alt="Brief4you"
+          height={24}
+        />
         {signedIn && (
           <button
             type="button"

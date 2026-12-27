@@ -2,21 +2,21 @@
    All selectors use the .lp- prefix so nothing leaks into the signed-in app. */
 
 .lp-root {
-  --lp-bg: #fafbfc;
+  --lp-bg: #f6f7f9;
   --lp-surface: #ffffff;
-  --lp-surface-tint: #f2f5f9;
-  --lp-ink: #0f172a;
-  --lp-ink-secondary: #42526a;
-  --lp-ink-muted: #5a6980;
-  --lp-border: #dde3ec;
-  --lp-border-strong: #c6d0de;
-  --lp-blue: #0055eb;
-  --lp-blue-hover: #0044c2;
-  --lp-blue-soft: #eef4ff;
-  --lp-blue-ink: #0041b3;
-  --lp-violet: #6d28fc;
-  --lp-violet-soft: #f5f0ff;
-  --lp-violet-ink: #5518d4;
+  --lp-surface-tint: #efeff4;
+  --lp-ink: #111318;
+  --lp-ink-secondary: #3f4451;
+  --lp-ink-muted: #646b7a;
+  --lp-border: #e4e6ec;
+  --lp-border-strong: #cdd1dc;
+  --lp-blue: #5722b8;
+  --lp-blue-hover: #461999;
+  --lp-blue-soft: #f3eeff;
+  --lp-blue-ink: #3b1385;
+  --lp-violet: #5722b8;
+  --lp-violet-soft: #f3eeff;
+  --lp-violet-ink: #3b1385;
   --lp-radius-md: 14px;
   --lp-radius-lg: 20px;
   --lp-shadow-preview: 0 24px 60px -24px rgba(15, 23, 42, 0.14), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
@@ -51,15 +51,14 @@
   margin: 0 auto;
 }
 
-/* Top bar */
+/* Top bar — Solid Violet with White Wordmark (v3.0) */
 .lp-topbar {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(250, 251, 252, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(221, 227, 236, 0.78);
+  background: #5722b8;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 12px rgba(45, 16, 102, 0.14);
 }
 
 .lp-topbar-inner {
@@ -67,7 +66,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  height: 68px;
+  height: 64px;
 }
 
 .lp-brand {
@@ -78,13 +77,13 @@
   font-weight: 700;
   font-size: 1.125rem;
   letter-spacing: -0.025em;
-  color: var(--lp-ink);
+  color: #ffffff;
   flex-shrink: 0;
 }
 
 .lp-brand img {
-  width: 28px;
-  height: 28px;
+  width: auto;
+  height: 30px;
   display: block;
 }
 
@@ -93,12 +92,12 @@
   align-items: center;
   gap: 28px;
   font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--lp-ink-secondary);
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .lp-nav-links a { transition: color 0.18s ease; }
-.lp-nav-links a:hover { color: var(--lp-ink); }
+.lp-nav-links a:hover { color: #ffffff; }
 
 .lp-topbar-right {
   display: flex;
@@ -110,10 +109,10 @@
 .lp-lang-toggle {
   display: inline-flex;
   align-items: center;
-  border: 1px solid var(--lp-border);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 999px;
   padding: 2px;
-  background: var(--lp-surface);
+  background: rgba(255, 255, 255, 0.12);
   margin-right: 4px;
 }
 
@@ -123,19 +122,36 @@
   padding: 4px 10px;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--lp-ink-muted);
+  color: rgba(255, 255, 255, 0.82);
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.18s ease, color 0.18s ease;
 }
 
 .lp-lang-toggle button:hover {
-  color: var(--lp-ink);
+  color: #ffffff;
 }
 
 .lp-lang-toggle button[aria-pressed="true"] {
-  background: var(--lp-surface-tint);
-  color: var(--lp-ink);
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.lp-topbar .lp-btn-primary {
+  background: #ffffff;
+  color: #5722b8;
+  border-color: #ffffff;
+}
+
+.lp-topbar .lp-btn-primary:hover {
+  background: #f3eeff;
+  color: #3b1385;
+  border-color: #f3eeff;
+}
+
+.lp-topbar a.lp-btn-primary,
+.lp-topbar a.lp-btn-primary:hover {
+  color: #5722b8;
 }
 
 .lp-btn {
@@ -479,7 +495,7 @@
 
 .lp-chapter-btn[aria-current="true"] {
   background: var(--lp-blue-soft);
-  border-color: rgba(0, 85, 235, 0.18);
+  border-color: rgba(87, 34, 184, 0.18);
 }
 
 .lp-chapter-ts {
@@ -936,8 +952,8 @@
 }
 
 .lp-surface-icon.tone-web {
-  background: #eef4ff;
-  color: #0055eb;
+  background: #f3eeff;
+  color: #5722b8;
 }
 
 .lp-surface-icon.tone-ios {

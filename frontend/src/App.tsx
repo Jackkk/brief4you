@@ -393,8 +393,12 @@ function LinksApp() {
             data-tip={lang === "fr" ? "Aller à la bibliothèque" : "Go to Library"}
             data-tip-pos="bottom"
           >
-            <img src="/logo-b.png" alt="" width={28} height={28} />
-            <span>{t("appTitle")}</span>
+            <img
+              className="app-brand-wordmark"
+              src="/logo-wordmark-white.png"
+              alt={t("appTitle")}
+              height={32}
+            />
           </button>
 
           <nav className="app-nav" aria-label="Primary">

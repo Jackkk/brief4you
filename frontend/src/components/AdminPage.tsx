@@ -17,14 +17,14 @@ const fmtShortUsd = (val?: number | null) => (val == null ? "—" : val >= 1 ? `
 const fmtInt = (val: number) => val.toLocaleString();
 
 const VOLUME_KEYS = [
-  { key: "videos", color: "#0055eb", en: "Videos", fr: "Vidéos" },
+  { key: "videos", color: "#5722b8", en: "Videos", fr: "Vidéos" },
   { key: "pdfs", color: "#6d28fc", en: "PDFs", fr: "PDF" },
   { key: "podcasts", color: "#0891b2", en: "Podcasts", fr: "Podcasts" },
   { key: "other", color: "#94a3b8", en: "Summaries", fr: "Synthèses" },
 ] as const;
 
 const PROVIDER_META: Record<string, { color: string; en: string; fr: string }> = {
-  gemini_llm: { color: "#0055eb", en: "Gemini LLM", fr: "Gemini LLM" },
+  gemini_llm: { color: "#5722b8", en: "Gemini LLM", fr: "Gemini LLM" },
   gemini_tts: { color: "#6d28fc", en: "Gemini TTS", fr: "Gemini TTS" },
   fish_tts: { color: "#db2777", en: "Fish Audio TTS", fr: "Fish Audio TTS" },
   transcript_api: { color: "#d97706", en: "TranscriptAPI", fr: "TranscriptAPI" },

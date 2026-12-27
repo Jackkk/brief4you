@@ -299,8 +299,7 @@ export default function SignIn({ message }: Props) {
       <header className="lp-topbar">
         <div className="lp-container lp-topbar-inner">
           <a className="lp-brand" href="#top" aria-label="Brief4you">
-            <img src="/logo-b.png" alt="" width={28} height={28} />
-            <span>{t("appTitle")}</span>
+            <img className="lp-brand-wordmark" src="/logo-wordmark-white.png" alt="Brief4you" height={30} />
           </a>
 
           <nav className="lp-nav-links" aria-label="Primary">
@@ -819,7 +818,7 @@ export default function SignIn({ message }: Props) {
             </button>
 
             <div className="lp-modal-head">
-              <img src="/logo.svg" alt="" width={30} height={30} />
+              <img src="/logo-b.png" alt="" width={30} height={30} />
               <span>{t("appTitle")}</span>
             </div>
 

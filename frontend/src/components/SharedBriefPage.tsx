@@ -55,9 +55,8 @@ export default function SharedBriefPage({ slug }: Props) {
     <div className="lp-root">
       <header className="lp-topbar">
         <div className="lp-container lp-topbar-inner">
-          <a className="lp-brand" href="/">
-            <img src="/logo.svg" alt="" width={28} height={28} />
-            <span>Brief4you</span>
+          <a className="lp-brand" href="/" aria-label="Brief4you">
+            <img className="lp-brand-wordmark" src="/logo-wordmark-white.png" alt="Brief4you" height={30} />
           </a>
           <div className="lp-topbar-right">
             <a className="lp-btn lp-btn-primary" href="/">

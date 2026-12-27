@@ -1,42 +1,34 @@
 {
   "$schema": "https://tr.designtokens.org/format/",
-  "$description": "Brief4you canonical cross-platform design tokens — Direction 04 (The Brief Ribbon) + Dark-Violet Audio Readers + Light & Dark themes. Single source of truth for Web, Chrome Extension, and iPhone App.",
+  "$description": "Brief4you canonical cross-platform design tokens — v3.0 (Violet, Light Grey & White). Single source of truth for Web, Chrome Extension, and iPhone App.",
   "meta": {
     "product": "Brief4you",
-    "version": "2.0.0",
-    "updated": "2026-12-24",
-    "brandDirection": "The Brief Ribbon (Logo B candidate — awaiting final SVG/PNG asset)",
+    "version": "3.0.0",
+    "updated": "2026-12-27",
+    "brandDirection": "Violet + Light Grey + White (white wordmark on violet header, white B-on-violet short mark)",
     "navigationLabels": ["Library", "Feeds", "Projects", "Podcasts"]
   },
   "color": {
     "brand": {
-      "cyan": { "$value": "#00DCFF", "$type": "color", "$description": "Logo & Read ribbon gradient start" },
-      "sky": { "$value": "#0A84FF", "$type": "color", "$description": "Mid blue stop" },
-      "blue": { "$value": "#005FFE", "$type": "color", "$description": "Primary Read / Watch / Capture action color" },
-      "blueHover": { "$value": "#0440F6", "$type": "color", "$description": "Primary hover / active cobalt" },
-      "blueSoft": { "$value": "#E6F0FF", "$type": "color", "$description": "Active chapter & read timecode chip background (light)" },
-      "violet": { "$value": "#6C28FC", "$type": "color", "$description": "Secondary Listen / Podcast / Audio accent" },
-      "violetMid": { "$value": "#8B34FD", "$type": "color", "$description": "Mid violet gradient stop" },
-      "magenta": { "$value": "#A114FC", "$type": "color", "$description": "Audio ribbon peak stop" },
-      "violetSoft": { "$value": "#F3EDFF", "$type": "color", "$description": "Soft violet chip tint (light)" },
-      "indigo": { "$value": "#1B0649", "$type": "color", "$description": "Dark-violet audio anchor" }
+      "violet": { "$value": "#5722B8", "$type": "color", "$description": "Primary brand violet — topbar, primary CTAs, active icons, short-logo fill" },
+      "violetHover": { "$value": "#461999", "$type": "color", "$description": "Primary violet hover / pressed state" },
+      "violetDark": { "$value": "#3B1385", "$type": "color", "$description": "Deep violet ink for high-contrast text on lavender tints" },
+      "violetBright": { "$value": "#7C4DFF", "$type": "color", "$description": "Bright violet accent for dark-mode interactive highlights" },
+      "violetSoft": { "$value": "#F3EEFF", "$type": "color", "$description": "Soft lavender chip, active row, and filter pill background (light)" },
+      "violetSoftHover": { "$value": "#E8DEFF", "$type": "color", "$description": "Soft lavender hover background (light)" },
+      "violetBorder": { "$value": "#DDD6FE", "$type": "color", "$description": "Subtle lavender border for podcast & audio cards" },
+      "headerPill": { "$value": "rgba(255, 255, 255, 0.24)", "$type": "color", "$description": "Active navigation pill over solid violet header" },
+      "headerTextMuted": { "$value": "rgba(255, 255, 255, 0.84)", "$type": "color", "$description": "Inactive navigation label over solid violet header" }
     },
-    "audioDark": {
-      "bgStart": { "$value": "#2E0C7A", "$type": "color", "$description": "Podcast reader card gradient start" },
-      "bgMid": { "$value": "#4314A3", "$type": "color", "$description": "Podcast reader card gradient mid" },
-      "bgEnd": { "$value": "#1B0649", "$type": "color", "$description": "Podcast reader card gradient end" },
-      "border": { "$value": "#6D28D9", "$type": "color", "$description": "Dark-violet audio card border" },
-      "surfaceInset": { "$value": "#120430", "$type": "color", "$description": "URL input / recessed box inside dark-violet card" },
-      "textPrimary": { "$value": "#FFFFFF", "$type": "color" },
-      "textSecondary": { "$value": "#DDD6FE", "$type": "color" },
-      "textMuted": { "$value": "#C4B5FD", "$type": "color" },
-      "controlFill": { "$value": "#FFFFFF", "$type": "color", "$description": "Play/pause button & primary action on dark violet" },
-      "controlIcon": { "$value": "#3B1294", "$type": "color", "$description": "Glyph inside white play/pause button" },
-      "controlGhostBg": { "$value": "rgba(255, 255, 255, 0.16)", "$type": "color" },
-      "controlGhostBorder": { "$value": "rgba(255, 255, 255, 0.32)", "$type": "color" },
-      "wavePlayedTop": { "$value": "#FFFFFF", "$type": "color" },
-      "wavePlayedBottom": { "$value": "#D8B4FE", "$type": "color" },
-      "waveUnplayed": { "$value": "rgba(255, 255, 255, 0.28)", "$type": "color" }
+    "podcast": {
+      "cardBg": { "$value": "#FFFFFF", "$type": "color", "$description": "Light podcast card surface" },
+      "cardBorder": { "$value": "#DDD6FE", "$type": "color", "$description": "Subtle lavender podcast card border" },
+      "cardPlayingBg": { "$value": "#F7F4FF", "$type": "color", "$description": "Soft lavender highlight for the currently playing podcast" },
+      "cardPlayingBorder": { "$value": "#C4B5FD", "$type": "color", "$description": "Stronger lavender border when playing" },
+      "controlFill": { "$value": "#5722B8", "$type": "color", "$description": "Primary play/pause button fill" },
+      "controlIcon": { "$value": "#FFFFFF", "$type": "color", "$description": "Glyph inside primary play/pause button" },
+      "badgeBg": { "$value": "#F3EEFF", "$type": "color", "$description": "Podcast metadata chip background" },
+      "badgeText": { "$value": "#461999", "$type": "color", "$description": "Podcast metadata chip text" }
     },
     "semantic": {
       "success": { "$value": "#15803D", "$type": "color" },
@@ -55,38 +47,32 @@
     },
     "theme": {
       "light": {
-        "bgCanvas": { "$value": "#F7F9FC", "$type": "color" },
+        "bgCanvas": { "$value": "#F6F7F9", "$type": "color" },
         "bgSurface": { "$value": "#FFFFFF", "$type": "color" },
-        "bgSubtle": { "$value": "#F1F5F9", "$type": "color" },
+        "bgSubtle": { "$value": "#EFEFF4", "$type": "color" },
         "bgInput": { "$value": "#FFFFFF", "$type": "color" },
-        "bgTooltip": { "$value": "#0F172A", "$type": "color" },
-        "textPrimary": { "$value": "#0F172A", "$type": "color" },
-        "textSecondary": { "$value": "#334155", "$type": "color" },
-        "textMuted": { "$value": "#5B6576", "$type": "color" },
+        "bgTooltip": { "$value": "#18181B", "$type": "color" },
+        "textPrimary": { "$value": "#111318", "$type": "color" },
+        "textSecondary": { "$value": "#3F4451", "$type": "color" },
+        "textMuted": { "$value": "#646B7A", "$type": "color" },
         "textTooltip": { "$value": "#FFFFFF", "$type": "color" },
-        "borderDefault": { "$value": "#E2E8F0", "$type": "color" },
-        "borderStrong": { "$value": "#CBD5E1", "$type": "color" }
+        "borderDefault": { "$value": "#E4E6EC", "$type": "color" },
+        "borderStrong": { "$value": "#CDD1DC", "$type": "color" }
       },
       "dark": {
-        "bgCanvas": { "$value": "#0B0F1A", "$type": "color" },
-        "bgSurface": { "$value": "#131927", "$type": "color" },
-        "bgSubtle": { "$value": "#1C2436", "$type": "color" },
-        "bgInput": { "$value": "#0E1320", "$type": "color" },
+        "bgCanvas": { "$value": "#0F0F14", "$type": "color" },
+        "bgSurface": { "$value": "#171720", "$type": "color" },
+        "bgSubtle": { "$value": "#21212E", "$type": "color" },
+        "bgInput": { "$value": "#12121A", "$type": "color" },
         "bgTooltip": { "$value": "#F8FAFC", "$type": "color" },
-        "textPrimary": { "$value": "#F1F5F9", "$type": "color" },
-        "textSecondary": { "$value": "#CBD5E1", "$type": "color" },
-        "textMuted": { "$value": "#94A3B8", "$type": "color" },
-        "textTooltip": { "$value": "#0F172A", "$type": "color" },
-        "borderDefault": { "$value": "#242F45", "$type": "color" },
-        "borderStrong": { "$value": "#334155", "$type": "color" }
+        "textPrimary": { "$value": "#F4F4F8", "$type": "color" },
+        "textSecondary": { "$value": "#CBD0DC", "$type": "color" },
+        "textMuted": { "$value": "#9499A8", "$type": "color" },
+        "textTooltip": { "$value": "#111318", "$type": "color" },
+        "borderDefault": { "$value": "#2A2A3B", "$type": "color" },
+        "borderStrong": { "$value": "#3A3A50", "$type": "color" }
       }
     }
-  },
-  "gradient": {
-    "readRibbon": { "$value": "linear-gradient(135deg, #00DCFF 0%, #0A84FF 35%, #005FFE 70%, #0440F6 100%)", "$type": "gradient" },
-    "audioDarkCard": { "$value": "linear-gradient(135deg, #2E0C7A 0%, #4314A3 55%, #1B0649 100%)", "$type": "gradient" },
-    "audioAccent": { "$value": "linear-gradient(90deg, #6C28FC 0%, #8B34FD 55%, #A114FC 100%)", "$type": "gradient" },
-    "seamDivider": { "$value": "linear-gradient(90deg, #00DCFF 0%, #005FFE 48%, #6C28FC 52%, #A114FC 100%)", "$type": "gradient" }
   },
   "typography": {
     "fontFamily": {
@@ -132,11 +118,11 @@
   },
   "shadow": {
     "none": "none",
-    "cardLight": "0 6px 20px rgba(15, 23, 42, 0.04)",
-    "cardDark": "0 8px 24px rgba(0, 0, 0, 0.28)",
-    "audioCard": "0 10px 28px rgba(27, 6, 73, 0.22)",
-    "popover": "0 12px 32px rgba(15, 23, 42, 0.12)",
-    "modal": "0 20px 48px rgba(15, 23, 42, 0.20)"
+    "cardLight": "0 4px 16px rgba(17, 19, 24, 0.04)",
+    "cardDark": "0 8px 24px rgba(0, 0, 0, 0.30)",
+    "podcastCard": "0 4px 16px rgba(87, 34, 184, 0.06)",
+    "popover": "0 12px 32px rgba(17, 19, 24, 0.12)",
+    "modal": "0 20px 48px rgba(17, 19, 24, 0.20)"
   },
   "motion": {
     "easing": {

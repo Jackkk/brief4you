@@ -116,6 +116,41 @@ const FolderMinusIcon = () => (
   </svg>
 );
 
+const ListViewIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+    <line x1="4" y1="6" x2="20" y2="6" />
+    <line x1="4" y1="12" x2="20" y2="12" />
+    <line x1="4" y1="18" x2="20" y2="18" />
+  </svg>
+);
+
+const ThumbsViewIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <rect x="3" y="4" width="7" height="6" rx="1.5" />
+    <line x1="13" y1="6" x2="21" y2="6" />
+    <line x1="13" y1="9" x2="19" y2="9" />
+    <rect x="3" y="14" width="7" height="6" rx="1.5" />
+    <line x1="13" y1="16" x2="21" y2="16" />
+    <line x1="13" y1="19" x2="19" y2="19" />
+  </svg>
+);
+
+const GalleryViewIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" />
+    <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5" />
+    <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5" />
+    <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5" />
+  </svg>
+);
+
+const SelectCheckIcon = () => (
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <rect x="3" y="3" width="18" height="18" rx="4" />
+    <polyline points="8.5 12.2 11 14.7 16 9.5" />
+  </svg>
+);
+
 const SourceTypeIcon = ({ link }: { link: Link }) => {
   if (link.source_type === "pdf") {
     return (
@@ -372,10 +407,10 @@ export default function LinkList(props: Props) {
     );
   }
 
-  const views: [LibraryView, string][] = [
-    ["list", t("viewList")],
-    ["thumbnails", t("viewThumbnails")],
-    ["gallery", t("viewGallery")],
+  const views: [LibraryView, string, ReactNode][] = [
+    ["list", t("viewList"), <ListViewIcon />],
+    ["thumbnails", t("viewThumbnails"), <ThumbsViewIcon />],
+    ["gallery", t("viewGallery"), <GalleryViewIcon />],
   ];
   const style = {
     "--thumb-w": `${display.listThumbWidth}px`,
@@ -407,50 +442,19 @@ export default function LinkList(props: Props) {
 
   const allSelected = visibleLinks.length > 0 && visibleLinks.every((l) => selectedIds.has(l.id));
   const queueCount = props.queueIds?.length ?? 0;
-  const filterChips: [typeof typeFilter, string][] = [
+  const primaryFilterChips: [typeof typeFilter, string][] = [
     ["all", lang === "fr" ? "Tout" : "All"],
     ["youtube", "YouTube"],
     ["pdf", "PDF"],
     ["web", "Web"],
-    ...(props.onToggleQueue
-      ? ([["queue", lang === "fr" ? `Dans le podcast (${queueCount})` : `In podcast (${queueCount})`]] as [typeof typeFilter, string][])
-      : []),
   ];
 
   return (
     <>
       <div className="sticky-library-bar">
         <div className="sticky-library-row">
-          <div className="sticky-bar-left">
-            {props.toolbarStart}
-            {canSelect && (
-              <button
-                type="button"
-                className={selectMode ? "chip on" : "chip"}
-                aria-pressed={selectMode}
-                data-tip={lang === "fr" ? "Sélectionner plusieurs éléments" : "Select multiple briefs for bulk actions"}
-                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-              >
-                {selectMode ? (lang === "fr" ? "Terminer" : "Done") : lang === "fr" ? "Sélectionner" : "Select"}
-              </button>
-            )}
-          </div>
-          <div className="view-switch" role="group" aria-label={t("viewLabel")}>
-            {views.map(([value, label]) => (
-              <button
-                type="button"
-                key={value}
-                className={view === value ? "chip on" : "chip"}
-                aria-pressed={view === value}
-                onClick={() => setView(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+          <div className="sticky-bar-left">{props.toolbarStart}</div>
 
-        <div className="library-filter-row">
           <div className="library-search">
             <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
               <circle cx={11} cy={11} r={7} />
@@ -464,25 +468,71 @@ export default function LinkList(props: Props) {
               aria-label={lang === "fr" ? "Rechercher dans la bibliothèque" : "Search library"}
             />
           </div>
-          <div className="filter-chips" role="group" aria-label={lang === "fr" ? "Filtrer" : "Filter"}>
-            {filterChips.map(([value, label]) => (
+
+          <div className="sticky-bar-right">
+            {canSelect && (
+              <button
+                type="button"
+                className={selectMode ? "toolbar-ghost-btn active" : "toolbar-ghost-btn"}
+                aria-pressed={selectMode}
+                data-tip={lang === "fr" ? "Sélectionner plusieurs éléments" : "Select multiple briefs for bulk actions"}
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              >
+                <SelectCheckIcon />
+                <span>{selectMode ? (lang === "fr" ? "Terminer" : "Done") : lang === "fr" ? "Sélectionner" : "Select"}</span>
+              </button>
+            )}
+            <div className="view-segmented" role="group" aria-label={t("viewLabel")}>
+              {views.map(([value, label, icon]) => (
+                <button
+                  type="button"
+                  key={value}
+                  className={view === value ? "view-seg-btn active" : "view-seg-btn"}
+                  aria-pressed={view === value}
+                  aria-label={label}
+                  data-tip={label}
+                  onClick={() => setView(value)}
+                >
+                  {icon}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="library-filter-row">
+          <div className="filter-strip" role="group" aria-label={lang === "fr" ? "Filtrer" : "Filter"}>
+            {primaryFilterChips.map(([value, label]) => (
               <button
                 key={value}
                 type="button"
-                className={typeFilter === value ? "chip on" : "chip"}
+                className={typeFilter === value ? "filter-tab active" : "filter-tab"}
                 aria-pressed={typeFilter === value}
-                data-tip={
-                  value === "queue"
-                    ? lang === "fr"
-                      ? "Afficher uniquement les éléments ajoutés à votre prochain podcast"
-                      : "Show only briefs queued for your next podcast"
-                    : undefined
-                }
                 onClick={() => setTypeFilter(value)}
               >
                 {label}
               </button>
             ))}
+            {props.onToggleQueue && (
+              <>
+                <span className="filter-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={typeFilter === "queue" ? "filter-tab filter-queue-tab active" : "filter-tab filter-queue-tab"}
+                  aria-pressed={typeFilter === "queue"}
+                  data-tip={
+                    lang === "fr"
+                      ? "Afficher uniquement les éléments ajoutés à votre prochain podcast"
+                      : "Show only briefs queued for your next podcast"
+                  }
+                  onClick={() => setTypeFilter(typeFilter === "queue" ? "all" : "queue")}
+                >
+                  <HeadphonesIcon />
+                  <span>{lang === "fr" ? "Dans le podcast" : "In podcast"}</span>
+                  {queueCount > 0 && <span className="filter-count">{queueCount}</span>}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
