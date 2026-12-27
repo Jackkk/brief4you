@@ -50,7 +50,7 @@ struct ShareView: View {
                     let isYT = content?.url?.isYouTube ?? true
                     Image(systemName: isChannel ? "dot.radiowaves.up.forward" : (isYT ? "play.rectangle.fill" : "globe"))
                         .font(.system(size: 56))
-                        .foregroundStyle(isChannel ? Color(hex: 0x6D28FC) : (isYT ? .red : Color(hex: 0x0055EB)))
+                        .foregroundStyle(isChannel ? Theme.accent : (isYT ? .red : Theme.accent))
 
                     Text(isChannel ? L("Channel / RSS Feed") : (isYT ? L("Shared video") : L("Shared link")))
                         .font(.headline)
@@ -404,7 +404,7 @@ struct ShareView: View {
                     .padding(.vertical, 4)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Color(hex: 0x0055EB))
+                .tint(Theme.accent)
                 .accessibilityIdentifier("openAppButton")
             }
 

@@ -131,7 +131,7 @@ struct MainView: View {
                 bottomTabItem(L("Library"), systemImage: "books.vertical", activeImage: "books.vertical.fill", target: .links, tint: Theme.accent)
                 bottomTabItem(L("Feeds"), systemImage: "dot.radiowaves.up.forward", activeImage: "dot.radiowaves.up.forward", target: .rss, tint: Theme.accent)
                 bottomTabItem(L("Projects"), systemImage: "folder", activeImage: "folder.fill", target: .projects, tint: Theme.accent)
-                bottomTabItem(L("Podcasts"), systemImage: "headphones", activeImage: "headphones", target: .podcast, tint: Theme.audioDarkMid)
+                bottomTabItem(L("Podcasts"), systemImage: "headphones", activeImage: "headphones", target: .podcast, tint: Theme.accent)
             }
             .padding(.top, 8)
             .padding(.bottom, 6)

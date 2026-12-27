@@ -847,28 +847,28 @@ private struct RssFeedCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "dot.radiowaves.left.and.right")
-                    .foregroundStyle(Theme.audioTextSecondary)
+                    .foregroundStyle(Theme.accent)
                 Text(L("Private Podcast Feed"))
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
             }
             Text(L("Copy this secret link to listen in your favorite podcast app."))
                 .font(.subheadline)
-                .foregroundStyle(Theme.audioTextSecondary)
+                .foregroundStyle(Theme.muted)
 
             if isLoading && config == nil {
                 ProgressView()
-                    .tint(.white)
+                    .tint(Theme.accent)
             } else if let config, config.enabled, let feedURL = config.feedURL {
                 Text(feedURL)
                     .font(.caption.monospaced())
-                    .foregroundStyle(Theme.audioTextSecondary)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(2)
                     .textSelection(.enabled)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(hex: 0x120430), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.audioDarkBorder))
+                    .background(Theme.background, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
 
                 FlowLayout(spacing: 8) {
                     Button {
@@ -880,11 +880,11 @@ private struct RssFeedCard: View {
                         }
                     } label: {
                         Label(copied ? L("Copied") : L("Copy URL"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                            .font(.subheadline.weight(.bold))
+                            .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .foregroundStyle(Theme.audioControlIcon)
-                            .background(.white, in: Capsule())
+                            .foregroundStyle(.white)
+                            .background(Theme.accent, in: Capsule())
                     }
 
                     if let podcastURL = URL(string: feedURL.replacingOccurrences(of: "https://", with: "podcast://").replacingOccurrences(of: "http://", with: "podcast://")) {
@@ -893,9 +893,9 @@ private struct RssFeedCard: View {
                                 .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 6)
-                                .foregroundStyle(.white)
-                                .background(Color.white.opacity(0.16), in: Capsule())
-                                .overlay(Capsule().stroke(Color.white.opacity(0.32)))
+                                .foregroundStyle(Theme.accentInk)
+                                .background(Theme.violetBackground, in: Capsule())
+                                .overlay(Capsule().stroke(Theme.violetBorder))
                         }
                     }
 
@@ -906,9 +906,9 @@ private struct RssFeedCard: View {
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .foregroundStyle(.white)
-                            .background(Color.white.opacity(0.14), in: Capsule())
-                            .overlay(Capsule().stroke(Color.white.opacity(0.3)))
+                            .foregroundStyle(Theme.text)
+                            .background(.white, in: Capsule())
+                            .overlay(Capsule().stroke(Theme.border))
                     }
                     .disabled(isBusy)
 
@@ -919,9 +919,9 @@ private struct RssFeedCard: View {
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .foregroundStyle(Color(hex: 0xFECACA))
-                            .background(Theme.danger.opacity(0.24), in: Capsule())
-                            .overlay(Capsule().stroke(Color(hex: 0xFECACA).opacity(0.35)))
+                            .foregroundStyle(Theme.danger)
+                            .background(.white, in: Capsule())
+                            .overlay(Capsule().stroke(Theme.border))
                     }
                     .disabled(isBusy)
                 }
@@ -930,14 +930,14 @@ private struct RssFeedCard: View {
                     Task { await rotate() }
                 } label: {
                     HStack(spacing: 6) {
-                        if isBusy { ProgressView().tint(Theme.audioControlIcon) }
+                        if isBusy { ProgressView().tint(.white) }
                         Text(L("Enable private feed"))
-                            .font(.subheadline.weight(.bold))
+                            .font(.subheadline.weight(.semibold))
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .foregroundStyle(Theme.audioControlIcon)
-                    .background(.white, in: Capsule())
+                    .foregroundStyle(.white)
+                    .background(Theme.accent, in: Capsule())
                 }
                 .disabled(isBusy)
             }
@@ -945,20 +945,13 @@ private struct RssFeedCard: View {
             if let error {
                 Text(error)
                     .font(.caption)
-                    .foregroundStyle(Color(hex: 0xFECACA))
+                    .foregroundStyle(Theme.danger)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(
-                colors: [Theme.audioDarkStart, Theme.audioDarkMid, Theme.audioDarkEnd],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            ),
-            in: RoundedRectangle(cornerRadius: 20)
-        )
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.audioDarkBorder, lineWidth: 1))
+        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.violetBorder, lineWidth: 1))
         .padding(.top, 8)
         .task { await load() }
     }
