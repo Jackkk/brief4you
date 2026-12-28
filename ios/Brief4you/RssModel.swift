@@ -26,7 +26,11 @@ final class RssModel {
             let inbox = try await m
             messages = inbox.messages
             unreadCount = inbox.unreadCount
+            error = nil
         } catch {
+            // Task cancellation (e.g. tab switch or pull-to-refresh) is not a user-facing error.
+            if error is CancellationError { return }
+            if let urlError = error as? URLError, urlError.code == .cancelled { return }
             // Gracefully ignore 404 on older servers; surface real errors
             if case LinksAPI.APIError.notFound = error { return }
             let message = app.handle(error)
@@ -48,6 +52,8 @@ final class RssModel {
             _ = try await LinksAPI.pollAllRssFeeds()
             await load(app)
         } catch {
+            if error is CancellationError { return }
+            if let urlError = error as? URLError, urlError.code == .cancelled { return }
             self.error = app.handle(error)
         }
     }

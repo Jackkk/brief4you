@@ -34,8 +34,9 @@ class ShareViewController: UIViewController {
     private func openHostApp(_ url: URL) {
         let openSelector = NSSelectorFromString("open:options:completionHandler:")
         let legacySelector = NSSelectorFromString("openURL:")
-        let finish: () -> Void = { [weak self] in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+        let finish: @Sendable () -> Void = { [weak self] in
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(150))
                 self?.extensionContext?.completeRequest(returningItems: nil)
             }
         }

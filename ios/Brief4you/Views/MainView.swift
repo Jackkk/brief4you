@@ -81,9 +81,10 @@ struct MainView: View {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                // Start SSE immediately so events aren't missed while foreground catch-up is running.
+                model.startLiveSync()
                 Task {
                     await model.syncOnForeground(activePage: page)
-                    model.startLiveSync()
                 }
             case .background, .inactive:
                 model.stopLiveSync()

@@ -92,7 +92,8 @@ final class AppModel {
             },
             onReconnect: { [weak self] in
                 guard let self else { return }
-                Task { await self.syncOnForeground(activePage: self.page) }
+                // Force catch-up after reconnect so mutations made while disconnected are never skipped by cooldown.
+                Task { await self.syncOnForeground(activePage: self.page, force: true) }
             },
             onUnauthorized: { [weak self] in
                 self?.endSession(message: L("Your session has expired. Please sign in again."))
@@ -104,14 +105,14 @@ final class AppModel {
         eventStream.stop()
     }
 
-    func syncOnForeground(activePage: MainView.Page) async {
+    func syncOnForeground(activePage: MainView.Page, force: Bool = false) async {
         guard phase == .signedIn else { return }
         let shareSavedAfterLastSync: Bool = {
             guard let ts = AppGroup.lastExternalMutation else { return false }
             return ts > lastForegroundSync
         }()
         let cooldownElapsed = Date().timeIntervalSince(lastForegroundSync) >= 15
-        guard shareSavedAfterLastSync || cooldownElapsed else { return }
+        guard force || shareSavedAfterLastSync || cooldownElapsed else { return }
         lastForegroundSync = Date()
 
         switch activePage {

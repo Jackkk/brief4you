@@ -1059,7 +1059,7 @@ struct PodcastScheduleCardView: View {
                 .buttonStyle(.web(.secondary, small: true))
             }
 
-            if isExpanded, var cfg = config {
+            if isExpanded, let cfg = config {
                 Divider().overlay(Theme.border)
 
                 Toggle(L("Enable scheduled auto-podcasts"), isOn: Binding(

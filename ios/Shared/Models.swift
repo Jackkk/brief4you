@@ -238,7 +238,7 @@ nonisolated enum SourceText {
 /// A user's project: a named group of saved links, with an on-demand combined summary.
 nonisolated struct Project: Decodable, Sendable, Identifiable {
     let id: String
-    let name: String
+    var name: String
     let createdAt: Date?
     let linkCount: Int
     /// Links with a saved video analysis: the inputs of the combined summary.
