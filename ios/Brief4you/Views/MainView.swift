@@ -6,6 +6,7 @@ struct MainView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showAbout = false
 
     private var page: Page {
         get { model.page }
@@ -68,6 +69,9 @@ struct MainView: View {
             case .video(let link): VideoPlayerScreen(link: link)
             case .pdf(let link): PDFViewerScreen(link: link)
             }
+        }
+        .sheet(isPresented: $showAbout) {
+            AboutSheet()
         }
         .onChange(of: model.isAdmin) { _, isAdmin in
             if !isAdmin && page == .prompts { page = .links }
@@ -183,6 +187,12 @@ struct MainView: View {
                 }
             }
             Divider()
+            Button {
+                showAbout = true
+            } label: {
+                Label(L("About"), systemImage: "info.circle")
+            }
+            .accessibilityIdentifier("menuAboutButton")
             Button(role: .destructive) {
                 Task { await model.signOut() }
             } label: {

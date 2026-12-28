@@ -22,6 +22,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 - `POST /api/links` canonicalizes YouTube URLs by video ID to deduplicate entries per user.
 - Shared analyses are cached by `(video_id, language, prompt_set)`. Missing transcripts/analyses call TranscriptAPI + Gemini.
+- When `analyze_in_background: true` is passed to `POST /api/links` (used by the iOS Share Extension), the link is committed and returned immediately (`analysis_status: "none"`) while transcript + Gemini analysis + chapters run in a FastAPI `BackgroundTasks` worker, broadcasting SSE `events.notify(user.id, "links", "projects", "me")` when done.
 - Chapters run asynchronously after analysis (`pending` → polled GET), preferring valid creator chapters before timestamped transcript proposals.
 - Auto-analyze on capture (Chrome & iOS Share Extension) is controlled per plan by Admin **`auto_analyze_capture_plans`** (`GET /api/me` → `auto_analyze_on_capture`).
 
@@ -66,7 +67,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 ### Web & Chrome (`web/`)
 - `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/styles.css`
-- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`.
+- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`, `AboutModal.tsx`.
 - `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
 
 ### iPhone (`ios/`)
@@ -98,7 +99,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
   - Backend: `.venv/bin/python -m pytest` (uses mocked providers & SQLite fallback when `DATABASE_URL` is unset)
 
 ### Versioning (4 Independent Release Units)
-Each deployable surface tracks its own version number (while embedding the Git commit hash for traceability):
+Each deployable surface tracks its own version number (while embedding the Git commit hash for traceability), and each active platform exposes an **About** popup from the user icon menu with the long Brief4you wordmark logo, short pitch, and version/build info:
 - **Web App + Backend (Render):** `VERSION` at repo root (read by `backend/app/version.py` and `web/build-info.ts` → `appVersion()`).
 - **Chrome Extension (Chrome Web Store):** `web/extension/manifest.json` `"version"` (read by `web/build-info.ts` → `extensionVersion()`).
 - **iOS App + Share Extension (App Store):** `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `ios/Brief4you.xcodeproj` (mirrored in `ios/Tests/project.yml`).

@@ -88,7 +88,7 @@ The token is an **app token** (starts with `lk_`, valid 1 year) that the server 
 | Method | Path | Body | Result |
 |---|---|---|---|
 | GET | `/api/links` | | **your** links, newest first |
-| POST | `/api/links` | `{"url": "https://…", "title": "optional", "project_ids"?: [1, 2]}` | **201** + the new link, with its analysis for YouTube videos. **200** + the existing link if this YouTube video is already in your library (see below). **422** if the URL is not http/https |
+| POST | `/api/links` | `{"url": "https://…", "title": "optional", "project_ids"?: [1, 2], "analyze_in_background"?: false}` | **201** + the new link, with its analysis for YouTube videos (or returning immediately with `analysis_status: "none"` while analysis runs in a background task when `analyze_in_background: true`). **200** + the existing link if this YouTube video is already in your library (see below). **422** if the URL is not http/https |
 | GET | `/api/links/{id}` | | the link (**404** if not found or not yours) |
 | GET | `/api/links/lookup?url=…` | | your saved link for this page (any YouTube URL form, or the exact URL of an imported PDF); **404** if not saved yet |
 | PUT | `/api/links/{id}` | `{"url"?: "…", "title"?: "…"}` (only the fields you send change) | the updated link |
@@ -662,6 +662,8 @@ Every page of the website shows two lines at the bottom:
 If both lines show the same commit, the website and the server run the same code. If they differ (an old tab still open
 after a deploy), the footer says so: reload the page. When something can't be known, it says *commit unknown* or
 *Server: version unavailable* instead of guessing. The iPhone app reads the same information from `GET /api/version`.
+
+On all active platforms (**Web**, **Chrome Extension**, and **iOS**), the user icon menu includes an **About** / **À propos** item that opens a compact popup showing the long Brief4you wordmark logo, a short pitch, and the current platform's version/build alongside the server version. (The Chrome extension also keeps its version visible in the side panel footer and in Chrome's extension management screen.)
 
 To compare the three places:
 

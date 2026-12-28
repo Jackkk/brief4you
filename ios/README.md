@@ -2,7 +2,7 @@
 
 A native SwiftUI version of the **My Links** web app, plus a **Share Extension**.
 - **The app**: sign in with Google and see your saved videos with their AI analysis (summary, main insights, conclusion, …). You can also add and delete links, group videos into **Projects**, choose your language (English or French) on the **Profile** page and, if you're an admin, edit the analysis prompts on the **Prompts** page.
-- **The share extension**: in YouTube, tap **Share**, then **Brief4you**. The video is saved to your library and its analysis appears right away. You can also tick one or more projects to add it to.
+- **The share extension**: in YouTube, tap **Share**, then **Brief4you**. The video is saved immediately while the AI analysis runs in the background (`analyze_in_background: true`). You can see that the analysis is ongoing, pick one or more projects, toggle **Add to podcasts to be created** (podcast queue), and tap **Done / OK** right away without waiting for analysis to finish.
 
 The whole interface, including the share sheet, follows the language chosen in **Profile**, not the iPhone's language. The server also uses it as the language of new analyses.
 
@@ -11,7 +11,7 @@ The whole interface, including the share sheet, follows the language chosen in *
   - `Brief4youApp.swift`: app entry point.
   - `AppModel.swift`: sign-in (Google, through the server's `/mobile-login` page), profile and language. Also includes `LibraryModel.swift`, `ProjectsModel.swift` and `PromptsModel.swift`.
   - `Media.swift`: video chapters and library display settings (server calls and models). `YouTubePlayer.swift`: YouTube's official embedded player.
-  - `Views/`: the screens: `SignInView`, `MainView` (header and tabs), `LibraryView`, `AnalysisBlock`, `ProjectsView`, `ProjectSummaryCard`, `PromptsView`, `ProfileView`, `VideoPlayerScreen`, `PDFViewerScreen`, `MediaThumbnail`.
+  - `Views/`: the screens: `SignInView`, `MainView` (header and tabs), `AboutSheet` (About popup from the profile menu), `LibraryView`, `AnalysisBlock`, `ProjectsView`, `ProjectSummaryCard`, `PodcastView`, `PromptsView`, `ProfileView`, `VideoPlayerScreen`, `PDFViewerScreen`, `MediaThumbnail`.
   - `Info.plist`: registers the `linksapp://` address that the sign-in page returns to.
 - `ShareExtension/`: the share extension (`ShareView.swift` is the screen, `ShareViewController.swift` hosts it).
 - `Shared/`: code and texts used by **both** the app and the extension.
@@ -61,7 +61,7 @@ Run the app again from Xcode after editing, so the iPhone gets the new values.
 In Debug builds you can point the app at another server without editing `Config.swift`. Go to **Product → Scheme → Edit Scheme → Run → Arguments** and add the launch argument `-apiBaseURL http://127.0.0.1:8765`. The share extension uses the same address. Remove the argument to go back to `Config.swift`.
 
 ### What you'll see when sharing
-- **Analyzing video…** (for YouTube links) or **Saving…** (other links), with a seconds counter: the server gets the video's transcript and asks Gemini to analyze it, which usually takes 5–15 seconds. A free Render server sleeps when unused, so the first save can take another 30–60 seconds. The app waits up to 120 seconds.
+- **AI analysis in progress…** (for YouTube links) with a seconds counter: the video is saved immediately (`POST /api/links` with `analyze_in_background: true`) while the server gets the transcript and runs Gemini in the background. You can immediately select projects, toggle **Add to podcasts to be created**, and tap **Done / OK** to close without waiting. If you stay on the share sheet, it polls every 2 seconds and shows the analysis cards as soon as they're ready.
 - **Saved ✓ followed by the analysis**: one card per section (for example *Summary*, *Main insights*, *Conclusion*). The sections come from the prompts configured on the server, so their number and titles can change. Scroll to read them all.
 - **Already in your library ✓**: you had saved this video before; its analysis is shown again.
 - **Saved ✓** only: the link is saved but wasn't analyzed (not a YouTube video, or an older server without analysis). The video title appears if the server found one.
@@ -86,7 +86,7 @@ A project is a named group of your saved videos, for example *Climate talks* or 
 - **Share sheet**: under the video, tick the projects to add it to (or create one), then tap **Add to project**. Sharing only adds: projects the video is already in stay ticked and are never removed. With several projects ticked, the video is added to all of them or, if one was deleted meanwhile, to none (you're asked to check your choice). Leave everything unticked to just save the video.
 
 ## Version number
-The app shows its version in the **Profile** tab, in the **About** card, for example **Version 1.2 (build 5)**. Compare it with the table below to know which build is installed on your iPhone. The sign-in screen and the share sheet show it too.
+The app shows its version in the **About** sheet (from the user icon menu, with the long Brief4you wordmark logo and pitch text) and in the **Profile** tab's **About** card, for example **Version 1.3.2 (build 12)**. Compare it with the table below to know which build is installed on your iPhone. The sign-in screen and the share sheet show it too.
 
 The **About** card also shows the **server** version and its Git revision, for example *Version 1.0.0 · revision 45f849a*, read from the server's `/api/version` (no sign-in needed). Compare the revision with the latest commit of `Jackkk/brief4you` on GitHub to know which code Render is running. If the server runs an older version without this endpoint, the card says *Version not available (older server)*. If it can't be reached, it says so and offers **Check again**.
 - **Version** (`MARKETING_VERSION`, e.g. 1.1): change it when the app gets new features.
@@ -101,6 +101,7 @@ To change them: in Xcode, select the **Brief4you** project, then the **Brief4you
 | 1.2 (3) | Video player with chapters (creator or AI), PDF viewer, video thumbnails, list / thumbnails / gallery views |
 | 1.2 (4) | App renamed **Brief4you** (home screen, share sheet and texts) |
 | 1.2 (5) | New Brief4you app icon |
+| 1.3.2 (12) | Non-blocking Share Extension with background AI analysis (`analyze_in_background`), **Add to podcasts to be created** queue in Share Extension & Podcast tab, and **About** popup from the user icon menu |
 
 ## Tests
 The tests use their own Xcode project, generated by [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). They run on a copy in `/tmp` and never read or change your API key.

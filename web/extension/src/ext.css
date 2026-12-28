@@ -37,6 +37,65 @@ body.ext-body { background: var(--bg-canvas, #f6f7f9); color: var(--text-primary
   background: rgba(255, 255, 255, 0.3) !important;
   border-color: #ffffff !important;
 }
+.ext-user-menu {
+  margin-left: auto;
+  position: relative;
+}
+.ext-user-menu .ext-header-avatar {
+  margin-left: 0;
+}
+.ext-user-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 190px;
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #111318);
+  border: 1px solid var(--border, #dde3ec);
+  border-radius: 14px;
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.25);
+  padding: 6px;
+  z-index: 30;
+}
+.ext-user-dropdown-head {
+  padding: 6px 10px 4px;
+}
+.ext-user-dropdown-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary, #111318);
+}
+.ext-user-dropdown-email {
+  font-size: 0.72rem;
+  color: var(--muted, #646b7a);
+  word-break: break-all;
+}
+.ext-user-dropdown-sep {
+  height: 1px;
+  background: var(--border, #e2e8f0);
+  margin: 4px 6px;
+}
+.ext-user-dropdown-item {
+  width: 100%;
+  text-align: left;
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-primary, #111318) !important;
+  padding: 8px 10px !important;
+  border-radius: 9px !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.ext-user-dropdown-item:hover {
+  background: var(--bg-canvas, #f2f5f9) !important;
+}
+.ext-user-dropdown-item.danger {
+  color: #cf222e !important;
+}
+.ext-user-dropdown-item.danger:hover {
+  background: #fef2f2 !important;
+}
 .ext-status-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }

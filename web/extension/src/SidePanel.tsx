@@ -4,6 +4,7 @@ import { connectEvents, type SyncDomain } from "../../src/events";
 import { useI18n } from "../../src/i18n";
 import type { ExtensionSettings, Link, Me, PodcastQueue, Project, RssFeed } from "../../src/types";
 import { isYouTubeChannelUrl } from "../../src/types";
+import { AboutModal } from "../../src/components/AboutModal";
 import { VersionLine } from "../../src/components/LegalPage";
 import ItemView, { analyzeLabel, PdfImport, PendingActions, processingMessage } from "./ItemView";
 import { signIn, signOut } from "./auth";
@@ -28,7 +29,21 @@ export default function SidePanel() {
   const [itemRefreshKey, setItemRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const lastCatchUpRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [userMenuOpen]);
 
   // Follow the active tab of the window this panel belongs to.
   useEffect(() => {
@@ -148,16 +163,53 @@ export default function SidePanel() {
           height={24}
         />
         {signedIn && (
-          <button
-            type="button"
-            className="ext-header-avatar"
-            aria-label={t("signOut")}
-            data-tip={me?.email ? `${me.email} — ${t("signOut")}` : t("signOut")}
-            data-tip-pos="bottom"
-            onClick={() => void signOut().then(() => setSignedIn(false))}
-          >
-            {(me?.name || me?.email || "?").trim().charAt(0).toUpperCase()}
-          </button>
+          <div className="ext-user-menu" ref={userMenuRef}>
+            <button
+              type="button"
+              className="ext-header-avatar"
+              aria-haspopup="menu"
+              aria-expanded={userMenuOpen}
+              aria-label={me?.email || t("tabProfile")}
+              onClick={() => setUserMenuOpen((open) => !open)}
+            >
+              {(me?.name || me?.email || "?").trim().charAt(0).toUpperCase()}
+            </button>
+            {userMenuOpen && (
+              <div className="ext-user-dropdown" role="menu">
+                {(me?.name || me?.email) && (
+                  <>
+                    <div className="ext-user-dropdown-head">
+                      {me?.name && <div className="ext-user-dropdown-name">{me.name}</div>}
+                      {me?.email && <div className="ext-user-dropdown-email">{me.email}</div>}
+                    </div>
+                    <div className="ext-user-dropdown-sep" />
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="ext-user-dropdown-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    setAboutOpen(true);
+                  }}
+                >
+                  {lang === "fr" ? "À propos" : "About"}
+                </button>
+                <button
+                  type="button"
+                  className="ext-user-dropdown-item danger"
+                  role="menuitem"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    void signOut().then(() => setSignedIn(false));
+                  }}
+                >
+                  {t("signOut")}
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </header>
 
@@ -210,6 +262,12 @@ export default function SidePanel() {
       <footer className="ext-version">
         <VersionLine clientLabel={t("extVersion")} showReload={false} />
       </footer>
+      <AboutModal
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        logoSrc="logo-wordmark-violet.png"
+        platformLabel={t("extVersion")}
+      />
     </div>
   );
 }

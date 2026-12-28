@@ -6,6 +6,7 @@ import { useI18n, type Language } from "./i18n";
 import type { Link, LinkInput, Me, Project, RssFeed, UserMessage } from "./types";
 import { isYouTubeUrl } from "./types";
 import AddSource from "./components/AddSource";
+import { AboutModal } from "./components/AboutModal";
 import AdminPage from "./components/AdminPage";
 import LegalPage, { LegalFooter } from "./components/LegalPage";
 import LinkList from "./components/LinkList";
@@ -69,6 +70,7 @@ function LinksApp() {
   const [rssRefreshKey, setRssRefreshKey] = useState(0);
   const [podcastRefreshKey, setPodcastRefreshKey] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; message: string; retry?: () => void }[]>([]);
   const toastIdRef = useRef(0);
   const queueVersionRef = useRef(0);
@@ -656,6 +658,22 @@ function LinksApp() {
                   <div className="user-dropdown-sep" />
                   <button
                     type="button"
+                    className="user-dropdown-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      setAboutOpen(true);
+                    }}
+                  >
+                    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx={12} cy={12} r={10} />
+                      <line x1={12} y1={16} x2={12} y2={12} />
+                      <line x1={12} y1={8} x2={12.01} y2={8} />
+                    </svg>
+                    <span>{lang === "fr" ? "À propos" : "About"}</span>
+                  </button>
+                  <button
+                    type="button"
                     className="user-dropdown-item danger"
                     role="menuitem"
                     onClick={() => {
@@ -857,6 +875,8 @@ function LinksApp() {
       )}
       <LegalFooter />
       </main>
+
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
 
       {toasts.length > 0 && (
         <div className="app-toast-stack" role="status" aria-live="polite">

@@ -873,6 +873,27 @@ button.secondary.queue-on { background: #f3eeff; border-color: var(--accent); co
 
 .ui-modal-close:hover { background: #f2f5f9; color: #0f172a; }
 
+.about-modal { width: min(400px, 100%); padding: 32px 26px 24px; }
+.about-modal-body { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
+.about-wordmark { height: 34px; width: auto; max-width: 240px; object-fit: contain; display: block; }
+.about-wordmark-dark { display: none; }
+.about-pitch { margin: 0; font-size: 0.94rem; line-height: 1.5; color: var(--text-secondary, #475569); max-width: 310px; }
+.about-version-box {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-canvas, #f6f7f9);
+  border: 1px solid var(--border, #dde3ec);
+  font-size: 0.8rem;
+  color: var(--muted, #646b7a);
+}
+.about-version-box .version-line { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.about-close-btn { min-width: 110px; border-radius: 999px; }
+@media (prefers-color-scheme: dark) {
+  .about-wordmark-light { display: none; }
+  .about-wordmark-dark { display: block; }
+}
+
 .ui-modal-title {
   margin: 0 32px 6px 0;
   font-family: "Albert Sans", system-ui, -apple-system, sans-serif;

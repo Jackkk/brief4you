@@ -1464,6 +1464,23 @@
         }
       }
     },
+    "Close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer"
+          }
+        }
+      }
+    },
     "Close the player": {
       "extractionState": "manual",
       "localizations": {
@@ -6494,6 +6511,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trop long : %lld caractères, au maximum %lld."
+          }
+        }
+      }
+    },
+    "Turn YouTube videos, articles, PDFs, and feeds into concise AI briefs and ready-to-listen podcasts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn YouTube videos, articles, PDFs, and feeds into concise AI briefs and ready-to-listen podcasts."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transformez vos vidéos YouTube, articles, PDF et flux en résumés IA clairs et en podcasts prêts à écouter."
           }
         }
       }
