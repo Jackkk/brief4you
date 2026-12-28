@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct MyTestAppApp: App {
+struct Brief4youApp: App {
     @State private var model = AppModel()
 
     init() {

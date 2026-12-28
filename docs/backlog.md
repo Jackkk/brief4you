@@ -94,7 +94,7 @@ Today Brief4you covers **Web**, **iPhone + Share Extension**, and **Chrome Exten
 - Everyone receives long PDFs, research reports, and Substack/industry newsletters in their inbox.
 - Forwarding an email (or PDF attachment) to their personal Brief4you address automatically imports the newsletter or PDF, runs the analysis in their profile language, and optionally queues it for their next podcast.
 
-### 4.3 iOS Superpowers (Building on `MyTestApp`)
+### 4.3 iOS Superpowers (Building on `Brief4you`)
 - **Offline Audio & Read Cache:** Download generated podcasts and summaries for flights, trains, and subway commutes.
 - **Lock-Screen & Home-Screen Widgets + Siri Shortcuts:** *"Hey Siri, add this to Brief4you"* or a 1-tap Lock Screen widget launching the latest Brief4you podcast.
 - **CarPlay Audio Template:** Direct playback of Brief4you episodes and audio chapters in the car.

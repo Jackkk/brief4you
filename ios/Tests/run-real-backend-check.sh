@@ -10,7 +10,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BACKEND_REPO="$(cd "${1:-$ROOT/..}" && pwd)"
-WORK="${WORK:-/tmp/mytestapp-real}"
+WORK="${WORK:-/tmp/brief4you-real}"
 PORT="${REAL_PORT:-8767}"
 DEVICE="${2:-$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r))')}"
 PYTHON="$BACKEND_REPO/.venv/bin/python"
@@ -64,7 +64,7 @@ xcrun simctl keychain "$DEVICE" reset
 
 STATUS=0
 TEST_RUNNER_REAL_BACKEND_URL="http://127.0.0.1:$PORT" xcodebuild test \
-  -project "$WORK/app/MyTestAppTests.xcodeproj" -scheme MyTestAppTests -destination "id=$DEVICE" \
+  -project "$WORK/app/Brief4youTests.xcodeproj" -scheme Brief4youTests -destination "id=$DEVICE" \
   ${REAL_ONLY_TESTING:--only-testing:UnitTests/RealBackendTests} -derivedDataPath "$WORK/dd" >"$WORK/test.log" 2>&1 || STATUS=$?
 grep -E "Test Case .*(passed|failed|skipped)|error:|TEST (SUCCEEDED|FAILED)" "$WORK/test.log" | sort -u || true
 echo "Analysis runs started during the check (expected 0): $(cd "$WORK" && "${ENV[@]}" "$PYTHON" -c 'import sys; sys.path.insert(0, "backend"); from app.database import SessionLocal; from app.models import AnalysisRun; print(SessionLocal().query(AnalysisRun).count())')"

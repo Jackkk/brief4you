@@ -1,4 +1,4 @@
-# Brief4you for iPhone (Xcode project: MyTestApp)
+# Brief4you for iPhone (Xcode project: Brief4you)
 
 A native SwiftUI version of the **My Links** web app, plus a **Share Extension**.
 - **The app**: sign in with Google and see your saved videos with their AI analysis (summary, main insights, conclusion, …). You can also add and delete links, group videos into **Projects**, choose your language (English or French) on the **Profile** page and, if you're an admin, edit the analysis prompts on the **Prompts** page.
@@ -7,8 +7,8 @@ A native SwiftUI version of the **My Links** web app, plus a **Share Extension**
 The whole interface, including the share sheet, follows the language chosen in **Profile**, not the iPhone's language. The server also uses it as the language of new analyses.
 
 ## Contents
-- `MyTestApp/`: the main app.
-  - `MyTestAppApp.swift`: app entry point.
+- `Brief4you/`: the main app.
+  - `Brief4youApp.swift`: app entry point.
   - `AppModel.swift`: sign-in (Google, through the server's `/mobile-login` page), profile and language. Also includes `LibraryModel.swift`, `ProjectsModel.swift` and `PromptsModel.swift`.
   - `Media.swift`: video chapters and library display settings (server calls and models). `YouTubePlayer.swift`: YouTube's official embedded player.
   - `Views/`: the screens: `SignInView`, `MainView` (header and tabs), `LibraryView`, `AnalysisBlock`, `ProjectsView`, `ProjectSummaryCard`, `PromptsView`, `ProfileView`, `VideoPlayerScreen`, `PDFViewerScreen`, `MediaThumbnail`.
@@ -23,13 +23,13 @@ The whole interface, including the share sheet, follows the language chosen in *
   - `Theme.swift`: the web app's colours, cards, buttons and badges.
   - `MarkdownText.swift`: displays the analysis text (paragraphs, lists, bold, italic, links).
   - `Localizable.xcstrings`: every text in English and French.
-- `Tests/`: automated tests (see [Tests](#tests)). Not part of `MyTestApp.xcodeproj`.
+- `Tests/`: automated tests (see [Tests](#tests)). Not part of `Brief4you.xcodeproj`.
 - The folders are *synchronized* in Xcode, so a new `.swift` file put in one of them is compiled automatically.
 
 ## How to run it
-1. Double-click **`MyTestApp.xcodeproj`** to open it in Xcode.
-2. **Set your Team on both targets.** In the project navigator, select the blue *MyTestApp* project:
-   - Under **Targets → MyTestApp → Signing & Capabilities**, choose your **Team**.
+1. Double-click **`Brief4you.xcodeproj`** to open it in Xcode.
+2. **Set your Team on both targets.** In the project navigator, select the blue *Brief4you* project:
+   - Under **Targets → Brief4you → Signing & Capabilities**, choose your **Team**.
    - Do the same for **Targets → ShareExtension**.
    - If Xcode reports that the bundle identifier is taken, change `com.example999` to something unique, such as `com.yourname`. Use the same prefix on both targets, so the extension's ID stays `<app id>.ShareExtension`.
 3. **App Group (shared login).** Both targets have the **App Groups** capability with `group.com.example999.MyTestApp`. It lets the share extension use the login of the app. If you changed the bundle prefix, rename the group the same way:
@@ -38,7 +38,7 @@ The whole interface, including the share sheet, follows the language chosen in *
 
    Xcode registers the group automatically when you build for your iPhone. If it can't, add it in **Signing & Capabilities → App Groups**. Some free Personal Teams don't allow App Groups; in that case the extension asks you to sign in.
 4. **Set your server in `Shared/Config.swift`** (see the next section).
-5. Connect your iPhone, select it as the run destination, choose the **MyTestApp** scheme, and press **Run** (⌘R).
+5. Connect your iPhone, select it as the run destination, choose the **Brief4you** scheme, and press **Run** (⌘R).
    - The first time, you may need to trust the developer on your iPhone: **Settings → General → VPN & Device Management**. You may also need to turn on **Developer Mode**.
 6. Open **Brief4you** and tap **Sign in with Google**. iOS asks whether the app may use the server to sign in: tap **Continue**. New users get an account automatically.
 7. Open **YouTube**, play a video, and tap **Share**. Scroll the row of app icons to the end, tap **More**, turn on **Brief4you**, and optionally drag it to the top. Then tap **Brief4you**.
@@ -92,7 +92,7 @@ The **About** card also shows the **server** version and its Git revision, for e
 - **Version** (`MARKETING_VERSION`, e.g. 1.1): change it when the app gets new features.
 - **Build** (`CURRENT_PROJECT_VERSION`, e.g. 2): add 1 every time you install a new build on a device (or upload it to TestFlight).
 
-To change them: in Xcode, select the **MyTestApp** project, then the **MyTestApp** target > **General** > **Identity**. They are set at project level, so the share extension always has the same numbers. Keep `Tests/project.yml` in sync. The app number doesn't come from Git: it only changes when you change it.
+To change them: in Xcode, select the **Brief4you** project, then the **Brief4you** target > **General** > **Identity**. They are set at project level, so the share extension always has the same numbers. Keep `Tests/project.yml` in sync. The app number doesn't come from Git: it only changes when you change it.
 
 | Version (build) | What's new |
 |---|---|
@@ -104,7 +104,7 @@ To change them: in Xcode, select the **MyTestApp** project, then the **MyTestApp
 
 ## Tests
 The tests use their own Xcode project, generated by [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). They run on a copy in `/tmp` and never read or change your API key.
-- `Tests/run-tests.sh [simulator-id]`: unit tests and UI tests (projects, share sheet, French) against a **mock server** (`Tests/mock/`, port 8766). Screenshots are saved in `/tmp/mytestapp-tests/screenshots`.
+- `Tests/run-tests.sh [simulator-id]`: unit tests and UI tests (projects, share sheet, French) against a **mock server** (`Tests/mock/`, port 8766). Screenshots are saved in `/tmp/brief4you-tests/screenshots`.
 - `Tests/run-real-backend-check.sh [path-to-brief4you-root] [simulator-id]`: runs the app's server calls against the **real Brief4you backend** (`../backend`), started locally on a throwaway SQLite database, with no Google, Gemini or TranscriptAPI keys and a temporary key. It needs the repo's `.venv`.
 - To save time, run only what you changed: `ONLY_TESTING="UITests/MediaUITests" Tests/run-tests.sh` (a class, or `UITests/MediaUITests/test2_AIChaptersMadeOnFirstView` for one test), or `REAL_ONLY_TESTING="-only-testing:UnitTests/RealBackendTests/testMediaAgainstRealBackend"` for the real-backend check. Some UI tests reuse what earlier tests in the same class created (for example `PDFUITests` test 4), so run those with their class.
 

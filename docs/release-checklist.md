@@ -16,13 +16,13 @@ Temporary checklist for items that require external dashboards, manual device te
 
 ## Pending Before App Store / Public Launch
 - [ ] **Sign in with Apple (Apple Guideline 4.8):**
-  1. In **Apple Developer Portal**, enable **Sign in with Apple** on the `MyTestApp` App ID (and configure Services ID / key if Neon Auth requires it).
-  2. In **Xcode** → `MyTestApp` target → **Signing & Capabilities** → **`+ Capability`** → add **Sign in with Apple**.
+  1. In **Apple Developer Portal**, enable **Sign in with Apple** on the `com.example999.MyTestApp` App ID (and configure Services ID / key if Neon Auth requires it).
+  2. In **Xcode** → `Brief4you` target → **Signing & Capabilities** → **`+ Capability`** → add **Sign in with Apple**.
   3. Enable **Apple** as a sign-in provider in **Neon Auth**.
   4. Wire the **Sign in with Apple** button into `SignInView.swift` and `/mobile-login`.
 - [ ] **Rotate / delete `API_KEY` on Render:** The backend no longer accepts it (`auth.py`), so remove `API_KEY` from Render environment variables.
 - [ ] **Manual device verification:**
-  - Open `ios/MyTestApp.xcodeproj` in **Xcode**, build/run on Simulator or iPhone, and verify Logo B icon, bottom `TabView`, dark-violet `Private Podcast Feed`, and Delete Account dialog.
+  - Open `ios/Brief4you.xcodeproj` in **Xcode**, build/run on Simulator or iPhone, and verify Logo B icon, bottom `TabView`, dark-violet `Private Podcast Feed`, and Delete Account dialog.
   - Reload the unpacked extension from `web/public/downloads/brief4you-chrome-extension.zip` in `chrome://extensions` (verify Logo B icon, single-CTA webpage card, and `auto_analyze_on_capture`).
   - Verify live paid-provider calls (TranscriptAPI, Gemini, R2 PDF upload/download, scanned PDF visual reading) when ready.
 - [ ] **Chrome Web Store submission (optional):** Provide one-line justifications for `optional_host_permissions` (`https://*/*`, `http://*/*` — user-confirmed protected PDF download) and verify Privacy Policy URL.

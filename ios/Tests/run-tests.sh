@@ -4,7 +4,7 @@
 # Needs XcodeGen (brew install xcodegen). Screenshots are exported to $WORK/screenshots.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-WORK="${WORK:-/tmp/mytestapp-tests}"
+WORK="${WORK:-/tmp/brief4you-tests}"
 PORT="${MOCK_PORT:-8766}"
 DEVICE="${1:-$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r))')}"
 
@@ -33,7 +33,7 @@ STATUS=0
 # Optional: ONLY_TESTING="UITests/PDFUITests UnitTests" runs a subset.
 ONLY=()
 for t in ${ONLY_TESTING:-}; do ONLY+=("-only-testing:$t"); done
-xcodebuild test -project "$WORK/MyTestAppTests.xcodeproj" -scheme MyTestAppTests \
+xcodebuild test -project "$WORK/Brief4youTests.xcodeproj" -scheme Brief4youTests \
   -destination "id=$DEVICE" -derivedDataPath "$WORK/dd" -resultBundlePath "$WORK/results.xcresult" \
   ${ONLY[@]+"${ONLY[@]}"} >"$WORK/test.log" 2>&1 || STATUS=$?
 grep -E "Test Case .*(passed|failed)|error:|TEST (SUCCEEDED|FAILED)|Executed" "$WORK/test.log" | sort -u || true

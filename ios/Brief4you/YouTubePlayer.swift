@@ -100,8 +100,8 @@ final class YouTubePlayerController {
 
     /// YouTube asks embedding apps to identify themselves (Referer and `origin`): https://<bundle id>.
     static var origin: URL {
-        let id = (Bundle.main.bundleIdentifier ?? "app.mytestapp").lowercased()
-        return URL(string: "https://\(id)") ?? URL(string: "https://app.mytestapp")!
+        let id = (Bundle.main.bundleIdentifier ?? "app.brief4you").lowercased()
+        return URL(string: "https://\(id)") ?? URL(string: "https://app.brief4you")!
     }
 
     static func html(videoID: String) -> String {

@@ -1,5 +1,5 @@
 import XCTest
-@testable import MyTestApp
+@testable import Brief4you
 
 /// PDF items (pdf-api-contract.md v1.1): decoding, import request and errors, podcast rules and texts.
 final class DocumentModelTests: XCTestCase {

@@ -12,7 +12,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 - **Web app (`web/src`):** React + TypeScript + Vite, served by FastAPI from `web/dist`.
 - **Chrome extension (`web/extension`):** Manifest V3 side panel, service worker, and YouTube watch-page content script reusing `web/src/api.ts` and UI components. Built to `web/dist-extension` and packaged at `web/public/downloads/brief4you-chrome-extension.zip`.
-- **iPhone app & Share Extension (`ios/`):** SwiftUI app (`MyTestApp.xcodeproj`) with shared App Group Keychain token so the Share Extension saves URLs directly via the API.
+- **iPhone app & Share Extension (`ios/`):** SwiftUI app (`Brief4you.xcodeproj`) with shared App Group Keychain token so the Share Extension saves URLs directly via the API.
 - **Android app (`android/`):** Planned Kotlin / Jetpack Compose client using the same API and SSE contract.
 
 ## 2. Core Workflows
@@ -70,7 +70,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
 
 ### iPhone (`ios/`)
-- `MyTestApp/Views/` — `MainView.swift` (native bottom `TabView`), `LibraryView.swift`, `RssViews.swift`, `ProjectsView.swift`, `PodcastView.swift`, `VideoPlayerScreen.swift`, `PDFViewerScreen.swift`, `ChatSheet.swift`, `ProfileView.swift`, `SignInView.swift`.
+- `Brief4you/Views/` — `MainView.swift` (native bottom `TabView`), `LibraryView.swift`, `RssViews.swift`, `ProjectsView.swift`, `PodcastView.swift`, `VideoPlayerScreen.swift`, `PDFViewerScreen.swift`, `ChatSheet.swift`, `ProfileView.swift`, `SignInView.swift`.
 - `Shared/` — `LinksAPI.swift`, `Models.swift`, `Theme.swift`, `AppGroup.swift`.
 - `ShareExtension/` — `ShareView.swift`, `ShareViewController.swift`.
 

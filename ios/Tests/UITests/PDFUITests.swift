@@ -7,7 +7,7 @@ final class PDFUITests: MockUITestCase {
 
     /// A small PDF on this Mac that the app "picks" instead of showing the system picker.
     private func fixture(_ name: String) throws -> String {
-        let folder = URL(filePath: "/tmp/mytestapp-fixtures", directoryHint: .isDirectory)
+        let folder = URL(filePath: "/tmp/brief4you-fixtures", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: name)
         // Distinct bytes per file: the server de-duplicates identical PDFs.

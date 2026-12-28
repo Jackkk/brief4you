@@ -1,5 +1,5 @@
 import XCTest
-@testable import MyTestApp
+@testable import Brief4you
 
 /// Runs the app's real LinksAPI against a real local links-app backend (see Tests/run-real-backend-check.sh).
 /// Skipped unless REAL_BACKEND_URL is set, so the normal mock run never touches a server.

@@ -1,5 +1,5 @@
 import XCTest
-@testable import MyTestApp
+@testable import Brief4you
 
 /// Player & chapters contract v1.0: link media fields, chapters, display settings and times.
 final class MediaTests: XCTestCase {

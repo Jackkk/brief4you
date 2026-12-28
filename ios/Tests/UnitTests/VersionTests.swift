@@ -1,5 +1,5 @@
 import XCTest
-@testable import MyTestApp
+@testable import Brief4you
 
 /// App and server version labels: GET /api/version, older servers and unreachable servers.
 final class VersionTests: XCTestCase {

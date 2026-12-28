@@ -1,5 +1,5 @@
 import XCTest
-@testable import MyTestApp
+@testable import Brief4you
 
 /// Decoding and encoding of the Projects contract (projects-api-contract.md).
 final class ProjectsModelTests: XCTestCase {

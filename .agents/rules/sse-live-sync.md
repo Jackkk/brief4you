@@ -8,7 +8,7 @@ Whenever adding or modifying a feature that mutates user-visible data across Bri
 
 1. **Backend (`backend/app/events.py`):**
    - After every successful `db.commit()` in any mutation route or background worker, call `events.notify(user_id, *domains)` using the relevant domain(s): `"links"`, `"projects"`, `"rss"`, `"podcasts"`, `"queue"`, `"messages"`, `"me"`.
-   - If the new feature introduces a brand-new user-visible domain, add it to `VALID_DOMAINS` in `events.py`, `SyncDomain` / `VALID_DOMAINS` in `web/src/events.ts`, and `handleLiveDomains(...)` in `ios/MyTestApp/AppModel.swift` (and the Android client once built).
+   - If the new feature introduces a brand-new user-visible domain, add it to `VALID_DOMAINS` in `events.py`, `SyncDomain` / `VALID_DOMAINS` in `web/src/events.ts`, and `handleLiveDomains(...)` in `ios/Brief4you/AppModel.swift` (and the Android client once built).
    - Never inject `Depends(get_db)` into `GET /api/events` or hold a DB session open during streaming.
 
 2. **Web App (`web/src/`):**

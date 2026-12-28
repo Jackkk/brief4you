@@ -1,5 +1,5 @@
 import XCTest
-@testable import MyTestApp
+@testable import Brief4you
 
 /// Decoding, status and cost texts of the podcast contract (podcast-api-contract.md v1).
 final class PodcastModelTests: XCTestCase {

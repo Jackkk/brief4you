@@ -17,9 +17,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "434A42C2F6458D0AF67DE930"
-               BuildableName = "MyTestApp.app"
-               BlueprintName = "MyTestApp"
-               ReferencedContainer = "container:MyTestApp.xcodeproj">
+               BuildableName = "Brief4you.app"
+               BlueprintName = "Brief4you"
+               ReferencedContainer = "container:Brief4you.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -33,7 +33,7 @@
                BlueprintIdentifier = "6923230DA547CBDE286C123D"
                BuildableName = "ShareExtension.appex"
                BlueprintName = "ShareExtension"
-               ReferencedContainer = "container:MyTestApp.xcodeproj">
+               ReferencedContainer = "container:Brief4you.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -48,9 +48,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "434A42C2F6458D0AF67DE930"
-            BuildableName = "MyTestApp.app"
-            BlueprintName = "MyTestApp"
-            ReferencedContainer = "container:MyTestApp.xcodeproj">
+            BuildableName = "Brief4you.app"
+            BlueprintName = "Brief4you"
+            ReferencedContainer = "container:Brief4you.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -71,9 +71,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "434A42C2F6458D0AF67DE930"
-            BuildableName = "MyTestApp.app"
-            BlueprintName = "MyTestApp"
-            ReferencedContainer = "container:MyTestApp.xcodeproj">
+            BuildableName = "Brief4you.app"
+            BlueprintName = "Brief4you"
+            ReferencedContainer = "container:Brief4you.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <CommandLineArguments>
@@ -90,9 +90,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "434A42C2F6458D0AF67DE930"
-            BuildableName = "MyTestApp.app"
-            BlueprintName = "MyTestApp"
-            ReferencedContainer = "container:MyTestApp.xcodeproj">
+            BuildableName = "Brief4you.app"
+            BlueprintName = "Brief4you"
+            ReferencedContainer = "container:Brief4you.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

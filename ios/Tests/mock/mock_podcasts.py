@@ -160,7 +160,7 @@ def length_message(reasons, minutes, fr):
 
 
 def _make_audio():
-    path = os.path.join(tempfile.gettempdir(), "mytestapp-mock-podcast.mp3")
+    path = os.path.join(tempfile.gettempdir(), "brief4you-mock-podcast.mp3")
     if not os.path.exists(path):
         aiff = path.replace(".mp3", ".aiff")
         subprocess.run(["say", "-o", aiff, "Welcome to your podcast about large language models. "

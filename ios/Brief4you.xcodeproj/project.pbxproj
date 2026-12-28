@@ -36,16 +36,16 @@
 
 /* Begin PBXFileReference section */
 		2FA770A93DAD106743092FFA /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		CBC764824CBEF109D13758E6 /* MyTestApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyTestApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CBC764824CBEF109D13758E6 /* Brief4you.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Brief4you.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		5A1E0C0A0000000000000004 /* Exceptions for "MyTestApp" folder in "MyTestApp" target */ = {
+		5A1E0C0A0000000000000004 /* Exceptions for "Brief4you" folder in "Brief4you" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = 434A42C2F6458D0AF67DE930 /* MyTestApp */;
+			target = 434A42C2F6458D0AF67DE930 /* Brief4you */;
 		};
 		5A1E0C0A0000000000000005 /* Exceptions for "ShareExtension" folder in "ShareExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -57,12 +57,12 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		5A1E0C0A0000000000000001 /* MyTestApp */ = {
+		5A1E0C0A0000000000000001 /* Brief4you */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				5A1E0C0A0000000000000004 /* Exceptions for "MyTestApp" folder in "MyTestApp" target */,
+				5A1E0C0A0000000000000004 /* Exceptions for "Brief4you" folder in "Brief4you" target */,
 			);
-			path = MyTestApp;
+			path = Brief4you;
 			sourceTree = "<group>";
 		};
 		5A1E0C0A0000000000000002 /* ShareExtension */ = {
@@ -84,7 +84,7 @@
 		561796FFC58C88E3A081A4A0 = {
 			isa = PBXGroup;
 			children = (
-				5A1E0C0A0000000000000001 /* MyTestApp */,
+				5A1E0C0A0000000000000001 /* Brief4you */,
 				5A1E0C0A0000000000000002 /* ShareExtension */,
 				5A1E0C0A0000000000000003 /* Shared */,
 				9D830FFA66EA5D22C569136E /* Products */,
@@ -94,7 +94,7 @@
 		9D830FFA66EA5D22C569136E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				CBC764824CBEF109D13758E6 /* MyTestApp.app */,
+				CBC764824CBEF109D13758E6 /* Brief4you.app */,
 				2FA770A93DAD106743092FFA /* ShareExtension.appex */,
 			);
 			name = Products;
@@ -103,9 +103,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		434A42C2F6458D0AF67DE930 /* MyTestApp */ = {
+		434A42C2F6458D0AF67DE930 /* Brief4you */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 89E7C27131ADA52A89F86C8E /* Build configuration list for PBXNativeTarget "MyTestApp" */;
+			buildConfigurationList = 89E7C27131ADA52A89F86C8E /* Build configuration list for PBXNativeTarget "Brief4you" */;
 			buildPhases = (
 				37059992EFDFCED8F90C8D21 /* Sources */,
 				3712C4FB4F122A6DCB93D9D3 /* Resources */,
@@ -117,14 +117,14 @@
 				30953E7C185024A3D0D81598 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				5A1E0C0A0000000000000001 /* MyTestApp */,
+				5A1E0C0A0000000000000001 /* Brief4you */,
 				5A1E0C0A0000000000000003 /* Shared */,
 			);
-			name = MyTestApp;
+			name = Brief4you;
 			packageProductDependencies = (
 			);
-			productName = MyTestApp;
-			productReference = CBC764824CBEF109D13758E6 /* MyTestApp.app */;
+			productName = Brief4you;
+			productReference = CBC764824CBEF109D13758E6 /* Brief4you.app */;
 			productType = "com.apple.product-type.application";
 		};
 		6923230DA547CBDE286C123D /* ShareExtension */ = {
@@ -166,7 +166,7 @@
 					};
 				};
 			};
-			buildConfigurationList = B43EFB7326D5CAF359E27488 /* Build configuration list for PBXProject "MyTestApp" */;
+			buildConfigurationList = B43EFB7326D5CAF359E27488 /* Build configuration list for PBXProject "Brief4you" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -181,7 +181,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				434A42C2F6458D0AF67DE930 /* MyTestApp */,
+				434A42C2F6458D0AF67DE930 /* Brief4you */,
 				6923230DA547CBDE286C123D /* ShareExtension */,
 			);
 		};
@@ -343,12 +343,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = MyTestApp/MyTestApp.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Brief4you/Brief4you.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = 4D8NA827SW;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = MyTestApp/Info.plist;
+				INFOPLIST_FILE = Brief4you/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Brief4you;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -429,12 +429,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = MyTestApp/MyTestApp.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Brief4you/Brief4you.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				DEVELOPMENT_TEAM = 4D8NA827SW;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = MyTestApp/Info.plist;
+				INFOPLIST_FILE = Brief4you/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Brief4you;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -461,7 +461,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		89E7C27131ADA52A89F86C8E /* Build configuration list for PBXNativeTarget "MyTestApp" */ = {
+		89E7C27131ADA52A89F86C8E /* Build configuration list for PBXNativeTarget "Brief4you" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F0EA7B804418E679A254F4FF /* Debug */,
@@ -470,7 +470,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		B43EFB7326D5CAF359E27488 /* Build configuration list for PBXProject "MyTestApp" */ = {
+		B43EFB7326D5CAF359E27488 /* Build configuration list for PBXProject "Brief4you" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A989876A7DDFE57C4DEA939B /* Debug */,

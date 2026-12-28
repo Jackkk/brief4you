@@ -39,7 +39,7 @@ What happens when you share a YouTube video:
 brief4you/
 ├── backend/              # FastAPI API + background workers (tests in backend/tests/)
 ├── web/                  # React web app + Chrome extension (web/extension/)
-├── ios/                  # SwiftUI iPhone app + Share Extension + Tests (MyTestApp.xcodeproj)
+├── ios/                  # SwiftUI iPhone app + Share Extension + Tests (Brief4you.xcodeproj)
 ├── android/              # Planned native Android app (placeholder)
 ├── docs/                 # Canonical product, architecture, database, design & backlog docs
 ├── marketing/            # Landing page (brief4you-landing.html)

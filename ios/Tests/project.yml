@@ -1,7 +1,7 @@
 # Test harness (XcodeGen). Don't open this directly: run Tests/run-tests.sh, which copies the sources to a
 # temporary folder (with the API key blanked), generates the project there and runs the tests against the
 # local mock server (Tests/mock/mock_server.py).
-name: MyTestAppTests
+name: Brief4youTests
 options:
   bundleIdPrefix: com.example999
   deploymentTarget:
@@ -16,11 +16,11 @@ settings:
     MARKETING_VERSION: "1.2"
     GENERATE_INFOPLIST_FILE: YES
 targets:
-  MyTestApp:
+  Brief4you:
     type: application
     platform: iOS
     sources:
-      - path: MyTestApp
+      - path: Brief4you
         excludes: ["Info.plist", "*.entitlements"]
       - path: Shared
     dependencies:
@@ -28,8 +28,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example999.MyTestApp
-        INFOPLIST_FILE: MyTestApp/Info.plist
-        CODE_SIGN_ENTITLEMENTS: MyTestApp/MyTestApp.entitlements
+        INFOPLIST_FILE: Brief4you/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Brief4you/Brief4you.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   ShareExtension:
     type: app-extension
@@ -63,26 +63,26 @@ targets:
     platform: iOS
     sources: [Tests/UnitTests]
     dependencies:
-      - target: MyTestApp
+      - target: Brief4you
     settings:
       base:
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/MyTestApp.app/MyTestApp"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Brief4you.app/Brief4you"
         BUNDLE_LOADER: "$(TEST_HOST)"
   UITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [Tests/UITests]
     dependencies:
-      - target: MyTestApp
+      - target: Brief4you
       - target: ShareHost
     settings:
       base:
-        TEST_TARGET_NAME: MyTestApp
+        TEST_TARGET_NAME: Brief4you
 schemes:
-  MyTestAppTests:
+  Brief4youTests:
     build:
       targets:
-        MyTestApp: all
+        Brief4you: all
         ShareHost: all
         UnitTests: [test]
         UITests: [test]
