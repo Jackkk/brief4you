@@ -64,10 +64,14 @@ final class LibraryModel {
     }
 
     func delete(_ link: SavedLink, _ app: AppModel) async {
+        guard let index = links.firstIndex(where: { $0.id == link.id }) else { return }
+        let removed = links.remove(at: index)
         do {
             try await LinksAPI.deleteLink(id: link.id)
-            links.removeAll { $0.id == link.id }
         } catch {
+            if !links.contains(where: { $0.id == removed.id }) {
+                links.insert(removed, at: min(index, links.count))
+            }
             self.error = app.handle(error)
         }
     }

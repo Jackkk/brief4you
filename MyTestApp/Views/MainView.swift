@@ -105,16 +105,6 @@ struct MainView: View {
                 .font(.title2.bold())
                 .foregroundStyle(Theme.text)
             Spacer()
-            if page != .profile {
-                Button {
-                    Task { await refresh() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.subheadline.weight(.semibold))
-                }
-                .buttonStyle(.web(.secondary, small: true))
-                .accessibilityLabel(L("Refresh"))
-            }
             profileButton
         }
         .padding(.horizontal, 16)

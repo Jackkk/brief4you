@@ -215,55 +215,42 @@ private struct ProjectDetailView: View {
 
     @ViewBuilder
     private var header: some View {
-        if isRenaming {
-            VStack(alignment: .leading, spacing: 8) {
-                TextField(L("Project name"), text: $newName)
-                    .submitLabel(.done)
-                    .focused($isNameFocused)
-                    .onSubmit(rename)
-                    .webField()
-                    .accessibilityIdentifier("renameProjectField")
-                HStack(spacing: 8) {
-                    Button(L("Save"), action: rename)
-                        .buttonStyle(.web(.primary, small: true))
-                        .disabled(projects.isBusy || trimmedNewName.isEmpty)
-                    Button(L("Cancel")) { isRenaming = false }
-                        .buttonStyle(.web(.secondary, small: true))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(project.name)
+                .font(.title3.bold())
+                .accessibilityIdentifier("projectTitle")
+            Text(ProjectText.counts(project, links: library.links))
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            HStack(spacing: 8) {
+                Button(L("Rename")) {
+                    newName = project.name
+                    isRenaming = true
                 }
-            }
-            .card()
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(project.name)
-                    .font(.title3.bold())
-                    .accessibilityIdentifier("projectTitle")
-                Text(ProjectText.counts(project, links: library.links))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.muted)
-                HStack(spacing: 8) {
-                    Button(L("Rename")) {
-                        newName = project.name
-                        isRenaming = true
-                        isNameFocused = true
-                    }
-                    .buttonStyle(.web(.secondary, small: true))
-                    Button(L("Delete project")) { confirmDelete = true }
-                        .buttonStyle(.web(.danger, small: true))
-                        .accessibilityIdentifier("deleteProjectButton")
-                        .confirmationDialog(
-                            L("Delete the project “\(project.name)”?"),
-                            isPresented: $confirmDelete,
-                            titleVisibility: .visible
-                        ) {
-                            Button(L("Delete project"), role: .destructive) {
-                                Task { await projects.delete(project, model) }
-                            }
-                            Button(L("Cancel"), role: .cancel) {}
-                        } message: {
-                            Text(L("The videos and documents stay in your library. Only the project and its summary are deleted."))
+                .buttonStyle(.web(.secondary, small: true))
+                Button(L("Delete project")) { confirmDelete = true }
+                    .buttonStyle(.web(.danger, small: true))
+                    .accessibilityIdentifier("deleteProjectButton")
+                    .confirmationDialog(
+                        L("Delete the project “\(project.name)”?"),
+                        isPresented: $confirmDelete,
+                        titleVisibility: .visible
+                    ) {
+                        Button(L("Delete project"), role: .destructive) {
+                            Task { await projects.delete(project, model) }
                         }
-                }
+                        Button(L("Cancel"), role: .cancel) {}
+                    } message: {
+                        Text(L("The videos and documents stay in your library. Only the project and its summary are deleted."))
+                    }
             }
+        }
+        .alert(L("Rename"), isPresented: $isRenaming) {
+            TextField(L("Project name"), text: $newName)
+                .accessibilityIdentifier("renameProjectField")
+            Button(L("Save"), action: rename)
+                .disabled(trimmedNewName.isEmpty)
+            Button(L("Cancel"), role: .cancel) {}
         }
     }
 

@@ -52,22 +52,37 @@ final class ProjectsModel {
     }
 
     func rename(_ project: Project, to name: String, _ app: AppModel) async -> Bool {
-        await perform(app) {
-            self.store(try await LinksAPI.renameProject(id: project.id, name: name))
+        guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return false }
+        let previous = projects[index]
+        var optimistic = previous
+        optimistic.name = name
+        store(optimistic)
+        do {
+            store(try await LinksAPI.renameProject(id: project.id, name: name))
             return true
-        } ?? false
+        } catch {
+            store(previous)
+            self.error = app.handle(error)
+            return false
+        }
     }
 
-    /// Deletes the project; its videos stay in the library.
+    /// Deletes the project optimistically; its videos stay in the library.
     func delete(_ project: Project, _ app: AppModel) async {
-        let deleted: Bool? = await perform(app) {
-            try await LinksAPI.deleteProject(id: project.id)
-            return true
-        }
-        guard deleted == true else { return }
-        projects.removeAll { $0.id == project.id }
+        guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return }
+        let previous = projects.remove(at: index)
+        let previousOpen = openProjectID
         if openProjectID == project.id { openProjectID = nil }
-        await app.library.load(app)
+        do {
+            try await LinksAPI.deleteProject(id: project.id)
+            Task { await app.library.load(app, silent: true) }
+        } catch {
+            if !projects.contains(where: { $0.id == previous.id }) {
+                projects.insert(previous, at: min(index, projects.count))
+            }
+            openProjectID = previousOpen
+            self.error = app.handle(error)
+        }
     }
 
     func addLinks(_ linkIDs: Set<String>, to project: Project, _ app: AppModel) async {
