@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { extensionSettingsApi } from "../api";
 import { useI18n } from "../i18n";
 import { VersionLine } from "./LegalPage";
 
@@ -9,18 +10,39 @@ interface AboutModalProps {
   platformLabel?: string;
 }
 
+const DEFAULT_PITCH = {
+  en: "Turn YouTube videos, articles, PDFs, and feeds into concise AI briefs and ready-to-listen podcasts.",
+  fr: "Transformez vos vidéos YouTube, articles, PDF et flux en résumés IA clairs et en podcasts prêts à écouter.",
+};
+
 export function AboutModal({ open, onClose, logoSrc = "/logo-wordmark-violet.png", platformLabel }: AboutModalProps) {
   const { lang, t } = useI18n();
   const fr = lang === "fr";
+  const [pitch, setPitch] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
+    extensionSettingsApi
+      .get()
+      .then((s) => {
+        if (!cancelled) {
+          const text = s.about_pitch_text?.[lang]?.trim();
+          if (text) setPitch(text);
+        }
+      })
+      .catch(() => {
+        // Fallback to default pitch if settings cannot be fetched.
+      });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, lang, onClose]);
 
   if (!open) return null;
 
@@ -63,11 +85,7 @@ export function AboutModal({ open, onClose, logoSrc = "/logo-wordmark-violet.png
             {fr ? "À propos de Brief4you" : "About Brief4you"}
           </h2>
 
-          <p className="about-pitch">
-            {fr
-              ? "Transformez vos vidéos YouTube, articles, PDF et flux en résumés IA clairs et en podcasts prêts à écouter."
-              : "Turn YouTube videos, articles, PDFs, and feeds into concise AI briefs and ready-to-listen podcasts."}
-          </p>
+          <p className="about-pitch">{pitch || DEFAULT_PITCH[lang]}</p>
 
           <div className="about-version-box">
             <VersionLine clientLabel={platformLabel} showReload={false} />

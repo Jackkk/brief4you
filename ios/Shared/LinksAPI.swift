@@ -255,6 +255,20 @@ nonisolated enum LinksAPI {
         _ = try await send("DELETE", "/api/podcast-queue")
     }
 
+    // MARK: - Configurable UI Texts (Admin-editable EN/FR)
+
+    struct ExtensionTexts: Decodable, Sendable {
+        let aboutPitchText: [String: String]?
+
+        enum CodingKeys: String, CodingKey {
+            case aboutPitchText = "about_pitch_text"
+        }
+    }
+
+    static func extensionSettings() async throws -> ExtensionTexts {
+        try decode(await send("GET", "/api/extension-settings"))
+    }
+
     // MARK: - RSS Feed Reader, Podcast Schedules & Messages
 
     struct FeedCreateBody: Encodable, Sendable {

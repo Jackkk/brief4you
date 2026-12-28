@@ -455,8 +455,9 @@ type Localized = Record<"en" | "fr", string>;
 export interface ExtensionSettings {
   podcast_started_text: Localized;
   open_link_label: Localized;
-  defaults: { podcast_started_text: Localized; open_link_label: Localized };
-  limits: { podcast_started_text: number; open_link_label: Localized extends never ? never : number };
+  about_pitch_text: Localized;
+  defaults: { podcast_started_text: Localized; open_link_label: Localized; about_pitch_text: Localized };
+  limits: { podcast_started_text: number; open_link_label: number; about_pitch_text: number };
   is_default: boolean;
   updated_at: string | null;
 }

@@ -133,6 +133,7 @@ private struct ProjectDetailView: View {
     @State private var newName = ""
     @State private var confirmDelete = false
     @State private var isAddingVideos = false
+    @State private var isAddingSource = false
     @State private var isImportingPDF = false
     @FocusState private var isNameFocused: Bool
 
@@ -153,11 +154,15 @@ private struct ProjectDetailView: View {
         .task(id: project.id) {
             await projects.load(model)
             if !library.hasLoaded { await library.load(model) }
+            if !model.podcasts.hasLoaded { await model.podcasts.load(model, silent: true) }
             await model.rss.load(model)
             await projects.refresh(project.id, model)
         }
         .sheet(isPresented: $isAddingVideos) {
             AddVideosSheet(project: project, projects: projects, library: library)
+        }
+        .sheet(isPresented: $isAddingSource) {
+            AddSourceSheet(project: project)
         }
         .sheet(isPresented: $isImportingPDF) {
             PDFImportSheet(project: project)
@@ -182,35 +187,55 @@ private struct ProjectDetailView: View {
             ErrorBanner(message: error) { library.error = nil }
         }
 
-        RssFeedSectionView(projectID: project.id, showQuickAdd: true)
-
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L("Videos and documents"))
-                .font(.headline)
-            HStack(spacing: 8) {
-                Button(L("Add from library")) { isAddingVideos = true }
-                    .buttonStyle(.web(.secondary, small: true))
-                    .disabled(library.links.isEmpty)
-                    .accessibilityIdentifier("addVideosButton")
-                Button {
-                    isImportingPDF = true
-                } label: {
-                    Label(L("Add a PDF"), systemImage: "doc.badge.plus")
-                }
-                .buttonStyle(.web(.secondary, small: true))
-                .accessibilityIdentifier("addPDFButton")
+        if links.isEmpty && !model.rss.feeds.contains(where: { $0.projectIDs.contains(project.id) }) {
+            VStack(alignment: .leading, spacing: 10) {
+                projectAddMenu
+                Text(library.hasLoaded
+                     ? L("Nothing in this project yet. Add videos or PDFs from your library, import a PDF, or share a video.")
+                     : L("Loading…"))
+                    .foregroundStyle(Theme.muted)
             }
-        }
-        .padding(.top, 4)
-
-        if links.isEmpty {
-            Text(library.hasLoaded
-                 ? L("Nothing in this project yet. Add videos or PDFs from your library, import a PDF, or share a video.")
-                 : L("Loading…"))
-                .foregroundStyle(Theme.muted)
+            .padding(.top, 4)
         } else {
-            LinkCollection(links: links, library: library, project: project)
+            LinkCollection(
+                links: links,
+                library: library,
+                project: project,
+                showFeedsFilter: true,
+                toolbarStart: { projectAddMenu }
+            )
         }
+    }
+
+    private var projectAddMenu: some View {
+        Menu {
+            Button {
+                isAddingSource = true
+            } label: {
+                Label(L("Add source"), systemImage: "plus.circle")
+            }
+            Button {
+                isAddingVideos = true
+            } label: {
+                Label(L("Add from library"), systemImage: "books.vertical")
+            }
+            .disabled(library.links.isEmpty)
+            .accessibilityIdentifier("addVideosButton")
+            Button {
+                isImportingPDF = true
+            } label: {
+                Label(L("Add a PDF"), systemImage: "doc.badge.plus")
+            }
+            .accessibilityIdentifier("addPDFButton")
+        } label: {
+            Label(L("Add source"), systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(Theme.accent, in: Capsule())
+        }
+        .accessibilityIdentifier("projectAddMenuButton")
     }
 
     @ViewBuilder

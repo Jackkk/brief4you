@@ -407,9 +407,9 @@ function DisplaySettingsEditor({ onError }: Props) {
   );
 }
 
-type ExtensionTexts = Pick<ExtensionSettings, "podcast_started_text" | "open_link_label">;
+type ExtensionTexts = Pick<ExtensionSettings, "podcast_started_text" | "open_link_label" | "about_pitch_text">;
 
-/** Admin: the sentence the Chrome extension shows once a podcast is launched, and its link text (EN + FR). */
+/** Admin: configurable UI texts (Chrome extension podcast notice, link label, and About popup pitch) in EN + FR. */
 function ExtensionTextsEditor({ onError }: Props) {
   const { t, lang } = useI18n();
   const [settings, setSettings] = useState<ExtensionSettings | null>(null);
@@ -418,7 +418,11 @@ function ExtensionTextsEditor({ onError }: Props) {
 
   const show = useCallback((s: ExtensionSettings) => {
     setSettings(s);
-    setTexts({ podcast_started_text: { ...s.podcast_started_text }, open_link_label: { ...s.open_link_label } });
+    setTexts({
+      podcast_started_text: { ...s.podcast_started_text },
+      open_link_label: { ...s.open_link_label },
+      about_pitch_text: { ...s.about_pitch_text },
+    });
   }, []);
 
   useEffect(() => {
@@ -442,6 +446,7 @@ function ExtensionTextsEditor({ onError }: Props) {
   const changed = settings && texts && JSON.stringify(texts) !== JSON.stringify({
     podcast_started_text: settings.podcast_started_text,
     open_link_label: settings.open_link_label,
+    about_pitch_text: settings.about_pitch_text,
   });
 
   return (
@@ -478,6 +483,16 @@ function ExtensionTextsEditor({ onError }: Props) {
                   value={texts.open_link_label[language]}
                   placeholder={settings.defaults.open_link_label[language]}
                   onChange={(e) => edit("open_link_label", language, e.target.value)}
+                />
+              </label>
+              <label>
+                <span>{lang === "fr" ? "Texte de présentation (À propos)" : "About popup pitch text"}</span>
+                <textarea
+                  rows={2}
+                  maxLength={settings.limits.about_pitch_text}
+                  value={texts.about_pitch_text[language]}
+                  placeholder={settings.defaults.about_pitch_text[language]}
+                  onChange={(e) => edit("about_pitch_text", language, e.target.value)}
                 />
               </label>
               <p className="ext-preview small-text" aria-label={t("extPreview")}>

@@ -8,13 +8,17 @@ from .models import AppMeta, utcnow
 
 KEY = "extension_settings"
 LANGUAGES = ("en", "fr")
-LIMITS = {"podcast_started_text": 300, "open_link_label": 60}
+LIMITS = {"podcast_started_text": 300, "open_link_label": 60, "about_pitch_text": 300}
 DEFAULTS = {
     "podcast_started_text": {
         "en": "Your podcast is on its way. You can close this panel or look for another video.",
         "fr": "Votre podcast est en préparation. Vous pouvez fermer ce panneau ou chercher une autre vidéo.",
     },
     "open_link_label": {"en": "Open in Brief4you", "fr": "Ouvrir dans Brief4you"},
+    "about_pitch_text": {
+        "en": "Turn YouTube videos, articles, PDFs, and feeds into concise AI briefs and ready-to-listen podcasts.",
+        "fr": "Transformez vos vidéos YouTube, articles, PDF et flux en résumés IA clairs et en podcasts prêts à écouter.",
+    },
 }
 
 

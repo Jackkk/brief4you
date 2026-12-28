@@ -1,27 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// The "Links" tab: add a link, then the list of saved links with their AI analysis.
+/// The "Links" tab: web-style sticky toolbar (+ Add source, search button, filter chips, icon view switcher)
+/// above the list of saved links with their AI analysis.
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
     let library: LibraryModel
 
-    @State private var url = ""
-    @State private var title = ""
-    @State private var followAsRss = false
-    @State private var isAddingRss = false
+    @State private var isAddingSource = false
     @State private var rssNotice: String?
-    @State private var isImportingPDF = false
-    @FocusState private var focusedField: Field?
-
-    private enum Field { case url, title }
 
     var body: some View {
         if let error = library.error {
             ErrorBanner(message: error) { library.error = nil }
         }
-
-        addForm
 
         if library.isAdding {
             HStack(spacing: 8) {
@@ -37,6 +29,7 @@ struct LibraryView: View {
         }
 
         if !library.hasLoaded {
+            addSourceButton
             if library.isLoading {
                 HStack(spacing: 8) {
                     ProgressView()
@@ -45,175 +38,318 @@ struct LibraryView: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
             }
-        } else {
-            if library.links.isEmpty && model.rss.feeds.isEmpty {
+        } else if library.links.isEmpty && model.rss.feeds.isEmpty {
+            VStack(spacing: 12) {
+                addSourceButton
                 Text(L("No links yet. Share a video from your phone, or add a link, RSS feed, or PDF above."))
                     .foregroundStyle(Theme.muted)
-            } else if !library.links.isEmpty {
-                LinkCollection(links: library.links, library: library)
+                    .multilineTextAlignment(.center)
             }
-            RssFeedSectionView()
-                .padding(.top, 4)
-        }
-    }
-
-    private var isAutoRssURL: Bool {
-        let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
-        if trimmed.isYouTubeChannelURL { return true }
-        let lower = trimmed.lowercased()
-        return lower.hasSuffix(".xml") || lower.hasSuffix(".rss") || lower.hasSuffix(".atom") || lower.hasSuffix("/feed") || lower.hasSuffix("/rss")
-    }
-
-    private var addForm: some View {
-        let asRss = isAutoRssURL || followAsRss
-        let busy = library.isAdding || isAddingRss
-        return VStack(alignment: .leading, spacing: 8) {
-            TextField(L("https://… (video, webpage, or RSS / @channel)"), text: $url)
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.next)
-                .focused($focusedField, equals: .url)
-                .onSubmit { focusedField = .title }
-                .webField()
-                .accessibilityIdentifier("urlField")
-            if !url.trimmingCharacters(in: .whitespaces).isEmpty && !url.isYouTubeURL {
-                Toggle(L("Follow as RSS feed (auto-discover)"), isOn: Binding(
-                    get: { asRss },
-                    set: { followAsRss = $0 }
-                ))
-                .font(.caption)
-                .disabled(isAutoRssURL)
-            }
-            TextField(L("Title (optional)"), text: $title)
-                .submitLabel(.done)
-                .focused($focusedField, equals: .title)
-                .onSubmit(add)
-                .webField()
-            Button(
-                busy
-                    ? L("Saving…")
-                    : (asRss ? L("Subscribe to RSS feed") : L("Add link")),
-                action: add
+            .padding(.top, 12)
+        } else {
+            LinkCollection(
+                links: library.links,
+                library: library,
+                showFeedsFilter: true,
+                toolbarStart: { addSourceButton }
             )
-            .buttonStyle(.primary)
-            .disabled(busy || url.trimmingCharacters(in: .whitespaces).isEmpty)
-            .accessibilityIdentifier("addLinkButton")
-            Button {
-                isImportingPDF = true
-            } label: {
-                Label(L("Add a PDF"), systemImage: "doc.badge.plus")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.web(.secondary, small: false))
-            .accessibilityIdentifier("addPDFButton")
         }
-        .card()
-        .padding(.bottom, 4)
-        .task {
-            if !library.hasLoaded {
-                async let display: Void = library.loadDisplay(model)
-                await library.load(model)
-                await display
-            }
-            if !model.projects.hasLoaded { await model.projects.load(model) }
-            await model.rss.load(model)
-        }
-        .sheet(isPresented: $isImportingPDF) {
-            PDFImportSheet()
-        }
-    }
 
-    private func add() {
-        let trimmed = url.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !library.isAdding, !isAddingRss else { return }
-        focusedField = nil
-        rssNotice = nil
-        if isAutoRssURL || followAsRss {
-            isAddingRss = true
-            let customTitle = title.trimmingCharacters(in: .whitespaces)
-            Task {
-                defer { isAddingRss = false }
-                do {
-                    let feed = try await LinksAPI.createRssFeed(
-                        url: trimmed,
-                        title: customTitle.isEmpty ? nil : customTitle
-                    )
-                    url = ""
-                    title = ""
-                    followAsRss = false
+        Color.clear.frame(height: 0)
+            .task {
+                if !library.hasLoaded {
+                    async let display: Void = library.loadDisplay(model)
+                    await library.load(model)
+                    await display
+                }
+                if !model.projects.hasLoaded { await model.projects.load(model) }
+                if !model.podcasts.hasLoaded { await model.podcasts.load(model, silent: true) }
+                await model.rss.load(model)
+            }
+            .sheet(isPresented: $isAddingSource) {
+                AddSourceSheet { feed in
                     rssNotice = L("Subscribed to “\(feed.title)” ✓ (only new posts will be collected)")
-                    await model.rss.load(model)
-                } catch {
-                    library.error = LinksAPI.message(for: error)
                 }
             }
-            return
+    }
+
+    private var addSourceButton: some View {
+        Button {
+            isAddingSource = true
+        } label: {
+            Label(L("Add source"), systemImage: "plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(Theme.accent, in: Capsule())
         }
-        Task {
-            if await library.add(url: trimmed, title: title.trimmingCharacters(in: .whitespaces), model) {
-                url = ""
-                title = ""
-            }
-        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("addSourceButton")
     }
 }
 
-/// The links of the library or of a project, as a plain list, a list with small previews, or a gallery.
-/// The person picks the view; the administrator sets the default and the sizes.
-struct LinkCollection: View {
+/// Filter tabs matching the web app's Library / Project toolbar.
+enum LibraryFilter: String, CaseIterable, Identifiable {
+    case all, youtube, pdf, web, feeds, queue
+
+    var id: String { rawValue }
+}
+
+/// The links of the library or of a project, with the web-style sticky toolbar:
+/// left action button (+ Add source), search toggle, icon view switcher, and scrollable filter chips.
+struct LinkCollection<ToolbarStart: View>: View {
+    @Environment(AppModel.self) private var model
     let links: [SavedLink]
     let library: LibraryModel
-    var project: Project?
+    var project: Project? = nil
+    var showFeedsFilter: Bool = false
+    @ViewBuilder var toolbarStart: () -> ToolbarStart
 
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var width: CGFloat = 0
+    @State private var showSearch = false
+    @State private var query = ""
+    @State private var filter: LibraryFilter = .all
+    @FocusState private var searchFocused: Bool
 
     private var settings: DisplaySettings { library.display }
 
+    private var queueIDs: Set<String> {
+        Set(model.podcasts.queue?.linkIDs ?? [])
+    }
+
+    private var filteredLinks: [SavedLink] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let projectNames = Dictionary(uniqueKeysWithValues: model.projects.projects.map { ($0.id, $0.name.lowercased()) })
+        return links.filter { link in
+            switch filter {
+            case .all: break
+            case .youtube: if !link.isVideo { return false }
+            case .pdf: if !link.isPDF { return false }
+            case .web: if link.isVideo || link.isPDF { return false }
+            case .feeds: return false
+            case .queue: if !queueIDs.contains(link.id) { return false }
+            }
+            guard !trimmed.isEmpty else { return true }
+            if link.displayName.lowercased().contains(trimmed) { return true }
+            if (link.url ?? "").lowercased().contains(trimmed) { return true }
+            if link.projectIDs.contains(where: { (projectNames[$0] ?? "").contains(trimmed) }) { return true }
+            return false
+        }
+    }
+
     var body: some View {
         Section {
-            switch library.layout {
-            case .list, .thumbnails:
-                list
-            case .gallery:
-                gallery
+            if filter == .feeds {
+                RssFeedSectionView(projectID: project?.id, showQuickAdd: project != nil)
+                    .padding(.top, 4)
+            } else if filteredLinks.isEmpty {
+                emptyFilteredState
+            } else {
+                switch library.layout {
+                case .list, .thumbnails:
+                    list
+                case .gallery:
+                    gallery
+                }
             }
         } header: {
-            stickyLayoutHeader
+            stickyToolbar
         }
     }
 
-    private var stickyLayoutHeader: some View {
-        layoutPicker
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity)
-            .background(
-                Theme.background
-                    .padding(.horizontal, -16)
-                    .overlay(alignment: .bottom) {
-                        Divider()
-                            .overlay(Theme.border.opacity(0.6))
-                            .padding(.horizontal, -16)
-                    }
+    private var emptyFilteredState: some View {
+        VStack(spacing: 8) {
+            Text(
+                filter == .queue
+                    ? L("No items queued for your next podcast yet.")
+                    : L("No matching sources.")
             )
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .font(.subheadline)
+            .foregroundStyle(Theme.muted)
+            .multilineTextAlignment(.center)
+            if filter != .all || !query.isEmpty {
+                Button(L("Clear filters")) {
+                    filter = .all
+                    query = ""
+                    showSearch = false
+                }
+                .buttonStyle(.web(.secondary, small: true))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
     }
 
-    private var layoutPicker: some View {
-        Picker(L("View"), selection: Binding(get: { library.layout }, set: { library.setLayout($0) })) {
-            Text(L("List")).tag(LibraryLayout.list)
-            Text(L("Thumbnails")).tag(LibraryLayout.thumbnails)
-            Text(L("Gallery")).tag(LibraryLayout.gallery)
+    private var stickyToolbar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                toolbarStart()
+                Spacer(minLength: 4)
+                searchButton
+                viewIconSwitcher
+            }
+
+            if showSearch || !query.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                    TextField(L("Search title, PDF, project…"), text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.search)
+                        .focused($searchFocused)
+                        .accessibilityIdentifier("librarySearchField")
+                    if !query.isEmpty {
+                        Button {
+                            query = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Theme.muted)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L("Clear"))
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(.white, in: Capsule())
+                .overlay(Capsule().stroke(Theme.border))
+            }
+
+            filterStrip
         }
-        .pickerStyle(.segmented)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(
+            Theme.background
+                .padding(.horizontal, -16)
+                .overlay(alignment: .bottom) {
+                    Divider()
+                        .overlay(Theme.border.opacity(0.6))
+                        .padding(.horizontal, -16)
+                }
+        )
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var searchButton: some View {
+        let active = showSearch || !query.isEmpty
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                showSearch.toggle()
+                if showSearch {
+                    searchFocused = true
+                } else {
+                    searchFocused = false
+                }
+            }
+        } label: {
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(active ? Theme.accent : Theme.text)
+                .frame(width: 36, height: 36)
+                .background(active ? Theme.accentSoft : .white, in: Circle())
+                .overlay(Circle().stroke(active ? Theme.accent.opacity(0.45) : Theme.border))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("Search library"))
+        .accessibilityIdentifier("librarySearchButton")
+    }
+
+    private var viewIconSwitcher: some View {
+        HStack(spacing: 2) {
+            viewIconButton(.list, icon: "list.bullet", label: L("List"))
+            viewIconButton(.thumbnails, icon: "rectangle.grid.1x2", label: L("Thumbnails"))
+            viewIconButton(.gallery, icon: "square.grid.2x2", label: L("Gallery"))
+        }
+        .padding(3)
+        .background(.white, in: Capsule())
+        .overlay(Capsule().stroke(Theme.border))
         .accessibilityIdentifier("layoutPicker")
     }
 
+    private func viewIconButton(_ layout: LibraryLayout, icon: String, label: String) -> some View {
+        let selected = library.layout == layout
+        return Button {
+            library.setLayout(layout)
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 13.5, weight: selected ? .bold : .medium))
+                .foregroundStyle(selected ? .white : Theme.muted)
+                .frame(width: 30, height: 28)
+                .background(selected ? Theme.accent : .clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("layout-\(layout.rawValue)")
+    }
+
+    private var filterStrip: some View {
+        FlowLayout(spacing: 6) {
+            filterChip(.all, label: L("All"))
+            filterChip(.youtube, label: "YouTube")
+            filterChip(.pdf, label: "PDF")
+            filterChip(.web, label: "Web")
+            if showFeedsFilter {
+                let feedCount = project.map { p in model.rss.feeds.filter { $0.projectIDs.contains(p.id) }.count } ?? model.rss.feeds.count
+                filterChip(.feeds, label: L("Feeds"), count: feedCount)
+            }
+            filterChip(
+                .queue,
+                label: L("In podcast to create"),
+                icon: "headphones",
+                count: queueIDs.count
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 1)
+    }
+
+    private func filterChip(
+        _ value: LibraryFilter,
+        label: String,
+        icon: String? = nil,
+        count: Int? = nil
+    ) -> some View {
+        let isActive = filter == value
+        return Button {
+            if value == .queue && filter == .queue {
+                filter = .all
+            } else {
+                filter = value
+            }
+        } label: {
+            HStack(spacing: 5) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.caption2.weight(.semibold))
+                }
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                if let count, count > 0 {
+                    Text("\(count)")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(isActive ? Color.white.opacity(0.24) : Theme.accentSoft, in: Capsule())
+                }
+            }
+            .foregroundStyle(isActive ? .white : Theme.text)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .background(isActive ? Theme.accent : .white, in: Capsule())
+            .overlay(Capsule().stroke(isActive ? Theme.accent : Theme.border))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityIdentifier("filter-\(value.rawValue)")
+    }
+
     private var list: some View {
-        ForEach(links) { link in
+        ForEach(filteredLinks) { link in
             LinkRow(link: link, library: library, project: project,
                     style: library.layout == .thumbnails ? .thumbnails(thumbnailWidth) : .list)
                 .background(.white, in: RoundedRectangle(cornerRadius: 11))
@@ -230,7 +366,7 @@ struct LinkCollection: View {
         let count = width > 0 ? max(1, Int((width + spacing) / (minimum + spacing))) : 1
         let columns = Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: count)
         return LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
-            ForEach(links) { link in
+            ForEach(filteredLinks) { link in
                 LinkRow(link: link, library: library, project: project, style: .gallery)
                     .background(.white, in: RoundedRectangle(cornerRadius: 14))
                     .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -246,6 +382,14 @@ struct LinkCollection: View {
         let wanted = CGFloat(settings.listThumbnailWidth)
         guard width > 0 else { return min(wanted, 112) }
         return min(wanted, max(60, (width - 28) * 0.34))
+    }
+}
+
+extension LinkCollection where ToolbarStart == EmptyView {
+    init(links: [SavedLink], library: LibraryModel, project: Project? = nil, showFeedsFilter: Bool = false) {
+        self.init(links: links, library: library, project: project, showFeedsFilter: showFeedsFilter) {
+            EmptyView()
+        }
     }
 }
 

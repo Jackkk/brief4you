@@ -369,6 +369,7 @@ class ExtensionSettingsIn(BaseModel):
     """An empty text means "back to the default text"."""
     podcast_started_text: Optional[LocalizedText] = None
     open_link_label: Optional[ShortLocalizedText] = None
+    about_pitch_text: Optional[LocalizedText] = None
 
 
 class DisplaySettingsIn(BaseModel):

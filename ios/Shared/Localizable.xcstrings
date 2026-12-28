@@ -835,6 +835,23 @@
         }
       }
     },
+    "Add source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add source"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une source"
+          }
+        }
+      }
+    },
     "Add to %lld projects": {
       "extractionState": "manual",
       "localizations": {
@@ -967,6 +984,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Admin"
+          }
+        }
+      }
+    },
+    "All": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout"
           }
         }
       }
@@ -1460,6 +1494,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vider"
+          }
+        }
+      }
+    },
+    "Clear filters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear filters"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer les filtres"
           }
         }
       }
@@ -2673,6 +2724,40 @@
         }
       }
     },
+    "Import a PDF file from your iPhone or a URL": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import a PDF file from your iPhone or a URL"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer un PDF depuis votre iPhone ou une URL"
+          }
+        }
+      }
+    },
+    "In podcast to create": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In podcast to create"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans le podcast à créer"
+          }
+        }
+      }
+    },
     "In your podcasts to be created ✓": {
       "extractionState": "manual",
       "localizations": {
@@ -3285,6 +3370,23 @@
         }
       }
     },
+    "No items queued for your next podcast yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No items queued for your next podcast yet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun élément prévu dans votre prochain podcast."
+          }
+        }
+      }
+    },
     "No links yet. Share a video from your phone, or add a link or a PDF above.": {
       "extractionState": "manual",
       "localizations": {
@@ -3298,6 +3400,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aucun lien pour l’instant. Partagez une vidéo depuis votre téléphone, ou ajoutez un lien ou un PDF ci-dessus."
+          }
+        }
+      }
+    },
+    "No matching sources.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching sources."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune source correspondante."
           }
         }
       }
@@ -3931,6 +4050,23 @@
         }
       }
     },
+    "Paste a YouTube video/channel, webpage, RSS feed, or PDF URL — or import a local PDF.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste a YouTube video/channel, webpage, RSS feed, or PDF URL — or import a local PDF."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collez une vidéo/chaîne YouTube, une page web, un flux RSS ou un PDF — ou importez un fichier local."
+          }
+        }
+      }
+    },
     "Pause": {
       "extractionState": "manual",
       "localizations": {
@@ -4390,6 +4526,23 @@
         }
       }
     },
+    "Public PDF URL detected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public PDF URL detected"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF public détecté"
+          }
+        }
+      }
+    },
     "Put the default display settings back?": {
       "extractionState": "manual",
       "localizations": {
@@ -4471,6 +4624,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajoutez cette vidéo pour l'inclure dans votre prochain podcast."
+          }
+        }
+      }
+    },
+    "RSS / Atom feed detected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RSS / Atom feed detected"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flux RSS / Atom détecté"
           }
         }
       }
@@ -4930,6 +5100,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Script d’environ %lld mots."
+          }
+        }
+      }
+    },
+    "Search library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search library"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher dans la bibliothèque"
+          }
+        }
+      }
+    },
+    "Search title, PDF, project…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search title, PDF, project…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher titre, PDF, projet…"
           }
         }
       }
@@ -6991,6 +7195,23 @@
         }
       }
     },
+    "Webpage link detected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Webpage link detected"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page web détectée"
+          }
+        }
+      }
+    },
     "What is sent to %@": {
       "extractionState": "manual",
       "localizations": {
@@ -7225,6 +7446,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vous avez atteint la limite de nouveaux chapitres pour aujourd’hui. Réessayez demain."
+          }
+        }
+      }
+    },
+    "YouTube channel RSS feed detected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube channel RSS feed detected"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaîne YouTube (flux RSS) détectée"
+          }
+        }
+      }
+    },
+    "YouTube video detected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube video detected"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidéo YouTube détectée"
           }
         }
       }
