@@ -183,7 +183,10 @@ function ProjectDetail({
 
   const rename = async (e: FormEvent) => {
     e.preventDefault();
-    if (await act(() => projectsApi.rename(project.id, newName.trim()))) setRenaming(false);
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setRenaming(false);
+    await act(() => projectsApi.rename(project.id, trimmed));
   };
 
   const remove = async () => {
@@ -225,42 +228,57 @@ function ProjectDetail({
         <button className="secondary small" onClick={onBack}>
           {t("allProjects")}
         </button>
-        {renaming ? (
-          <form className="row project-rename" onSubmit={rename}>
-            <input
-              type="text"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              maxLength={100}
-              required
-              autoFocus
-              aria-label={t("rename")}
-            />
-            <button type="submit" disabled={!newName.trim()}>{t("save")}</button>
-            <button type="button" className="secondary" onClick={() => setRenaming(false)}>
-              {t("cancel")}
-            </button>
-          </form>
-        ) : (
-          <>
-            <h2 className="project-name">{project.name}</h2>
-            <div className="link-actions">
-              <button
-                className="secondary"
-                onClick={() => {
-                  setNewName(project.name);
-                  setRenaming(true);
-                }}
-              >
-                {t("rename")}
-              </button>
-              <button className="danger" onClick={() => void remove()}>
-                {t("delete")}
-              </button>
-            </div>
-          </>
-        )}
+        <h2 className="project-name">{project.name}</h2>
+        <div className="link-actions">
+          <button
+            className="secondary"
+            onClick={() => {
+              setNewName(project.name);
+              setRenaming(true);
+            }}
+          >
+            {t("rename")}
+          </button>
+          <button className="danger" onClick={() => void remove()}>
+            {t("delete")}
+          </button>
+        </div>
       </div>
+
+      {renaming && (
+        <div
+          className="ui-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRenaming(false);
+          }}
+        >
+          <div className="ui-modal" role="dialog" aria-modal="true" aria-labelledby="rename-project-title" style={{ width: "min(420px, 100%)", padding: "22px 24px" }}>
+            <button type="button" className="ui-modal-close" aria-label={t("cancel")} onClick={() => setRenaming(false)}>
+              ✕
+            </button>
+            <h2 id="rename-project-title" className="ui-modal-title">
+              {t("rename")}
+            </h2>
+            <form className="edit-popup-form" onSubmit={rename}>
+              <input
+                type="text"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                maxLength={100}
+                required
+                autoFocus
+                aria-label={t("rename")}
+              />
+              <div className="ui-modal-actions">
+                <button type="button" className="secondary" onClick={() => setRenaming(false)}>
+                  {t("cancel")}
+                </button>
+                <button type="submit" disabled={!newName.trim()}>{t("save")}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <section className="card project-summary" aria-busy={summarizing}>
         <div className="analysis-row">

@@ -33,7 +33,7 @@
 | Don't Use | Use Instead |
 |---|---|
 | `Links` / `From my RSS` / `Podcast` | `Library` / `Feeds` / `Podcasts` |
-| `✓ Q · 02` or `✓ Queued · 02` | `+ Add to podcast` → `✓ In podcast` (card) · `In podcast` + count pill (filter strip) |
+| `✓ Q · 02` or `✓ Queued · 02` | `+ Add to podcast` → `✓ In podcast` (card) · `In podcast to create` + count pill (filter strip) |
 | `Private Podcast RSS Feed (Apple Podcasts / CarPlay)` | `Private Podcast Feed` — *"Listen in your favorite podcast app."* |
 | `AI Analysis Complete!` | `Brief ready` |
 | `confirm("Delete?")` / `alert(...)` | In-app `ConfirmDialog` / `Toast` |
@@ -45,14 +45,19 @@
 ### Web Library Toolbar (2-Tier Hierarchy)
 To avoid pill clutter above library content, separate **Actions & Search** from **Filters**:
 - **Row 1 (Primary bar):** `[ + Add source ]` (solid violet primary CTA) · flexible search input (`Search title, PDF, project…`) · quiet ghost `Select` toggle · compact **3-icon segmented view switcher** (`List` / `Thumbnails` / `Gallery`, each with instant tooltip and `aria-label`).
-- **Row 2 (Quiet filter strip):** Borderless horizontal filter tabs (`All · YouTube · PDF · Web`) separated by a subtle divider from `In podcast` (with headphone icon and tabular count badge). Only the active filter receives a soft lavender pill (`brand.violetSoft` + `brand.violetBorder`).
+- **Row 2 (Quiet filter strip):** Borderless horizontal filter tabs (`All · YouTube · PDF · Web · Feeds (n)`) separated by a subtle divider from `In podcast to create` (with headphone icon and tabular count badge). Only the active filter receives a soft lavender pill (`brand.violetSoft` + `brand.violetBorder`). Selecting `Feeds` surfaces subscribed RSS feeds right at the top instead of burying them at the bottom.
 
 ### Buttons & Controls
 - Full pill shape (`radius.pill` / SwiftUI `Capsule()`). Variants: **Primary (Brand Violet)**, **Secondary (white surface + border)**, **Ghost / Quiet**, **Destructive (danger red)**.
 - Press feedback: `scale(0.97)` on Web/Chrome; native spring/haptics on iOS. Minimum touch target: `44×44pt` (iOS), `36×36px` (Web/Chrome).
 
 ### Mandatory Instant Tooltips *(Web & Chrome)*
-- **Every button, icon button, and action pill** on Web and Chrome MUST provide an instant accessible tooltip (`[data-tip]` CSS token, `150ms` hover/focus delay, `aria-label` on icon-only controls, `bgTooltip` / `textTooltip`). Never rely solely on native HTML `title`.
+- **Every button, icon button, and action pill** on Web and Chrome MUST provide an instant accessible tooltip (`[data-tip]` CSS token, `150ms` hover/focus delay, `aria-label` on icon-only controls, `bgTooltip` / `textTooltip`). Tooltips MUST wrap cleanly (`white-space: normal`, `max-width: min(280px, 80vw)`) — never truncate with ellipsis. Never rely solely on native HTML `title`.
+
+### Optimistic Updates, Edit Popups & Header Hygiene
+- **Optimistic mutations everywhere:** Apply local updates at 0ms (rename, delete, project assignment, podcast queue toggle), merge only the returned record on success (avoid full reloads), and on error perform a **per-item rollback + non-blocking Retry toast**.
+- **No permanent Refresh button:** Live SSE sync + optimistic updates + reconnect/foreground catch-up replace the manual Refresh button in Web and iOS headers (iOS keeps native pull-to-refresh).
+- **Edit / Rename popups:** Clicking Edit/Rename on an item or project opens a **compact centered modal popup** (native `.alert` on iOS) so the list never shifts behind it, and temporarily highlights the target item in soft lavender.
 
 ### Core Cards
 - **`BriefCard`:** `radius.card`, white surface (`bgSurface`), `1px solid borderDefault`. Shows: source icon + title → metadata & status → primary actions (`Read brief`, `+ Add to podcast` / `✓ In podcast`) + overflow/context actions (*Projects, Copy link/MD, Download PDF, Edit, Delete*).

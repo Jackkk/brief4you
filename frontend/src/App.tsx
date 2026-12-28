@@ -69,9 +69,24 @@ function LinksApp() {
   const [rssRefreshKey, setRssRefreshKey] = useState(0);
   const [podcastRefreshKey, setPodcastRefreshKey] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [toasts, setToasts] = useState<{ id: number; message: string; retry?: () => void }[]>([]);
+  const toastIdRef = useRef(0);
+  const queueVersionRef = useRef(0);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const inFlightSyncRef = useRef<Set<SyncDomain>>(new Set());
   const lastCatchUpRef = useRef<number>(0);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushErrorToast = useCallback((message: string, retry?: () => void) => {
+    const id = ++toastIdRef.current;
+    setToasts((prev) => [...prev.slice(-2), { id, message, retry }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 6500);
+  }, []);
 
   useEffect(() => {
     if (!userMenuOpen) return;
@@ -327,11 +342,121 @@ function LinksApp() {
     }
   }, [scrollToId, links]);
 
+  // Optimistic link mutations: update UI at 0ms, merge server record on success, rollback + Retry toast on error.
+  const optimisticUpdateLink = useCallback(
+    async (id: number, input: LinkInput): Promise<boolean> => {
+      const prev = links.find((l) => l.id === id);
+      if (!prev) return false;
+      setLinks((all) => all.map((l) => (l.id === id ? { ...l, title: input.title ?? l.title } : l)));
+      try {
+        const saved = await linksApi.update(id, input);
+        setLinks((all) => all.map((l) => (l.id === id ? saved : l)));
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          signedOut(tRef.current("sessionExpired"));
+          return false;
+        }
+        setLinks((all) => all.map((l) => (l.id === id ? prev : l)));
+        pushErrorToast(
+          lang === "fr"
+            ? `Impossible d'enregistrer « ${prev.title || prev.url} »`
+            : `Couldn't save “${prev.title || prev.url}”`,
+          () => void optimisticUpdateLink(id, input),
+        );
+        return false;
+      }
+    },
+    [links, lang, signedOut, pushErrorToast],
+  );
+
+  const optimisticDeleteLink = useCallback(
+    async (id: number): Promise<boolean> => {
+      const idx = links.findIndex((l) => l.id === id);
+      if (idx === -1) return false;
+      const prev = links[idx];
+      const wasInQueue = queueIds.includes(id);
+      setLinks((all) => all.filter((l) => l.id !== id));
+      if (wasInQueue) setQueueIds((q) => q.filter((x) => x !== id));
+      try {
+        await linksApi.remove(id);
+        void projectsApi.list().then(setProjects).catch(() => undefined);
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          signedOut(tRef.current("sessionExpired"));
+          return false;
+        }
+        setLinks((all) => {
+          if (all.some((l) => l.id === id)) return all;
+          const next = [...all];
+          next.splice(Math.min(idx, next.length), 0, prev);
+          return next;
+        });
+        if (wasInQueue) setQueueIds((q) => (q.includes(id) ? q : [...q, id]));
+        pushErrorToast(
+          lang === "fr"
+            ? `Impossible de supprimer « ${prev.title || prev.url} »`
+            : `Couldn't delete “${prev.title || prev.url}”`,
+          () => void optimisticDeleteLink(id),
+        );
+        return false;
+      }
+    },
+    [links, queueIds, lang, signedOut, pushErrorToast],
+  );
+
+  const optimisticSetProjects = useCallback(
+    async (id: number, projectIds: number[]): Promise<boolean> => {
+      const prev = links.find((l) => l.id === id);
+      if (!prev) return false;
+      setLinks((all) => all.map((l) => (l.id === id ? { ...l, project_ids: projectIds } : l)));
+      try {
+        const saved = await linksApi.setProjects(id, projectIds);
+        setLinks((all) => all.map((l) => (l.id === id ? saved : l)));
+        void projectsApi.list().then(setProjects).catch(() => undefined);
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          signedOut(tRef.current("sessionExpired"));
+          return false;
+        }
+        setLinks((all) => all.map((l) => (l.id === id ? prev : l)));
+        pushErrorToast(
+          lang === "fr"
+            ? "Impossible de mettre à jour les projets"
+            : "Couldn't update projects",
+          () => void optimisticSetProjects(id, projectIds),
+        );
+        return false;
+      }
+    },
+    [links, lang, signedOut, pushErrorToast],
+  );
+
   const toggleQueue = (id: number, inQueue: boolean) => {
-    setError(null);
+    const version = ++queueVersionRef.current;
+    const prev = queueIds;
+    setQueueIds((current) =>
+      inQueue ? current.filter((x) => x !== id) : current.includes(id) ? current : [...current, id],
+    );
     (inQueue ? podcastQueueApi.remove(id) : podcastQueueApi.add([id]))
-      .then((queue) => setQueueIds(queue.link_ids))
-      .catch(handleError);
+      .then((queue) => {
+        if (queueVersionRef.current === version) setQueueIds(queue.link_ids);
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          signedOut(tRef.current("sessionExpired"));
+          return;
+        }
+        if (queueVersionRef.current === version) setQueueIds(prev);
+        pushErrorToast(
+          lang === "fr"
+            ? "Impossible de mettre à jour le podcast à créer"
+            : "Couldn't update podcast queue",
+          () => toggleQueue(id, inQueue),
+        );
+      });
   };
 
   const reanalyze = async (id: number) => {
@@ -410,36 +535,6 @@ function LinksApp() {
           </nav>
 
           <div className="app-topbar-right">
-            {(page === "links" || page === "rss" || page === "projects") && (
-              <button
-                type="button"
-                className={loading ? "app-icon-btn spinning" : "app-icon-btn"}
-                onClick={() => {
-                  void load();
-                  if (page === "rss") setRssRefreshKey((k) => k + 1);
-                }}
-                disabled={loading}
-                aria-label={loading ? t("loading") : t("refresh")}
-                data-tip={loading ? t("loading") : (lang === "fr" ? "Actualiser la bibliothèque" : "Refresh library")}
-                data-tip-pos="bottom"
-              >
-                <svg
-                  width={17}
-                  height={17}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                  <polyline points="21 3 21 9 15 9" />
-                </svg>
-              </button>
-            )}
-
             <button
               type="button"
               className="app-icon-btn bell-btn"
@@ -613,9 +708,9 @@ function LinksApp() {
           isAdmin={!!me?.is_admin}
           queueIds={queueIds}
           onToggleQueue={toggleQueue}
-          onSetProjects={(id, ids) => run(() => linksApi.setProjects(id, ids))}
-          onUpdate={(id, input) => run(() => linksApi.update(id, input))}
-          onDelete={(id) => run(() => linksApi.remove(id))}
+          onSetProjects={optimisticSetProjects}
+          onUpdate={optimisticUpdateLink}
+          onDelete={optimisticDeleteLink}
           onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
           onChanged={load}
           onReanalyze={reanalyze}
@@ -712,53 +807,86 @@ function LinksApp() {
           {loading && links.length === 0 ? (
             <p className="muted">{t("loadingSlow")}</p>
           ) : (
-            <>
-              <LinkList
-                links={links}
-                openId={openId}
-                isAdmin={!!me?.is_admin}
-                projects={projects}
-                onSetProjects={(id, ids) => run(() => linksApi.setProjects(id, ids))}
-                onUpdate={(id, input) => run(() => linksApi.update(id, input))}
-                onDelete={(id) => run(() => linksApi.remove(id))}
-                onReanalyze={reanalyze}
-                queueIds={queueIds}
-                onToggleQueue={toggleQueue}
-                onError={handleError}
-                onChanged={load}
-                onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
-                toolbarStart={
-                  <AddSource
+            <LinkList
+              links={links}
+              openId={openId}
+              isAdmin={!!me?.is_admin}
+              projects={projects}
+              onSetProjects={optimisticSetProjects}
+              onUpdate={optimisticUpdateLink}
+              onDelete={optimisticDeleteLink}
+              onReanalyze={reanalyze}
+              queueIds={queueIds}
+              onToggleQueue={toggleQueue}
+              onError={handleError}
+              onChanged={load}
+              onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
+              feedCount={rssFeeds.length}
+              feedsPanel={
+                <div className="feeds-panel-wrap">
+                  <RssFeedSection
+                    feeds={rssFeeds}
                     projects={projects}
-                    existingIds={links.map((l) => l.id)}
-                    onAddLink={addLink}
-                    onPdfImported={pdfImported}
-                    onRssAdded={async (feed) => {
-                      setNotice(
-                        lang === "fr"
-                          ? `Flux RSS « ${feed.title} » ajouté ✓ (seules les nouvelles publications seront collectées)`
-                          : `RSS feed “${feed.title}” added ✓ (only new posts will be collected)`,
-                      );
-                      await load();
-                    }}
+                    onChanged={load}
                     onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
                     onError={handleError}
                   />
-                }
-              />
-              <RssFeedSection
-                feeds={rssFeeds}
-                projects={projects}
-                onChanged={load}
-                onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
-                onError={handleError}
-              />
-            </>
+                </div>
+              }
+              toolbarStart={
+                <AddSource
+                  projects={projects}
+                  existingIds={links.map((l) => l.id)}
+                  onAddLink={addLink}
+                  onPdfImported={pdfImported}
+                  onRssAdded={async (feed) => {
+                    setNotice(
+                      lang === "fr"
+                        ? `Flux RSS « ${feed.title} » ajouté ✓ (seules les nouvelles publications seront collectées)`
+                        : `RSS feed “${feed.title}” added ✓ (only new posts will be collected)`,
+                    );
+                    await load();
+                  }}
+                  onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
+                  onError={handleError}
+                />
+              }
+            />
           )}
         </>
       )}
       <LegalFooter />
       </main>
+
+      {toasts.length > 0 && (
+        <div className="app-toast-stack" role="status" aria-live="polite">
+          {toasts.map((toast) => (
+            <div key={toast.id} className="app-toast error">
+              <span className="app-toast-msg">{toast.message}</span>
+              {toast.retry && (
+                <button
+                  type="button"
+                  className="app-toast-retry"
+                  onClick={() => {
+                    dismissToast(toast.id);
+                    toast.retry?.();
+                  }}
+                >
+                  {lang === "fr" ? "Réessayer" : "Retry"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="app-toast-close"
+                aria-label={lang === "fr" ? "Fermer" : "Dismiss"}
+                onClick={() => dismissToast(toast.id)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { LibraryView, Link, LinkInput, Project } from "../types";
 import LinkAnalysis, { AnalysisBody } from "./LinkAnalysis";
-import LinkForm from "./LinkForm";
 import ProjectPicker from "./ProjectPicker";
 import { useI18n } from "../i18n";
 import { documentsApi, projectsApi } from "../api";
@@ -24,6 +23,8 @@ interface Props {
   onToggleQueue?: (id: number, inQueue: boolean) => void;
   /** Optional left-side control rendered inside the sticky library toolbar (e.g. "+ Add source"). */
   toolbarStart?: ReactNode;
+  feedCount?: number;
+  feedsPanel?: ReactNode;
   onChanged?: () => Promise<void> | void;
   onProjectCreated?: (project: Project) => void;
 }
@@ -224,6 +225,8 @@ export default function LinkList(props: Props) {
   const { t, lang } = useI18n();
   const formatDate = (iso: string) => new Date(iso).toLocaleDateString(lang, { year: "numeric", month: "short", day: "numeric" });
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [editTitleDraft, setEditTitleDraft] = useState("");
+  const [highlightId, setHighlightId] = useState<number | null>(null);
   const [pickingId, setPickingId] = useState<number | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const [savingProjects, setSavingProjects] = useState(false);
@@ -232,7 +235,7 @@ export default function LinkList(props: Props) {
   const [analyzingIds, setAnalyzingIds] = useState<Set<number>>(new Set());
   const [viewingId, setViewingId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"all" | "youtube" | "pdf" | "web" | "queue">("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | "youtube" | "pdf" | "web" | "feeds" | "queue">("all");
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkProjectId, setBulkProjectId] = useState<string>("");
@@ -440,6 +443,39 @@ export default function LinkList(props: Props) {
     return hay.includes(q);
   });
 
+  const startEdit = (link: Link) => {
+    setEditingId(link.id);
+    setEditTitleDraft(link.title ?? link.document?.filename ?? "");
+    setHighlightId(link.id);
+  };
+
+  const closeEdit = () => {
+    setEditingId(null);
+    window.setTimeout(() => setHighlightId((cur) => (cur === editingId ? null : cur)), 400);
+  };
+
+  const submitEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingId === null || !onUpdate) return;
+    const target = links.find((l) => l.id === editingId);
+    if (!target) return;
+    const nextTitle = editTitleDraft.trim();
+    const id = target.id;
+    setEditingId(null);
+    setHighlightId(id);
+    window.setTimeout(() => setHighlightId((cur) => (cur === id ? null : cur)), 1600);
+    void onUpdate(id, { url: target.url, title: nextTitle });
+  };
+
+  useEffect(() => {
+    if (editingId === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeEdit();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const allSelected = visibleLinks.length > 0 && visibleLinks.every((l) => selectedIds.has(l.id));
   const queueCount = props.queueIds?.length ?? 0;
   const primaryFilterChips: [typeof typeFilter, string][] = [
@@ -447,6 +483,7 @@ export default function LinkList(props: Props) {
     ["youtube", "YouTube"],
     ["pdf", "PDF"],
     ["web", "Web"],
+    ...(props.feedsPanel ? ([["feeds", lang === "fr" ? "Flux" : "Feeds"]] as [typeof typeFilter, string][]) : []),
   ];
 
   return (
@@ -510,7 +547,10 @@ export default function LinkList(props: Props) {
                 aria-pressed={typeFilter === value}
                 onClick={() => setTypeFilter(value)}
               >
-                {label}
+                <span>{label}</span>
+                {value === "feeds" && (props.feedCount ?? 0) > 0 && (
+                  <span className="filter-count">{props.feedCount}</span>
+                )}
               </button>
             ))}
             {props.onToggleQueue && (
@@ -522,13 +562,13 @@ export default function LinkList(props: Props) {
                   aria-pressed={typeFilter === "queue"}
                   data-tip={
                     lang === "fr"
-                      ? "Afficher uniquement les éléments ajoutés à votre prochain podcast"
-                      : "Show only briefs queued for your next podcast"
+                      ? "Éléments prévus dans votre prochain podcast"
+                      : "Queued for your next podcast"
                   }
                   onClick={() => setTypeFilter(typeFilter === "queue" ? "all" : "queue")}
                 >
                   <HeadphonesIcon />
-                  <span>{lang === "fr" ? "Dans le podcast" : "In podcast"}</span>
+                  <span>{lang === "fr" ? "Dans le podcast à créer" : "In podcast to create"}</span>
                   {queueCount > 0 && <span className="filter-count">{queueCount}</span>}
                 </button>
               </>
@@ -641,7 +681,9 @@ export default function LinkList(props: Props) {
         )}
       </div>
 
-      {visibleLinks.length === 0 ? (
+      {typeFilter === "feeds" && props.feedsPanel ? (
+        props.feedsPanel
+      ) : visibleLinks.length === 0 ? (
         <p className="muted">{lang === "fr" ? "Aucun résultat pour ce filtre." : "No items match your filter."}</p>
       ) : (
       <ul className={`link-list view-${view}`} style={style}>
@@ -650,8 +692,8 @@ export default function LinkList(props: Props) {
           const inQueue = props.queueIds?.includes(link.id) ?? false;
           const isPdf = link.source_type === "pdf";
           const displayTitle = link.document ? link.title || link.document.filename : link.title || link.url;
-          const isEditing = editingId === link.id && onUpdate;
           const isSelected = selectedIds.has(link.id);
+          const isEditHighlighted = highlightId === link.id || editingId === link.id;
 
           return (
             <li
@@ -660,26 +702,14 @@ export default function LinkList(props: Props) {
               className={[
                 "link-item",
                 link.id === openId ? "highlight" : "",
+                isEditHighlighted ? "edit-highlight" : "",
                 viewingId === link.id ? "viewing" : "",
                 isSelected ? "selected" : "",
                 selectMode ? "selectable" : "",
               ].join(" ").trim()}
               onClick={selectMode ? () => toggleSelected(link.id) : undefined}
             >
-              {isEditing ? (
-                <LinkForm
-                  initial={{ url: link.url, title: link.title }}
-                  titleOnly
-                  submitLabel={t("save")}
-                  onCancel={() => setEditingId(null)}
-                  onSubmit={async (input) => {
-                    const ok = await onUpdate(link.id, input);
-                    if (ok) setEditingId(null);
-                    return ok;
-                  }}
-                />
-              ) : (
-                <>
+              <>
                   <div className="link-main">
                     {selectMode && (
                       <label
@@ -828,7 +858,7 @@ export default function LinkList(props: Props) {
                             className="icon-btn"
                             aria-label={t("edit")}
                             data-tip={t("edit")}
-                            onClick={() => setEditingId(link.id)}
+                            onClick={() => startEdit(link)}
                           >
                             <EditIcon />
                           </button>
@@ -906,7 +936,7 @@ export default function LinkList(props: Props) {
                             className="icon-btn"
                             aria-label={t("edit")}
                             data-tip={t("edit")}
-                            onClick={() => setEditingId(link.id)}
+                            onClick={() => startEdit(link)}
                           >
                             <EditIcon />
                           </button>
@@ -961,7 +991,6 @@ export default function LinkList(props: Props) {
                     />
                   )}
                 </>
-              )}
             </li>
           );
         })}
@@ -1151,7 +1180,7 @@ export default function LinkList(props: Props) {
                 role="menuitem"
                 onClick={() => {
                   setContextMenu(null);
-                  setEditingId(ctxLink.id);
+                  startEdit(ctxLink);
                 }}
               >
                 <EditIcon />
@@ -1190,6 +1219,41 @@ export default function LinkList(props: Props) {
           </div>
         );
       })()}
+      {/* Compact Rename Item Popup (keeps list stationary and highlights target item) */}
+      {editingId !== null && onUpdate && (
+        <div
+          className="ui-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeEdit();
+          }}
+        >
+          <div className="ui-modal" role="dialog" aria-modal="true" aria-labelledby="rename-item-title" style={{ width: "min(420px, 100%)", padding: "22px 24px" }}>
+            <button type="button" className="ui-modal-close" aria-label={t("cancel")} onClick={closeEdit}>
+              ✕
+            </button>
+            <h2 id="rename-item-title" className="ui-modal-title">
+              {lang === "fr" ? "Modifier le titre" : "Edit title"}
+            </h2>
+            <form className="edit-popup-form" onSubmit={submitEdit}>
+              <input
+                type="text"
+                value={editTitleDraft}
+                onChange={(e) => setEditTitleDraft(e.target.value)}
+                maxLength={250}
+                autoFocus
+                aria-label={lang === "fr" ? "Titre" : "Title"}
+              />
+              <div className="ui-modal-actions">
+                <button type="button" className="secondary" onClick={closeEdit}>
+                  {t("cancel")}
+                </button>
+                <button type="submit">{t("save")}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* In-app Delete Confirm Dialog (replaces native confirm()) */}
       {pendingDelete && onDelete && (
         <div
