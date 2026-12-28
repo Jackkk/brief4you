@@ -9,7 +9,7 @@
 ## 1. Brand Identity — *Violet, Light Grey & White*
 
 - **Logos:**
-  - **Long Wordmark (`Brief4you`):** Geometric `B` with embedded play triangle transitioning into calligraphic `rief4you`. Rendered in **white over the solid brand-violet header** on Web (`frontend/public/logo-wordmark-white.png`) and Chrome Extension (`frontend/extension/public/logo-wordmark-white.png`). A violet-on-transparent variant (`frontend/public/logo-wordmark-violet.png`) is available for light surfaces.
+  - **Long Wordmark (`Brief4you`):** Geometric `B` with embedded play triangle transitioning into calligraphic `rief4you`. Rendered in **white over the solid brand-violet header** on Web (`web/public/logo-wordmark-white.png`) and Chrome Extension (`web/extension/public/logo-wordmark-white.png`). A violet-on-transparent variant (`web/public/logo-wordmark-violet.png`) is available for light surfaces.
   - **Short Mark (`B`):** The `B` + play triangle alone, rendered in **white over a solid brand-violet background**. Used for compact/icon surfaces: Web `logo-b.png` / `favicon.png` / `apple-touch-icon.png`, Chrome Extension `icon16/32/48/128.png`, and iOS `BrandMark` / `AppIcon-1024`. Keep comfortable padding; never distort or place on busy photos.
 - **Palette Grammar (Restraint & Clarity):**
   - **Primary Brand Violet (`brand.violet`):** Reserved for the **Web & Chrome top header bar**, **one primary CTA per screen** (`+ Add source`, primary play/save actions), and active icon/tab highlights.
@@ -73,7 +73,7 @@ To avoid pill clutter above library content, separate **Actions & Search** from 
 
 ## 4. Platform-Specific Guidelines
 
-| Aspect | Web App (`frontend/src`) | Chrome Extension (`frontend/extension`) | iPhone App (`MyTestApp`) |
+| Aspect | Web App (`web/src`) | Chrome Extension (`web/extension`) | iOS App (`ios/`) |
 |---|---|---|---|
 | **Header** | Solid violet bar + white long `Brief4you` wordmark | Slim solid violet bar + white long wordmark | Clean light native header + short white-`B`-on-violet `BrandMark` |
 | **Layout** | Responsive desktop (`max-width: 1160px`), sticky violet header, 2-tier library toolbar | Narrow **320–420px** vertical side panel | Native bottom `TabView` (`Library · Feeds · Projects · Podcasts`) + docked `PlayerBar` |

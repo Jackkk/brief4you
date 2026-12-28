@@ -15,4 +15,4 @@ One topic, one canonical home. Edit docs **in place** — never append dated cha
 ## Maintenance Rules
 1. **Do not duplicate facts** — link to the owning document above.
 2. **English only** and **`lowercase-kebab-case`** filenames across `docs/`.
-3. **Source code is authoritative** if a doc drifts from the checked-out code in `Jackkk/links-app` or `Jackkk/MyTestApp`.
+3. **Source code is authoritative** if a doc drifts from the checked-out code in `Jackkk/brief4you`.

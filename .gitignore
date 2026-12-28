@@ -7,10 +7,38 @@ __pycache__/
 
 # Node / build output
 node_modules/
-frontend/dist/
+web/dist/
+web/dist-extension/
+*.tsbuildinfo
+*-store.zip
 
 # Local secrets
 .env
 
+# macOS
 .DS_Store
-frontend/dist-extension/
+
+# Xcode / iOS user state & build output
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+.swiftpm/
+.build/
+Packages/
+Package.resolved
+Pods/
+Carthage/Build/
+
+# Android (future)
+.gradle/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks

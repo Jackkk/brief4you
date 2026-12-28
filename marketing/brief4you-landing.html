@@ -1,0 +1,1884 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brief4you — Understand more. Your way.</title>
+  <meta name="description" content="Save YouTube videos and PDFs from the web, iPhone, or Chrome. Get structured summaries, timestamped chapters, and private podcasts." />
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #fafbfc;
+      --surface: #ffffff;
+      --surface-tint: #f2f5f9;
+      --ink: #0f172a;
+      --ink-secondary: #42526a;
+      --ink-muted: #5a6980;
+      --border: #dde3ec;
+      --border-strong: #c6d0de;
+      --blue: #0055eb;
+      --blue-hover: #0044c2;
+      --blue-soft: #eef4ff;
+      --blue-ink: #0041b3;
+      --violet: #6d28fc;
+      --violet-soft: #f5f0ff;
+      --violet-ink: #5518d4;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-preview: 0 24px 60px -24px rgba(15, 23, 42, 0.14), 0 4px 16px -4px rgba(15, 23, 42, 0.06);
+      --shadow-modal: 0 32px 80px -20px rgba(15, 23, 42, 0.28);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --font-display: "Albert Sans", system-ui, -apple-system, sans-serif;
+      --font-body: "Figtree", system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.55;
+      color: var(--ink);
+      background: var(--bg);
+      overflow-x: hidden;
+    }
+
+    ::selection {
+      background: rgba(0, 85, 235, 0.15);
+      color: var(--ink);
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .container {
+      width: min(1160px, 100% - 48px);
+      margin: 0 auto;
+    }
+
+    /* ---------- Top navigation ---------- */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(250, 251, 252, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(221, 227, 236, 0.75);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      height: 68px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.125rem;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .brand img {
+      width: 28px;
+      height: 28px;
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .nav-links a {
+      transition: color 0.18s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+      background: var(--surface);
+      margin-right: 4px;
+    }
+
+    .lang-toggle button {
+      border: none;
+      background: transparent;
+      padding: 4px 10px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .lang-toggle button[aria-pressed="true"] {
+      background: var(--surface-tint);
+      color: var(--ink);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 18px;
+      border-radius: 999px;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.18s var(--ease-out), border-color 0.18s var(--ease-out), color 0.18s ease, transform 0.18s var(--ease-out);
+    }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 0 14px;
+    }
+
+    .btn-ghost:hover {
+      color: var(--ink);
+      background: var(--surface-tint);
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--blue-hover);
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--ink-secondary);
+      background: #ffffff;
+    }
+
+    .btn-lg {
+      height: 48px;
+      padding: 0 26px;
+      font-size: 1rem;
+    }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      padding: 64px 0 84px;
+      position: relative;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 56px;
+      align-items: center;
+    }
+
+    .hero-copy {
+      max-width: 500px;
+    }
+
+    .hero-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .hero-mark img {
+      width: 40px;
+      height: 40px;
+      display: block;
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.65rem, 4.9vw, 4.1rem);
+      font-weight: 800;
+      line-height: 1.03;
+      letter-spacing: -0.038em;
+      margin: 0;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .hero-title .accent-word {
+      color: var(--blue);
+    }
+
+    .hero-formats {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 20px 0 0;
+      font-family: var(--font-display);
+      font-size: 0.875rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    .hero-formats .dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
+
+    .hero-formats .fmt-podcasts {
+      color: var(--violet-ink);
+    }
+
+    .hero-desc {
+      margin: 20px 0 0;
+      font-size: 1.0625rem;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+      max-width: 46ch;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .hero-note {
+      margin: 14px 0 0;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+    }
+
+    /* ---------- Interactive Product Preview ---------- */
+    .preview-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-preview);
+      overflow: hidden;
+      animation: settleIn 0.7s var(--ease-out) both;
+    }
+
+    @keyframes settleIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-tint);
+    }
+
+    .preview-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.05);
+      padding: 3px;
+      border-radius: 999px;
+    }
+
+    .preview-tab {
+      border: none;
+      background: transparent;
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .preview-tab svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+    }
+
+    .preview-tab[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .preview-tab[aria-selected="true"][data-tab="podcast"] {
+      color: var(--violet-ink);
+    }
+
+    .sample-tag {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .preview-panel {
+      padding: 20px;
+      min-height: 368px;
+    }
+
+    .preview-panel[hidden] { display: none; }
+
+    /* Video Preview Panel */
+    .video-stage {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      background: linear-gradient(135deg, #0b1630 0%, #102a5c 52%, #1d1546 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 16px;
+      color: #ffffff;
+    }
+
+    .video-stage::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 22% 28%, rgba(4, 212, 255, 0.24), transparent 46%),
+        radial-gradient(circle at 82% 72%, rgba(139, 52, 253, 0.24), transparent 48%);
+      pointer-events: none;
+    }
+
+    .video-stage-meta {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .video-stage-title {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.95rem;
+      line-height: 1.3;
+    }
+
+    .video-stage-time {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.84);
+      flex-shrink: 0;
+    }
+
+    .scrubber {
+      position: relative;
+      z-index: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+    }
+
+    .scrubber-fill {
+      height: 100%;
+      width: 32%;
+      background: #04d4ff;
+      border-radius: 999px;
+      transition: width 0.35s var(--ease-out);
+    }
+
+    .chapter-list {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 2px;
+    }
+
+    .chapter-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      padding: 9px 10px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .chapter-btn:hover { background: var(--surface-tint); }
+
+    .chapter-btn[aria-current="true"] {
+      background: var(--blue-soft);
+      border-color: rgba(0, 85, 235, 0.18);
+    }
+
+    .chapter-ts {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--blue-ink);
+      min-width: 42px;
+    }
+
+    .chapter-name {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--ink);
+      flex: 1;
+    }
+
+    .chapter-state {
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+    }
+
+    /* Document Preview Panel */
+    .doc-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .doc-title {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .doc-meta {
+      font-size: 0.8125rem;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .privacy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #166534;
+      background: #ecfdf3;
+      border: 1px solid #bbf7d0;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .doc-sections {
+      margin-top: 16px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .doc-section h4 {
+      margin: 0 0 6px;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .doc-section p {
+      margin: 0;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: var(--ink-secondary);
+    }
+
+    .doc-section ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.92rem;
+      color: var(--ink-secondary);
+      display: grid;
+      gap: 6px;
+    }
+
+    /* Podcast Preview Panel */
+    .podcast-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .podcast-title {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .podcast-sub {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      margin-top: 3px;
+    }
+
+    .podcast-controls {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--violet-soft);
+      border: 1px solid rgba(109, 40, 252, 0.14);
+    }
+
+    .play-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background: var(--violet);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.18s ease, transform 0.18s var(--ease-out);
+    }
+
+    .play-btn:hover { background: #5a18e0; }
+    .play-btn:active { transform: scale(0.96); }
+
+    .wave {
+      flex: 1;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .wave span {
+      flex: 1;
+      background: rgba(109, 40, 252, 0.3);
+      border-radius: 999px;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .wave span.played { background: var(--violet); }
+
+    .wave.playing span {
+      animation: pulseBar 1.15s ease-in-out infinite alternate;
+    }
+
+    .wave.playing span:nth-child(2n) { animation-delay: -0.3s; }
+    .wave.playing span:nth-child(3n) { animation-delay: -0.6s; }
+    .wave.playing span:nth-child(4n) { animation-delay: -0.9s; }
+
+    @keyframes pulseBar {
+      from { transform: scaleY(0.55); }
+      to { transform: scaleY(1.1); }
+    }
+
+    .podcast-time {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--violet-ink);
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .podcast-sources {
+      margin-top: 18px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .podcast-sources-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+
+    .source-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.875rem;
+      background: var(--surface);
+    }
+
+    .source-row .kind {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .podcast-opts {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .style-pills {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .style-pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    .style-pill[aria-pressed="true"] {
+      border-color: rgba(109, 40, 252, 0.35);
+      background: var(--violet-soft);
+      color: var(--violet-ink);
+    }
+
+    /* ---------- Three-column editorial strip ---------- */
+    .strip {
+      padding: 40px 0 76px;
+    }
+
+    .strip-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 36px;
+    }
+
+    .strip-item {
+      border-top: 1px solid var(--border-strong);
+      padding-top: 22px;
+    }
+
+    .strip-icon {
+      width: 24px;
+      height: 24px;
+      stroke: var(--blue);
+      fill: none;
+      stroke-width: 1.8;
+      margin-bottom: 14px;
+    }
+
+    .strip-item.podcast-tone .strip-icon {
+      stroke: var(--violet);
+    }
+
+    .strip-item h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0 0 8px;
+    }
+
+    .strip-item p {
+      margin: 0;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+    }
+
+    /* ---------- Projects -> Podcast workflow ---------- */
+    .workflow {
+      padding: 76px 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .workflow-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 64px;
+      align-items: center;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.9rem, 3.2vw, 2.55rem);
+      font-weight: 800;
+      letter-spacing: -0.032em;
+      line-height: 1.1;
+      margin: 0;
+      text-wrap: balance;
+    }
+
+    .section-desc {
+      margin: 16px 0 0;
+      font-size: 1rem;
+      line-height: 1.65;
+      color: var(--ink-secondary);
+      max-width: 48ch;
+    }
+
+    .workflow-points {
+      list-style: none;
+      margin: 24px 0 0;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+      font-size: 0.95rem;
+      color: var(--ink);
+    }
+
+    .workflow-points li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .workflow-points svg {
+      width: 18px;
+      height: 18px;
+      stroke: var(--blue);
+      fill: none;
+      stroke-width: 2;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .mixer {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .mixer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .mixer-header span {
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .mixer-list {
+      display: grid;
+      gap: 8px;
+      margin: 16px 0;
+    }
+
+    .mixer-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .mixer-item:hover { border-color: var(--border-strong); }
+
+    .mixer-item input {
+      accent-color: var(--violet);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    .mixer-item-title {
+      flex: 1;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .mixer-item-sub {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 400;
+      color: var(--ink-muted);
+    }
+
+    .mixer-item-type {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .mixer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.875rem;
+    }
+
+    .mixer-summary strong {
+      font-family: var(--font-display);
+      color: var(--ink);
+    }
+
+    .mixer-summary {
+      color: var(--ink-secondary);
+    }
+
+    /* ---------- Three surfaces ---------- */
+    .surfaces {
+      padding: 76px 0;
+    }
+
+    .surfaces-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-bottom: 36px;
+    }
+
+    .surfaces-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .surface-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .surface-item h3 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .surface-item p {
+      margin: 0;
+      font-size: 0.9375rem;
+      color: var(--ink-secondary);
+      line-height: 1.55;
+    }
+
+    .surface-tag {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-top: auto;
+      padding-top: 10px;
+    }
+
+    /* ---------- Closing CTA ---------- */
+    .closing {
+      padding: 64px 0 80px;
+    }
+
+    .closing-box {
+      border-radius: 24px;
+      padding: 56px 40px;
+      background: linear-gradient(135deg, #0b1630 0%, #0f2557 58%, #2b1664 100%);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+      flex-wrap: wrap;
+    }
+
+    .closing-box h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.75rem, 3vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 0 0 8px;
+      line-height: 1.1;
+    }
+
+    .closing-box p {
+      margin: 0;
+      font-size: 1rem;
+      color: rgba(255, 255, 255, 0.8);
+      max-width: 48ch;
+    }
+
+    .closing-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-white {
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    .btn-white:hover { background: #f0f4ff; }
+
+    /* ---------- Footer ---------- */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 40px;
+      font-size: 0.875rem;
+      color: var(--ink-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .footer-links a:hover { color: var(--ink); }
+
+    /* ---------- Auth Modal ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.44);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop[hidden] { display: none; }
+
+    .modal {
+      width: min(420px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: var(--shadow-modal);
+      position: relative;
+      animation: settleIn 0.28s var(--ease-out) both;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .modal-close:hover { background: var(--surface-tint); color: var(--ink); }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .modal-head img { width: 30px; height: 30px; }
+
+    .modal-head span {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .auth-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--surface-tint);
+      padding: 3px;
+      border-radius: 999px;
+      margin-bottom: 20px;
+    }
+
+    .auth-switch button {
+      border: none;
+      background: transparent;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    .auth-switch button[aria-selected="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .modal h3 {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin: 0 0 8px;
+    }
+
+    .modal p {
+      margin: 0 0 22px;
+      font-size: 0.9375rem;
+      color: var(--ink-secondary);
+    }
+
+    .google-btn {
+      width: 100%;
+      height: 46px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .google-btn:hover {
+      background: var(--surface-tint);
+      border-color: var(--ink-secondary);
+    }
+
+    .modal-footnote {
+      margin: 16px 0 0 !important;
+      font-size: 0.8rem !important;
+      color: var(--ink-muted) !important;
+      text-align: center;
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 960px) {
+      .nav-links { display: none; }
+      .hero { padding: 40px 0 56px; }
+      .hero-grid, .workflow-grid { grid-template-columns: 1fr; gap: 40px; }
+      .hero-copy { max-width: none; }
+      .strip-grid, .surfaces-grid { grid-template-columns: 1fr; gap: 24px; }
+      .closing-box { padding: 40px 28px; }
+    }
+
+    @media (max-width: 560px) {
+      .container { width: min(100% - 32px, 1160px); }
+      .topbar-inner { height: 62px; gap: 10px; }
+      .btn-ghost { padding: 0 10px; font-size: 0.875rem; }
+      .btn-primary { padding: 0 14px; font-size: 0.875rem; }
+      .lang-toggle { margin-right: 0; }
+      .lang-toggle button { padding: 3px 8px; }
+      .preview-bar { flex-wrap: wrap; }
+      .sample-tag { display: none; }
+      .hero-actions .btn { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top" aria-label="Brief4you home">
+        <img src="./logo.svg" alt="Brief4you" width="28" height="28" />
+        <span>Brief4you</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#how" data-i18n="navHow">How it works</a>
+        <a href="#workflow" data-i18n="navProjects">Projects &amp; podcasts</a>
+        <a href="#surfaces" data-i18n="navEverywhere">Everywhere</a>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+        </div>
+        <button type="button" class="btn btn-ghost" data-auth-open="signin" data-i18n="signIn">Sign in</button>
+        <button type="button" class="btn btn-primary" data-auth-open="register" data-i18n="register">Register</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-mark" aria-hidden="true">
+            <img src="./logo.svg" alt="" width="40" height="40" />
+          </div>
+          <h1 class="hero-title">
+            <span data-i18n="heroLine1">Understand more.</span><br />
+            <span class="accent-word" data-i18n="heroLine2">Your way.</span>
+          </h1>
+          <p class="hero-formats" aria-label="Supported formats">
+            <span data-i18n="fmtVideos">Videos</span>
+            <span class="dot" aria-hidden="true"></span>
+            <span data-i18n="fmtDocs">Documents</span>
+            <span class="dot" aria-hidden="true"></span>
+            <span class="fmt-podcasts" data-i18n="fmtPodcasts">Podcasts</span>
+          </p>
+          <p class="hero-desc" data-i18n="heroDesc">
+            Save YouTube videos and PDFs from the web, iPhone, or Chrome. Get structured summaries, jumpable chapters, and private podcasts—in English or French.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary btn-lg" data-auth-open="register">
+              <span data-i18n="heroCta">Try Brief4you free</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+            <a class="btn btn-outline btn-lg" href="#how" data-i18n="heroSecondary">See how it works</a>
+          </div>
+          <p class="hero-note" data-i18n="heroNote">Sign in with Google · Private library · Web, iOS &amp; Chrome</p>
+        </div>
+
+        <!-- Interactive Live Preview -->
+        <div class="preview-shell" aria-label="Interactive Brief4you preview">
+          <div class="preview-bar">
+            <div class="preview-tabs" role="tablist" aria-label="Preview format">
+              <button type="button" class="preview-tab" role="tab" id="tab-video" aria-controls="panel-video" aria-selected="true" data-tab="video">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span data-i18n="tabVideo">Video</span>
+              </button>
+              <button type="button" class="preview-tab" role="tab" id="tab-doc" aria-controls="panel-doc" aria-selected="false" data-tab="doc">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                <span data-i18n="tabDoc">PDF</span>
+              </button>
+              <button type="button" class="preview-tab" role="tab" id="tab-podcast" aria-controls="panel-podcast" aria-selected="false" data-tab="podcast">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                <span data-i18n="tabPodcast">Podcast</span>
+              </button>
+            </div>
+            <span class="sample-tag" data-i18n="sampleLabel">Interactive sample</span>
+          </div>
+
+          <!-- Video panel -->
+          <div class="preview-panel" role="tabpanel" id="panel-video" aria-labelledby="tab-video">
+            <div class="video-stage">
+              <div class="video-stage-meta">
+                <div class="video-stage-title" data-i18n="sampleVideoTitle">How long-context reasoning actually changes search</div>
+                <div class="video-stage-time tabular" id="video-time">06:14 / 24:10</div>
+              </div>
+              <div class="scrubber" aria-hidden="true">
+                <div class="scrubber-fill" id="video-progress"></div>
+              </div>
+            </div>
+            <ul class="chapter-list" aria-label="Chapters">
+              <li>
+                <button type="button" class="chapter-btn" data-progress="6" data-time="00:00 / 24:10" aria-current="false">
+                  <span class="chapter-ts tabular">00:00</span>
+                  <span class="chapter-name" data-i18n="ch1">Why keyword search misses intent</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="chapter-btn" data-progress="26" data-time="06:14 / 24:10" aria-current="true">
+                  <span class="chapter-ts tabular">06:14</span>
+                  <span class="chapter-name" data-i18n="ch2">Chunking vs. full-document retrieval</span>
+                  <span class="chapter-state" data-i18n="chActive">Playing</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="chapter-btn" data-progress="58" data-time="14:02 / 24:10" aria-current="false">
+                  <span class="chapter-ts tabular">14:02</span>
+                  <span class="chapter-name" data-i18n="ch3">Latency trade-offs in production</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" class="chapter-btn" data-progress="82" data-time="19:48 / 24:10" aria-current="false">
+                  <span class="chapter-ts tabular">19:48</span>
+                  <span class="chapter-name" data-i18n="ch4">Key takeaways and next steps</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <!-- PDF panel -->
+          <div class="preview-panel" role="tabpanel" id="panel-doc" aria-labelledby="tab-doc" hidden>
+            <div class="doc-head">
+              <div>
+                <h3 class="doc-title" data-i18n="sampleDocTitle">Q4 Energy Storage Briefing.pdf</h3>
+                <div class="doc-meta tabular" data-i18n="sampleDocMeta">38 pages · Text &amp; tables extracted</div>
+              </div>
+              <span class="privacy-pill">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span data-i18n="privateLabel">Private</span>
+              </span>
+            </div>
+            <div class="doc-sections">
+              <div class="doc-section">
+                <h4 data-i18n="secSummary">Summary</h4>
+                <p data-i18n="docSummaryText">Utility-scale battery deployments rose sharply across grid-constrained regions, shifting planning focus from peak capacity toward multi-hour dispatch reliability.</p>
+              </div>
+              <div class="doc-section">
+                <h4 data-i18n="secInsights">Key ideas</h4>
+                <ul>
+                  <li data-i18n="docInsight1">Grid interconnection wait times remain the main deployment bottleneck.</li>
+                  <li data-i18n="docInsight2">Four-hour storage economics improved faster than two-hour sites in high-solar markets.</li>
+                  <li data-i18n="docInsight3">Scanned appendices are flagged clearly when visual reading limits apply.</li>
+                </ul>
+              </div>
+              <div class="doc-section">
+                <h4 data-i18n="secConclusion">Conclusion</h4>
+                <p data-i18n="docConclusionText">Near-term investment favors co-located sites with existing transmission permits rather than greenfield builds.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Podcast panel -->
+          <div class="preview-panel" role="tabpanel" id="panel-podcast" aria-labelledby="tab-podcast" hidden>
+            <div class="podcast-card-top">
+              <div>
+                <h3 class="podcast-title" data-i18n="samplePodTitle">Morning brief: Search &amp; Storage</h3>
+                <div class="podcast-sub tabular" id="pod-meta">2 sources · Two hosts · 10 min</div>
+              </div>
+            </div>
+
+            <div class="podcast-controls">
+              <button type="button" class="play-btn" id="pod-play-btn" aria-label="Play sample waveform">
+                <svg id="pod-play-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              </button>
+              <div class="wave" id="pod-wave" aria-hidden="true"></div>
+              <span class="podcast-time tabular" id="pod-time">02:18</span>
+            </div>
+
+            <div class="podcast-sources">
+              <div class="podcast-sources-label" data-i18n="podSourcesLabel">Included sources</div>
+              <div class="source-row">
+                <span data-i18n="sampleVideoTitle">How long-context reasoning actually changes search</span>
+                <span class="kind">YouTube</span>
+              </div>
+              <div class="source-row">
+                <span data-i18n="sampleDocTitle">Q4 Energy Storage Briefing.pdf</span>
+                <span class="kind">PDF</span>
+              </div>
+            </div>
+
+            <div class="podcast-opts">
+              <div class="style-pills" role="group" aria-label="Podcast style">
+                <button type="button" class="style-pill" data-style="Two hosts" aria-pressed="true" data-i18n="styleTwo">Two hosts</button>
+                <button type="button" class="style-pill" data-style="Narrator" aria-pressed="false" data-i18n="styleNarrator">Narrator</button>
+              </div>
+              <span class="sample-tag tabular">Google TTS / Fish Audio</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lean 3-column strip -->
+    <section class="strip" id="how">
+      <div class="container strip-grid">
+        <div class="strip-item">
+          <svg class="strip-icon" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <h3 data-i18n="strip1Title">Save from anywhere</h3>
+          <p data-i18n="strip1Text">Capture YouTube URLs and PDFs in one click from the web app, iOS Share Sheet, or Chrome side panel. Duplicates are recognized automatically.</p>
+        </div>
+        <div class="strip-item">
+          <svg class="strip-icon" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <h3 data-i18n="strip2Title">Get straight to the point</h3>
+          <p data-i18n="strip2Text">Structured summaries, key ideas, conclusions, and timestamped video chapters—always written in your chosen profile language (EN or FR).</p>
+        </div>
+        <div class="strip-item podcast-tone">
+          <svg class="strip-icon" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+          <h3 data-i18n="strip3Title">Listen instead of skimming</h3>
+          <p data-i18n="strip3Text">Combine videos and documents from one or more projects into a narrated or two-host podcast with clear cost estimates before you generate.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Projects -> Podcast workflow -->
+    <section class="workflow" id="workflow">
+      <div class="container workflow-grid">
+        <div>
+          <h2 class="section-title" data-i18n="wfTitle">Turn scattered tabs into a briefing you actually finish.</h2>
+          <p class="section-desc" data-i18n="wfDesc">
+            Group videos and PDFs into projects for a combined synthesis, or pull items from different projects straight into your podcast queue.
+          </p>
+          <ul class="workflow-points">
+            <li>
+              <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span data-i18n="wfP1">One library, multiple projects—deleting a project never removes your saved items.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span data-i18n="wfP2">Creator chapters first; timestamped transcript chapters only when reliable data exists.</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span data-i18n="wfP3">PDF files and analyses stay strictly private to your account.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mixer" aria-label="Podcast queue preview">
+          <div class="mixer-header">
+            <strong data-i18n="mixerTitle">Podcast queue</strong>
+            <span data-i18n="mixerHint">Toggle items to test</span>
+          </div>
+          <div class="mixer-list">
+            <label class="mixer-item">
+              <input type="checkbox" checked data-mins="4" />
+              <span class="mixer-item-title">
+                <span data-i18n="mx1Title">Product Strategy Keynote</span>
+                <span class="mixer-item-sub" data-i18n="mx1Proj">Project: Quarterly Planning</span>
+              </span>
+              <span class="mixer-item-type">YouTube</span>
+            </label>
+            <label class="mixer-item">
+              <input type="checkbox" checked data-mins="6" />
+              <span class="mixer-item-title">
+                <span data-i18n="mx2Title">Q4 Energy Storage Briefing.pdf</span>
+                <span class="mixer-item-sub" data-i18n="mx2Proj">Project: Research</span>
+              </span>
+              <span class="mixer-item-type">PDF</span>
+            </label>
+            <label class="mixer-item">
+              <input type="checkbox" data-mins="5" />
+              <span class="mixer-item-title">
+                <span data-i18n="mx3Title">Systems Design Deep Dive</span>
+                <span class="mixer-item-sub" data-i18n="mx3Proj">Project: Engineering</span>
+              </span>
+              <span class="mixer-item-type">YouTube</span>
+            </label>
+          </div>
+          <div class="mixer-footer">
+            <div class="mixer-summary tabular" id="mixer-summary"><strong>2 items</strong> · ~10 min episode</div>
+            <button type="button" class="btn btn-primary" data-auth-open="register" data-i18n="mixerCta">Create podcast</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Surfaces -->
+    <section class="surfaces" id="surfaces">
+      <div class="container">
+        <div class="surfaces-head">
+          <h2 class="section-title" data-i18n="surfTitle">One library. Three places to use it.</h2>
+        </div>
+        <div class="surfaces-grid">
+          <article class="surface-item">
+            <h3 data-i18n="surfWebTitle">Web app</h3>
+            <p data-i18n="surfWebDesc">List, thumbnail, and gallery views. Read full analyses, jump between YouTube chapters, import PDFs, manage projects, and generate podcasts.</p>
+            <span class="surface-tag" data-i18n="surfWebTag">Live in your browser</span>
+          </article>
+          <article class="surface-item">
+            <h3 data-i18n="surfIosTitle">iPhone &amp; Share Sheet</h3>
+            <p data-i18n="surfIosDesc">Send links directly from YouTube or Safari using the iOS Share Extension. Read summaries, watch with chapters, and listen on the go.</p>
+            <span class="surface-tag" data-i18n="surfIosTag">SwiftUI app + Share Extension</span>
+          </article>
+          <article class="surface-item">
+            <h3 data-i18n="surfChromeTitle">Chrome side panel</h3>
+            <p data-i18n="surfChromeDesc">Save the active video or PDF while browsing, browse collapsible chapters to seek YouTube directly, and queue items for your next podcast.</p>
+            <span class="surface-tag" data-i18n="surfChromeTag">Manifest V3 extension</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing CTA -->
+    <section class="closing">
+      <div class="container">
+        <div class="closing-box">
+          <div>
+            <h2 data-i18n="closeTitle">Clear your open tabs.</h2>
+            <p data-i18n="closeDesc">Start with your first video or PDF in under a minute—using your existing Google account.</p>
+          </div>
+          <div class="closing-actions">
+            <button type="button" class="btn btn-white btn-lg" data-auth-open="register" data-i18n="closeCta">Register with Google</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand" style="font-size: 0.95rem;">
+        <img src="./logo.svg" alt="" width="22" height="22" />
+        <span>Brief4you</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://links-app-m5g7.onrender.com" target="_blank" rel="noopener noreferrer" data-i18n="footApp">Open app</a>
+        <a href="#top" data-i18n="footTop">Back to top</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Sign in / Register modal -->
+  <div class="modal-backdrop" id="auth-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+      <button type="button" class="modal-close" id="auth-close" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <div class="modal-head">
+        <img src="./logo.svg" alt="" width="30" height="30" />
+        <span>Brief4you</span>
+      </div>
+
+      <div class="auth-switch" role="tablist" aria-label="Account mode">
+        <button type="button" role="tab" id="auth-tab-signin" aria-selected="true" data-auth-mode="signin" data-i18n="signIn">Sign in</button>
+        <button type="button" role="tab" id="auth-tab-register" aria-selected="false" data-auth-mode="register" data-i18n="register">Register</button>
+      </div>
+
+      <h3 id="auth-modal-title">Welcome back</h3>
+      <p id="auth-modal-desc">Sign in with Google to access your library, projects, and podcasts.</p>
+
+      <a class="google-btn" href="https://links-app-m5g7.onrender.com" target="_blank" rel="noopener noreferrer">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+        </svg>
+        <span id="auth-google-label">Continue with Google</span>
+      </a>
+
+      <p class="modal-footnote" data-i18n="modalNote">Opens Brief4you on Render to complete Google authentication.</p>
+    </div>
+  </div>
+
+  <script>
+    const copy = {
+      en: {
+        navHow: "How it works",
+        navProjects: "Projects & podcasts",
+        navEverywhere: "Everywhere",
+        signIn: "Sign in",
+        register: "Register",
+        heroLine1: "Understand more.",
+        heroLine2: "Your way.",
+        fmtVideos: "Videos",
+        fmtDocs: "Documents",
+        fmtPodcasts: "Podcasts",
+        heroDesc: "Save YouTube videos and PDFs from the web, iPhone, or Chrome. Get structured summaries, jumpable chapters, and private podcasts—in English or French.",
+        heroCta: "Try Brief4you free",
+        heroSecondary: "See how it works",
+        heroNote: "Sign in with Google · Private library · Web, iOS & Chrome",
+        tabVideo: "Video",
+        tabDoc: "PDF",
+        tabPodcast: "Podcast",
+        sampleLabel: "Interactive sample",
+        sampleVideoTitle: "How long-context reasoning actually changes search",
+        ch1: "Why keyword search misses intent",
+        ch2: "Chunking vs. full-document retrieval",
+        ch3: "Latency trade-offs in production",
+        ch4: "Key takeaways and next steps",
+        chActive: "Playing",
+        sampleDocTitle: "Q4 Energy Storage Briefing.pdf",
+        sampleDocMeta: "38 pages · Text & tables extracted",
+        privateLabel: "Private",
+        secSummary: "Summary",
+        docSummaryText: "Utility-scale battery deployments rose sharply across grid-constrained regions, shifting planning focus from peak capacity toward multi-hour dispatch reliability.",
+        secInsights: "Key ideas",
+        docInsight1: "Grid interconnection wait times remain the main deployment bottleneck.",
+        docInsight2: "Four-hour storage economics improved faster than two-hour sites in high-solar markets.",
+        docInsight3: "Scanned appendices are flagged clearly when visual reading limits apply.",
+        secConclusion: "Conclusion",
+        docConclusionText: "Near-term investment favors co-located sites with existing transmission permits rather than greenfield builds.",
+        samplePodTitle: "Morning brief: Search & Storage",
+        podSourcesLabel: "Included sources",
+        styleTwo: "Two hosts",
+        styleNarrator: "Narrator",
+        strip1Title: "Save from anywhere",
+        strip1Text: "Capture YouTube URLs and PDFs in one click from the web app, iOS Share Sheet, or Chrome side panel. Duplicates are recognized automatically.",
+        strip2Title: "Get straight to the point",
+        strip2Text: "Structured summaries, key ideas, conclusions, and timestamped video chapters—always written in your chosen profile language (EN or FR).",
+        strip3Title: "Listen instead of skimming",
+        strip3Text: "Combine videos and documents from one or more projects into a narrated or two-host podcast with clear cost estimates before you generate.",
+        wfTitle: "Turn scattered tabs into a briefing you actually finish.",
+        wfDesc: "Group videos and PDFs into projects for a combined synthesis, or pull items from different projects straight into your podcast queue.",
+        wfP1: "One library, multiple projects—deleting a project never removes your saved items.",
+        wfP2: "Creator chapters first; timestamped transcript chapters only when reliable data exists.",
+        wfP3: "PDF files and analyses stay strictly private to your account.",
+        mixerTitle: "Podcast queue",
+        mixerHint: "Toggle items to test",
+        mx1Title: "Product Strategy Keynote",
+        mx1Proj: "Project: Quarterly Planning",
+        mx2Title: "Q4 Energy Storage Briefing.pdf",
+        mx2Proj: "Project: Research",
+        mx3Title: "Systems Design Deep Dive",
+        mx3Proj: "Project: Engineering",
+        mixerCta: "Create podcast",
+        surfTitle: "One library. Three places to use it.",
+        surfWebTitle: "Web app",
+        surfWebDesc: "List, thumbnail, and gallery views. Read full analyses, jump between YouTube chapters, import PDFs, manage projects, and generate podcasts.",
+        surfWebTag: "Live in your browser",
+        surfIosTitle: "iPhone & Share Sheet",
+        surfIosDesc: "Send links directly from YouTube or Safari using the iOS Share Extension. Read summaries, watch with chapters, and listen on the go.",
+        surfIosTag: "SwiftUI app + Share Extension",
+        surfChromeTitle: "Chrome side panel",
+        surfChromeDesc: "Save the active video or PDF while browsing, browse collapsible chapters to seek YouTube directly, and queue items for your next podcast.",
+        surfChromeTag: "Manifest V3 extension",
+        closeTitle: "Clear your open tabs.",
+        closeDesc: "Start with your first video or PDF in under a minute—using your existing Google account.",
+        closeCta: "Register with Google",
+        footApp: "Open app",
+        footTop: "Back to top",
+        modalSignInTitle: "Welcome back",
+        modalSignInDesc: "Sign in with Google to access your library, projects, and podcasts.",
+        modalRegisterTitle: "Create your library",
+        modalRegisterDesc: "Register with Google in seconds. Your PDFs, projects, and podcasts stay private to your account.",
+        modalGoogle: "Continue with Google",
+        modalNote: "Opens Brief4you on Render to complete Google authentication.",
+        itemWord: "item",
+        itemsWord: "items",
+        episodeSuffix: "min episode"
+      },
+      fr: {
+        navHow: "Fonctionnement",
+        navProjects: "Projets & podcasts",
+        navEverywhere: "Partout",
+        signIn: "Connexion",
+        register: "Inscription",
+        heroLine1: "Comprendre plus.",
+        heroLine2: "À votre façon.",
+        fmtVideos: "Vidéos",
+        fmtDocs: "Documents",
+        fmtPodcasts: "Podcasts",
+        heroDesc: "Enregistrez vos vidéos YouTube et PDF depuis le web, l'iPhone ou Chrome. Obtenez des résumés structurés, des chapitres cliquables et des podcasts privés.",
+        heroCta: "Essayer Brief4you",
+        heroSecondary: "Voir le fonctionnement",
+        heroNote: "Connexion Google · Bibliothèque privée · Web, iOS & Chrome",
+        tabVideo: "Vidéo",
+        tabDoc: "PDF",
+        tabPodcast: "Podcast",
+        sampleLabel: "Aperçu interactif",
+        sampleVideoTitle: "Comment le contexte long transforme la recherche",
+        ch1: "Pourquoi la recherche par mots-clés échoue",
+        ch2: "Découpage vs. lecture complète du document",
+        ch3: "Compromis de latence en production",
+        ch4: "Points clés et suite à donner",
+        chActive: "Lecture",
+        sampleDocTitle: "Note stockage énergie T4.pdf",
+        sampleDocMeta: "38 pages · Texte et tableaux extraits",
+        privateLabel: "Privé",
+        secSummary: "Résumé",
+        docSummaryText: "Les déploiements de batteries réseau ont fortement progressé dans les zones contraintes, déplaçant l'attention vers la fiabilité sur plusieurs heures.",
+        secInsights: "Idées principales",
+        docInsight1: "Les délais de raccordement restent le principal frein au déploiement.",
+        docInsight2: "Les sites quatre heures s'améliorent plus vite que les sites deux heures dans les régions très solaires.",
+        docInsight3: "Les annexes scannées sont clairement signalées lorsque des limites s'appliquent.",
+        secConclusion: "Conclusion",
+        docConclusionText: "À court terme, les investissements privilégient les sites déjà raccordés plutôt que les nouveaux projets.",
+        samplePodTitle: "Brief du matin : Recherche & Énergie",
+        podSourcesLabel: "Sources incluses",
+        styleTwo: "Deux voix",
+        styleNarrator: "Narrateur",
+        strip1Title: "Enregistrez partout",
+        strip1Text: "Sauvegardez vos vidéos YouTube et PDF depuis le web, le partage iOS ou le panneau Chrome. Les doublons sont reconnus automatiquement.",
+        strip2Title: "Allez à l'essentiel",
+        strip2Text: "Résumés structurés, idées clés, conclusions et chapitres horodatés — toujours dans votre langue de profil (FR ou EN).",
+        strip3Title: "Écoutez plutôt que survoler",
+        strip3Text: "Réunissez vidéos et documents issus d'un ou plusieurs projets dans un podcast audio avec estimation de coût avant création.",
+        wfTitle: "Transformez vos onglets ouverts en un brief que vous finissez.",
+        wfDesc: "Organisez vos contenus en projets pour une synthèse combinée, ou sélectionnez plusieurs projets pour votre liste de podcast.",
+        wfP1: "Une bibliothèque, plusieurs projets : supprimer un projet ne supprime jamais vos contenus.",
+        wfP2: "Chapitres du créateur en priorité ; horodatages de transcription uniquement s'ils sont fiables.",
+        wfP3: "Vos PDF et leurs analyses restent strictement privés à votre compte.",
+        mixerTitle: "Liste podcast",
+        mixerHint: "Cochez pour tester",
+        mx1Title: "Keynote stratégie produit",
+        mx1Proj: "Projet : Trimestre en cours",
+        mx2Title: "Note stockage énergie T4.pdf",
+        mx2Proj: "Projet : Recherche",
+        mx3Title: "Architecture systèmes",
+        mx3Proj: "Projet : Ingénierie",
+        mixerCta: "Créer le podcast",
+        surfTitle: "Une bibliothèque. Trois accès.",
+        surfWebTitle: "Application web",
+        surfWebDesc: "Vues liste, vignettes et galerie. Consultez les analyses, naviguez par chapitres, importez des PDF et créez vos podcasts.",
+        surfWebTag: "Disponible dans le navigateur",
+        surfIosTitle: "iPhone & partage iOS",
+        surfIosDesc: "Envoyez vos liens depuis YouTube ou Safari grâce à l'extension de partage. Lisez, regardez et écoutez en déplacement.",
+        surfIosTag: "App SwiftUI + extension de partage",
+        surfChromeTitle: "Panneau latéral Chrome",
+        surfChromeDesc: "Enregistrez la vidéo ou le PDF ouvert, pilotez la vidéo via les chapitres et ajoutez des contenus à votre file de podcast.",
+        surfChromeTag: "Extension Manifest V3",
+        closeTitle: "Libérez vos onglets.",
+        closeDesc: "Commencez avec une première vidéo ou un PDF en moins d'une minute avec votre compte Google.",
+        closeCta: "S'inscrire avec Google",
+        footApp: "Ouvrir l'app",
+        footTop: "Haut de page",
+        modalSignInTitle: "Bon retour",
+        modalSignInDesc: "Connectez-vous avec Google pour retrouver votre bibliothèque, vos projets et vos podcasts.",
+        modalRegisterTitle: "Créer votre bibliothèque",
+        modalRegisterDesc: "Inscrivez-vous avec Google en quelques secondes. Vos PDF, projets et podcasts restent privés.",
+        modalGoogle: "Continuer avec Google",
+        modalNote: "Ouvre Brief4you sur Render pour terminer la connexion Google.",
+        itemWord: "contenu",
+        itemsWord: "contenus",
+        episodeSuffix: "min d'épisode"
+      }
+    };
+
+    let currentLang = "en";
+    let authMode = "signin";
+    let podStyle = "Two hosts";
+
+    // Build waveform bars
+    const waveEl = document.getElementById("pod-wave");
+    const heights = [32, 54, 42, 78, 92, 60, 40, 84, 96, 68, 50, 74, 88, 48, 36, 64, 90, 70, 44, 82, 58, 46, 72, 60, 38, 66, 48, 30];
+    heights.forEach((h, i) => {
+      const bar = document.createElement("span");
+      bar.style.height = h + "%";
+      if (i < 9) bar.classList.add("played");
+      waveEl.appendChild(bar);
+    });
+
+    // Play/pause sample waveform
+    const podPlayBtn = document.getElementById("pod-play-btn");
+    const podPlayIcon = document.getElementById("pod-play-icon");
+    let isPlaying = false;
+    podPlayBtn.addEventListener("click", () => {
+      isPlaying = !isPlaying;
+      waveEl.classList.toggle("playing", isPlaying);
+      podPlayIcon.innerHTML = isPlaying
+        ? '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'
+        : '<polygon points="6 4 20 12 6 20 6 4"/>';
+    });
+
+    // Podcast style toggle
+    document.querySelectorAll(".style-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".style-pill").forEach((p) => p.setAttribute("aria-pressed", "false"));
+        pill.setAttribute("aria-pressed", "true");
+        podStyle = pill.dataset.style;
+        updatePodMeta();
+      });
+    });
+
+    function updatePodMeta() {
+      const styleLabel = currentLang === "fr"
+        ? (podStyle === "Two hosts" ? "Deux voix" : "Narrateur")
+        : podStyle;
+      const srcLabel = currentLang === "fr" ? "2 sources" : "2 sources";
+      document.getElementById("pod-meta").textContent = `${srcLabel} · ${styleLabel} · 10 min`;
+    }
+
+    // Preview tabs
+    document.querySelectorAll(".preview-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const target = tab.dataset.tab;
+        document.querySelectorAll(".preview-tab").forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+        document.querySelectorAll(".preview-panel").forEach((p) => {
+          p.hidden = p.id !== `panel-${target}`;
+        });
+      });
+    });
+
+    // Interactive video chapter seeking
+    document.querySelectorAll(".chapter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".chapter-btn").forEach((b) => {
+          b.setAttribute("aria-current", "false");
+          const st = b.querySelector(".chapter-state");
+          if (st) st.remove();
+        });
+        btn.setAttribute("aria-current", "true");
+        const state = document.createElement("span");
+        state.className = "chapter-state";
+        state.setAttribute("data-i18n", "chActive");
+        state.textContent = copy[currentLang].chActive;
+        btn.appendChild(state);
+        document.getElementById("video-progress").style.width = btn.dataset.progress + "%";
+        document.getElementById("video-time").textContent = btn.dataset.time;
+      });
+    });
+
+    // Interactive podcast queue mixer
+    function updateMixer() {
+      const checked = [...document.querySelectorAll('.mixer-item input[type="checkbox"]:checked')];
+      const mins = checked.reduce((sum, el) => sum + Number(el.dataset.mins), 0);
+      const count = checked.length;
+      const t = copy[currentLang];
+      const word = count === 1 ? t.itemWord : t.itemsWord;
+      const summary = document.getElementById("mixer-summary");
+      summary.innerHTML = count > 0
+        ? `<strong>${count} ${word}</strong> · ~${mins} ${t.episodeSuffix}`
+        : `<strong>0 ${word}</strong>`;
+    }
+    document.querySelectorAll('.mixer-item input[type="checkbox"]').forEach((cb) => cb.addEventListener("change", updateMixer));
+
+    // Language toggle
+    function applyLanguage(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.querySelectorAll(".lang-toggle button").forEach((b) => {
+        b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+      });
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.dataset.i18n;
+        if (copy[lang][key] !== undefined) el.textContent = copy[lang][key];
+      });
+      updatePodMeta();
+      updateMixer();
+      updateAuthModalCopy();
+    }
+
+    document.querySelectorAll(".lang-toggle button").forEach((btn) => {
+      btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+    });
+
+    // Auth modal
+    const modal = document.getElementById("auth-modal");
+    const closeBtn = document.getElementById("auth-close");
+
+    function updateAuthModalCopy() {
+      const t = copy[currentLang];
+      document.getElementById("auth-tab-signin").setAttribute("aria-selected", String(authMode === "signin"));
+      document.getElementById("auth-tab-register").setAttribute("aria-selected", String(authMode === "register"));
+      document.getElementById("auth-modal-title").textContent = authMode === "signin" ? t.modalSignInTitle : t.modalRegisterTitle;
+      document.getElementById("auth-modal-desc").textContent = authMode === "signin" ? t.modalSignInDesc : t.modalRegisterDesc;
+      document.getElementById("auth-google-label").textContent = t.modalGoogle;
+    }
+
+    function openAuth(mode) {
+      authMode = mode;
+      updateAuthModalCopy();
+      modal.hidden = false;
+      closeBtn.focus();
+    }
+
+    function closeAuth() {
+      modal.hidden = true;
+    }
+
+    document.querySelectorAll("[data-auth-open]").forEach((btn) => {
+      btn.addEventListener("click", () => openAuth(btn.dataset.authOpen));
+    });
+    document.querySelectorAll("[data-auth-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        authMode = btn.dataset.authMode;
+        updateAuthModalCopy();
+      });
+    });
+    closeBtn.addEventListener("click", closeAuth);
+    modal.addEventListener("click", (e) => { if (e.target === modal) closeAuth(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeAuth(); });
+  </script>
+</body>
+</html>

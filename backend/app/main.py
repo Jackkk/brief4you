@@ -32,8 +32,8 @@ from .podcast_messages import ApiError
 from .routes import prompts_router, router
 from .version import get_version_info
 
-# Built React UI (created by `npm run build` in ../frontend).
-FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+# Built React UI (created by `npm run build` in ../web).
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
 @asynccontextmanager

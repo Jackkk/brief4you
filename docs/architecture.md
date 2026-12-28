@@ -1,7 +1,7 @@
 # Brief4you — System Architecture
 
 **Production API / Web App:** `https://links-app-m5g7.onrender.com`  
-**Repositories:** `Jackkk/links-app` (FastAPI backend, React web app, Chrome MV3 extension) · `Jackkk/MyTestApp` (SwiftUI iPhone app + Share Extension)  
+**Repository:** `Jackkk/brief4you` (monorepo: `backend/`, `web/` + `web/extension/`, `ios/`, planned `android/`)
 **Related:** [`product.md`](./product.md) · [`database.md`](./database.md) · [`design.md`](./design.md) · [`release-checklist.md`](./release-checklist.md)
 
 ## 1. System at a Glance
@@ -10,9 +10,10 @@
 
 All three client surfaces talk to the same FastAPI HTTPS API. Clients never connect directly to PostgreSQL, object storage, Gemini, TranscriptAPI, or Fish Audio.
 
-- **Web app (`frontend/src`):** React + TypeScript + Vite, served by FastAPI from `frontend/dist`.
-- **Chrome extension (`frontend/extension`):** Manifest V3 side panel, service worker, and YouTube watch-page content script reusing `frontend/src/api.ts` and UI components. Built to `frontend/dist-extension` and packaged at `frontend/public/downloads/brief4you-chrome-extension.zip`.
-- **iPhone app & Share Extension (`Jackkk/MyTestApp`):** SwiftUI app with shared App Group Keychain token so the Share Extension saves URLs directly via the API.
+- **Web app (`web/src`):** React + TypeScript + Vite, served by FastAPI from `web/dist`.
+- **Chrome extension (`web/extension`):** Manifest V3 side panel, service worker, and YouTube watch-page content script reusing `web/src/api.ts` and UI components. Built to `web/dist-extension` and packaged at `web/public/downloads/brief4you-chrome-extension.zip`.
+- **iPhone app & Share Extension (`ios/`):** SwiftUI app (`MyTestApp.xcodeproj`) with shared App Group Keychain token so the Share Extension saves URLs directly via the API.
+- **Android app (`android/`):** Planned Kotlin / Jetpack Compose client using the same API and SSE contract.
 
 ## 2. Core Workflows
 
@@ -40,7 +41,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - **Backend (`events.py`):** Thread-safe in-memory per-user pub/sub hub (`GET /api/events`, `text/event-stream`). Validates the Bearer token in a short-lived `SessionLocal()` block and closes the DB session *before* returning `StreamingResponse` (zero held DB connections, zero DB queries while waiting). Emits `event: connected`, `event: change` with `{"domains":[...]}`, and `: ping` heartbeats every 25s.
 - **Domains:** `"links"`, `"projects"`, `"rss"`, `"podcasts"`, `"queue"`, `"messages"`, `"me"`. Every user-data mutation route and background worker (`podcast_worker.py`, `feed_service.py`) calls `events.notify(user_id, *domains)` right after `db.commit()`.
 - **Clients & Render free-tier sleep guard:**
-  - **Web (`frontend/src/events.ts`, `App.tsx`) & Chrome Extension (`SidePanel.tsx`, `ItemView.tsx`):** Stream via `fetch()` with `Authorization: Bearer`, coalesce bursts over 250ms, and perform **silent** domain-only refreshes (no spinners, no error banners, preserving modals/players/forms). Streams close automatically when `document.hidden` is true or after 5 minutes of inactivity so Render free tier can still sleep, reconnecting with a silent catch-up refresh on return.
+  - **Web (`web/src/events.ts`, `App.tsx`) & Chrome Extension (`SidePanel.tsx`, `ItemView.tsx`):** Stream via `fetch()` with `Authorization: Bearer`, coalesce bursts over 250ms, and perform **silent** domain-only refreshes (no spinners, no error banners, preserving modals/players/forms). Streams close automatically when `document.hidden` is true or after 5 minutes of inactivity so Render free tier can still sleep, reconnecting with a silent catch-up refresh on return.
   - **iOS (`EventStream.swift`, `AppModel.swift`, `MainView.swift`) & Share Extension (`AppGroup.swift`, `ShareView.swift`):** Stream via `URLSession.shared.bytes` while `scenePhase == .active` and stop immediately on `.background` / `.inactive`. `ShareView.swift` writes `AppGroup.markExternalMutation()` so returning to the main app refreshes immediately even within cooldown.
 - **Rule for future features:** Any new feature that creates, updates, or deletes user-visible data MUST call `events.notify(user_id, ...)` after `db.commit()` (adding a new domain to `events.py` + `events.ts` + `AppModel.swift` if needed) and wire silent refresh handlers on all affected clients.
 
@@ -54,7 +55,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 ## 4. Source Map
 
-### Backend (`links-app/backend/app`)
+### Backend (`backend/app`)
 - `main.py` — FastAPI app, lifecycle, CORS, static serving, health/version endpoints.
 - `auth.py`, `auth_routes.py` — Neon JWT verification, app tokens, PKCE mobile/extension auth, `DELETE /api/me`.
 - `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py`, `events.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages, live SSE sync hub.
@@ -63,12 +64,12 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - `admin_routes.py`, `admin_settings.py`, `usage.py` — Role management, cost metering, pricing overrides, and per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`).
 - `models.py`, `schemas.py`, `migrations.py`, `database.py` — See [`database.md`](./database.md).
 
-### Web & Chrome (`links-app/frontend`)
+### Web & Chrome (`web/`)
 - `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/styles.css`
 - `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`.
 - `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
 
-### iPhone (`Jackkk/MyTestApp`)
+### iPhone (`ios/`)
 - `MyTestApp/Views/` — `MainView.swift` (native bottom `TabView`), `LibraryView.swift`, `RssViews.swift`, `ProjectsView.swift`, `PodcastView.swift`, `VideoPlayerScreen.swift`, `PDFViewerScreen.swift`, `ChatSheet.swift`, `ProfileView.swift`, `SignInView.swift`.
 - `Shared/` — `LinksAPI.swift`, `Models.swift`, `Theme.swift`, `AppGroup.swift`.
 - `ShareExtension/` — `ShareView.swift`, `ShareViewController.swift`.
@@ -88,10 +89,10 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 ## 6. Deployment & Local Validation
 
-- **Hosting:** Single Render free web service (`render.yaml`) running Uvicorn/FastAPI and serving `frontend/dist`. Cold starts take ~30–60s after idle sleep.
+- **Hosting:** Single Render free web service (`render.yaml`) running Uvicorn/FastAPI and serving `web/dist`. Cold starts take ~30–60s after idle sleep.
 - **Data & Storage:** Neon PostgreSQL + Neon Auth + private S3-compatible object storage (Cloudflare R2).
 - **Key Env Var Groups:** Core (`DATABASE_URL`, `NEON_AUTH_URL`, `ADMIN_EMAILS`, `OWNER_EMAIL`, `MOBILE_REDIRECT_URIS`, `EXTENSION_REDIRECT_URIS`), AI/Transcript (`TRANSCRIPT_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, daily limits), PDF limits, Podcast/TTS/Storage (`FISH_API_KEY`, `GEMINI_TTS_MODEL`, `S3_*`, `PODCAST_MONTHLY_BUDGET_USD`).
 - **Local builds:**
-  - Web: `cd frontend && npm run build`
-  - Extension: `cd frontend && npm run build:extension` (emits `frontend/dist-extension`)
+  - Web: `cd web && npm run build`
+  - Extension: `cd web && npm run build:extension` (emits `web/dist-extension`)
   - Backend: `.venv/bin/python -m pytest` (uses mocked providers & SQLite fallback when `DATABASE_URL` is unset)

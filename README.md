@@ -36,40 +36,24 @@ What happens when you share a YouTube video:
 ## Folder structure
 
 ```
-links-app/
-├── backend/
-│   ├── app/
-│   │   ├── main.py       # FastAPI app: CORS, /health, /api/version, serves the built UI
-│   │   ├── routes.py     # /api/me, /api/links and /api/prompts endpoints
-│   │   ├── auth_routes.py # sign-in: /api/config, /api/auth/... (web and iPhone)
-│   │   ├── auth.py       # checks the sign-in tokens (Neon JWT, app tokens, old X-API-Key)
-│   │   ├── users.py      # creates/updates users, admins, moves old links to their owner
-│   │   ├── migrations.py # upgrades an existing database at start-up (no data lost)
-│   │   ├── analysis.py   # YouTube link -> transcript -> Gemini -> saved (shared) + daily limit
-│   │   ├── projects.py   # projects: who owns what, adding/removing videos, the combined summary
-│   │   ├── transcript.py # calls TranscriptAPI.com
-│   │   ├── podcast_routes.py  # /api/podcasts... endpoints (estimate, create, list, audio, retry, delete, admin prompt)
-│   │   ├── podcast_worker.py  # background podcast jobs: script -> audio parts -> one MP3 (state saved in the DB)
-│   │   ├── podcast_script.py  # podcast sources, script prompt and safety rules, splitting into audio parts
-│   │   ├── tts.py        # text-to-speech: Google Gemini TTS and Fish Audio
-│   │   ├── storage.py    # private audio storage (S3-compatible bucket, or a local folder for development)
-│   │   ├── budget.py / pricing.py / podcast_costs.py  # shared monthly budget, list prices, cost estimates
-│   │   ├── podcast_messages.py / audio.py  # error messages in EN/FR, PCM -> MP3
-│   │   ├── gemini.py     # calls Google Gemini (and the default instructions sent to it)
-│   │   ├── youtube.py    # recognises YouTube video URLs
-│   │   ├── models.py     # database tables (users, links, video_analyses, video_transcripts, projects, prompts, …) + the 3 default prompts
-│   │   ├── schemas.py    # request/response formats + URL validation
-│   │   ├── database.py   # database connection
-│   │   └── config.py     # reads the environment variables (DATABASE_URL, NEON_AUTH_URL, TRANSCRIPT_API_KEY, …)
-│   └── tests/            # automated tests (pytest)
-├── frontend/             # React UI (src/components/* = UI pieces, src/api.ts = backend calls,
-│                         #  src/auth.ts = Google sign-in, src/i18n.tsx = English/French texts)
+brief4you/
+├── backend/              # FastAPI API + background workers (tests in backend/tests/)
+├── web/                  # React web app + Chrome extension (web/extension/)
+├── ios/                  # SwiftUI iPhone app + Share Extension + Tests (MyTestApp.xcodeproj)
+├── android/              # Planned native Android app (placeholder)
+├── docs/                 # Canonical product, architecture, database, design & backlog docs
+├── marketing/            # Landing page (brief4you-landing.html)
+├── .agents/rules/        # Single canonical agent rule (sse-live-sync.md)
+├── .github/workflows/    # keep-alive.yml (Render health ping)
 ├── requirements.txt      # Python packages for the server
 ├── requirements-dev.txt  # + test packages
 ├── render.yaml           # Render "Blueprint": how to build and start the app
+├── VERSION               # Backend release version
 ├── .python-version       # Python version used by Render (3.12)
 └── .node-version         # Node.js version used by Render to build the UI (24)
 ```
+
+> Detailed docs live in [`docs/`](./docs/README.md). iOS setup lives in [`ios/README.md`](./ios/README.md).
 
 ## The API
 

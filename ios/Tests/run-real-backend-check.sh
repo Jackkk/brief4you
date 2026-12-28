@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs RealBackendTests (the app's LinksAPI) against the real links-app backend, started locally on SQLite.
-#   Tests/run-real-backend-check.sh [path-to-links-app] [simulator-udid]
+# Runs RealBackendTests (the app's LinksAPI) against the real Brief4you backend, started locally on SQLite.
+#   Tests/run-real-backend-check.sh [path-to-brief4you-root] [simulator-udid]
 # Optional: REAL_ONLY_TESTING="-only-testing:UnitTests/RealBackendTests/testMediaAgainstRealBackend" runs one test.
 # Safe by design: the backend runs from a copy in $WORK with its own SQLite file, no DATABASE_URL, no Neon,
 # no TranscriptAPI/Gemini keys (cached analyses are seeded; the summary exercises the LLM-failure path),
@@ -9,7 +9,7 @@
 # no Google/Fish key, and every outgoing connection that isn't to this computer is refused.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BACKEND_REPO="$(cd "${1:-$ROOT/../links-app}" && pwd)"
+BACKEND_REPO="$(cd "${1:-$ROOT/..}" && pwd)"
 WORK="${WORK:-/tmp/mytestapp-real}"
 PORT="${REAL_PORT:-8767}"
 DEVICE="${2:-$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r))')}"
