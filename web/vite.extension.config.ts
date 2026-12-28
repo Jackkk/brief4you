@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { appVersion, buildCommit } from "./build-info.ts";
+import { buildCommit, extensionVersion } from "./build-info.ts";
 
 // The Brief4you Chrome extension (side panel + background + YouTube button), built into dist-extension/.
 // Two passes (see package.json): the side panel and background as modules, then the YouTube content script
@@ -12,15 +12,14 @@ const backend = (process.env.VITE_EXTENSION_BACKEND || "https://links-app-m5g7.o
 const contentPass = process.env.EXT_PART === "content";
 const storeBuild = process.env.EXT_STORE === "1";
 
-// Chrome wants a plain "1.2.3" version.
-const chromeVersion = /^\d+(\.\d+){0,3}$/.test(appVersion()) ? appVersion() : "0.0.0";
+// Version is maintained independently in extension/manifest.json (Chrome requires 1–4 numeric parts, e.g. "1.3.2").
+const chromeVersion = extensionVersion();
 
 function manifest(): Plugin {
   return {
     name: "brief4you-manifest",
     generateBundle() {
       const raw = readFileSync(new URL("./extension/manifest.json", import.meta.url), "utf8")
-        .replace("__VERSION__", chromeVersion)
         .replace("__BACKEND__", backend);
       let source = raw;
       if (storeBuild) {
@@ -36,7 +35,7 @@ function manifest(): Plugin {
 
 const define = {
   __BUILD_COMMIT__: JSON.stringify(buildCommit()),
-  __APP_VERSION__: JSON.stringify(appVersion()),
+  __APP_VERSION__: JSON.stringify(chromeVersion),
   __BACKEND_URL__: JSON.stringify(backend),
 };
 

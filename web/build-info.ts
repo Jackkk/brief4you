@@ -14,12 +14,25 @@ export function buildCommit(): string {
   return "unknown";
 }
 
-// The human-friendly number, from the VERSION file at the repository root.
+// The human-friendly number for Web + Backend, from the VERSION file at the repository root.
 export function appVersion(): string {
   try {
     const text = readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim();
     return /^[0-9A-Za-z.+-]{1,32}$/.test(text) ? text : "unknown";
   } catch {
     return "unknown";
+  }
+}
+
+// The independent Chrome extension version, from web/extension/manifest.json.
+export function extensionVersion(): string {
+  try {
+    const parsed = JSON.parse(readFileSync(new URL("./extension/manifest.json", import.meta.url), "utf8")) as {
+      version?: unknown;
+    };
+    const version = typeof parsed.version === "string" ? parsed.version.trim() : "";
+    return /^\d+(\.\d+){0,3}$/.test(version) ? version : "0.0.0";
+  } catch {
+    return "0.0.0";
   }
 }

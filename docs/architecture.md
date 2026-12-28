@@ -96,3 +96,10 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
   - Web: `cd web && npm run build`
   - Extension: `cd web && npm run build:extension` (emits `web/dist-extension`)
   - Backend: `.venv/bin/python -m pytest` (uses mocked providers & SQLite fallback when `DATABASE_URL` is unset)
+
+### Versioning (4 Independent Release Units)
+Each deployable surface tracks its own version number (while embedding the Git commit hash for traceability):
+- **Web App + Backend (Render):** `VERSION` at repo root (read by `backend/app/version.py` and `web/build-info.ts` → `appVersion()`).
+- **Chrome Extension (Chrome Web Store):** `web/extension/manifest.json` `"version"` (read by `web/build-info.ts` → `extensionVersion()`).
+- **iOS App + Share Extension (App Store):** `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `ios/Brief4you.xcodeproj` (mirrored in `ios/Tests/project.yml`).
+- **Android App (Play Store, future):** `versionName` / `versionCode` in `android/app/build.gradle.kts`.
