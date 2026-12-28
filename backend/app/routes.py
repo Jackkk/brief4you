@@ -1,14 +1,16 @@
+import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from .analysis import attach_web_analyses, ensure_analysis, ensure_web_analysis
+from .analysis import (analyses_today, attach_web_analyses, daily_limit, ensure_analysis, ensure_web_analysis,
+                       has_done_analysis)
 from . import chapters, documents, events, video_meta
 from .auth import current_user, require_admin
 from .auth_routes import me_out
-from .database import get_db
+from .database import SessionLocal, get_db
 from . import projects as proj
 from .podcast_messages import ApiError
 from .models import Link, Podcast, Project, Prompt, User, VideoTranscript, utcnow
@@ -16,6 +18,8 @@ from .schemas import (MAX_URL_LENGTH, LinkCreate, LinkOut, LinkProjectsIn, LinkU
                       ProjectLinksIn, ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut)
 from .users import is_admin
 from .youtube import youtube_video_id
+
+logger = logging.getLogger("uvicorn.error")
 
 # Every endpoint here needs a signed-in user (Authorization: Bearer <token>).
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
@@ -58,6 +62,49 @@ def _chapters_after_analysis(background: BackgroundTasks, db: Session, link: Lin
     """First analysis ready: make the chapters (profile language) right after the answer is sent."""
     if chapters.wanted_after_analysis(db, link, user):
         background.add_task(chapters.build_in_background, link.id, user.id)
+
+
+def _analyze_link_in_background(link_id: int, user_id: str) -> None:
+    """Runs transcript + Gemini analysis after POST /api/links has already returned."""
+    db = SessionLocal()
+    try:
+        link = db.get(Link, link_id)
+        user = db.get(User, user_id)
+        if link is None or user is None or link.user_id != user.id:
+            return
+        ensure_analysis(db, link, user)
+        if link.video_id:
+            db.expire(link, ["video_meta"])
+            missing = video_meta.missing_video_ids([link])
+            if missing:
+                video_meta.fill_from_oembed(missing)
+            if chapters.wanted_after_analysis(db, link, user):
+                chapters.build_in_background(link.id, user.id)
+        events.notify(user.id, "links", "projects", "me")
+    except Exception:
+        logger.exception("Background analysis failed for link %s", link_id)
+    finally:
+        db.close()
+
+
+def _schedule_or_run_analysis(background: BackgroundTasks, db: Session, link: Link, user: User,
+                              *, in_background: bool) -> None:
+    if not link.video_id:
+        return
+    language = link.language or user.language
+    if in_background and not has_done_analysis(db, link.video_id, language):
+        limit = daily_limit(user)
+        if limit is not None and analyses_today(db, user) >= limit:
+            link.request_error = f"Daily limit of {limit} new analyses reached. Try again tomorrow."
+            _fill_thumbnails(background, [link])
+            return
+        background.add_task(_analyze_link_in_background, link.id, user.id)
+        _fill_thumbnails(background, [link])
+        return
+    ensure_analysis(db, link, user)
+    db.expire(link, ["video_meta"])  # the transcript step may have saved the thumbnail
+    _fill_thumbnails(background, [link])
+    _chapters_after_analysis(background, db, link, user)
 
 
 @router.get("/links", response_model=List[LinkOut], tags=["links"])
@@ -112,10 +159,7 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
             existing.language = user.language
             db.commit()
         proj.add_link_to_projects(db, existing, projects)  # added to its other projects, none removed
-        ensure_analysis(db, existing, user)  # instant when the analysis already exists
-        db.expire(existing, ["video_meta"])  # the transcript step may have saved the thumbnail
-        _fill_thumbnails(background, [existing])
-        _chapters_after_analysis(background, db, existing, user)
+        _schedule_or_run_analysis(background, db, existing, user, in_background=payload.analyze_in_background)
         events.notify(user.id, "links", "projects", "me")
         return existing
 
@@ -124,12 +168,9 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
     db.commit()
     db.refresh(link)
     proj.add_link_to_projects(db, link, projects)
-    # YouTube video: shared analysis if someone already has it, else transcript + Gemini now (~5-15 s).
-    ensure_analysis(db, link, user)
-    if video_id:
-        db.expire(link, ["video_meta"])  # the transcript step may have saved the thumbnail
-        _fill_thumbnails(background, [link])
-        _chapters_after_analysis(background, db, link, user)
+    # YouTube video: shared analysis if someone already has it, else transcript + Gemini (~5-15 s)
+    # synchronously by default, or in a background task when payload.analyze_in_background is True.
+    _schedule_or_run_analysis(background, db, link, user, in_background=payload.analyze_in_background)
     events.notify(user.id, "links", "projects", "me")
     return link
 

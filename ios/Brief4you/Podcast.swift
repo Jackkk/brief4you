@@ -821,7 +821,7 @@ nonisolated struct PodcastEstimate: Decodable, Sendable, Equatable {
 
 /// What "Create podcast" sends (same body for the estimate).
 nonisolated struct PodcastRequest: Encodable, Sendable, Equatable {
-    let projectID: String
+    let projectID: String?
     let linkIDs: [String]
     let provider: Podcast.Provider
     let style: Podcast.Style
@@ -837,7 +837,9 @@ nonisolated struct PodcastRequest: Encodable, Sendable, Equatable {
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(JSONID(value: projectID), forKey: .projectID)
+        if let projectID {
+            try container.encode(JSONID(value: projectID), forKey: .projectID)
+        }
         try container.encode(JSONID.list(linkIDs), forKey: .linkIDs)
         try container.encode(provider.rawValue, forKey: .provider)
         try container.encode(style.rawValue, forKey: .style)

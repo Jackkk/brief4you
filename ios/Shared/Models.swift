@@ -368,6 +368,52 @@ nonisolated struct RssConfig: Decodable, Sendable, Equatable {
     }
 }
 
+/// GET/POST/DELETE /api/podcast-queue: items queued for the next podcast ("Podcasts to be created").
+nonisolated struct PodcastQueue: Decodable, Sendable {
+    struct Item: Decodable, Sendable, Identifiable {
+        var id: String { linkID }
+        let linkID: String
+        let addedAt: Date?
+        let link: SavedLink
+
+        enum CodingKeys: String, CodingKey {
+            case link
+            case linkID = "link_id"
+            case addedAt = "added_at"
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            link = try c.decode(SavedLink.self, forKey: .link)
+            linkID = ServerID.single(c, .linkID) ?? link.id
+            addedAt = ServerDate.parse(try? c.decodeIfPresent(String.self, forKey: .addedAt))
+        }
+    }
+
+    let linkIDs: [String]
+    let items: [Item]
+    let maxItems: Int
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case linkIDs = "link_ids"
+        case maxItems = "max_items"
+    }
+
+    init(linkIDs: [String] = [], items: [Item] = [], maxItems: Int = 20) {
+        self.linkIDs = linkIDs
+        self.items = items
+        self.maxItems = maxItems
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        linkIDs = ServerID.list(c, .linkIDs)
+        items = (try? c.decodeIfPresent([Item].self, forKey: .items)) ?? []
+        maxItems = (try? c.decodeIfPresent(Int.self, forKey: .maxItems)) ?? 20
+    }
+}
+
 // MARK: - RSS Reader, Podcast Schedules & User Inbox Messages
 
 nonisolated struct RssDailyCount: Decodable, Sendable, Equatable, Identifiable {

@@ -14,7 +14,9 @@ struct PodcastView: View {
             ErrorBanner(message: error) { podcasts.error = nil }
         }
 
-        if let id = podcasts.openProjectID, let project = projects.projects.first(where: { $0.id == id }) {
+        if podcasts.isQueueOpen {
+            PodcastProjectView(project: nil, podcasts: podcasts, library: library)
+        } else if let id = podcasts.openProjectID, let project = projects.projects.first(where: { $0.id == id }) {
             PodcastProjectView(project: project, podcasts: podcasts, library: library)
         } else {
             projectPicker
@@ -53,6 +55,40 @@ struct PodcastView: View {
             Text(L("Choose a project, tick the videos and documents to talk about, then pick the voices and the length."))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
+        }
+
+        if let queue = podcasts.queue, !queue.items.isEmpty {
+            Button {
+                podcasts.isQueueOpen = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "waveform.badge.plus")
+                        .font(.title3)
+                        .foregroundStyle(Theme.accent)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L("Podcasts to be created"))
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Theme.accent)
+                        let readyCount = queue.items.filter { $0.link.canFeedPodcast }.count
+                        let total = queue.items.count
+                        Text(readyCount == total
+                             ? (total == 1 ? L("1 item ready") : L("\(total) items ready"))
+                             : L("\(readyCount) of \(total) ready"))
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.muted)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .listBox()
+            .accessibilityIdentifier("podcastQueueCard")
         }
 
         if !projects.hasLoaded {
@@ -119,16 +155,25 @@ struct PodcastView: View {
     }
 }
 
-// MARK: - A project's page
+// MARK: - A project's page (or the "Podcasts to be created" queue when project == nil)
 
 private struct PodcastProjectView: View {
     @Environment(AppModel.self) private var model
-    let project: Project
+    let project: Project?
     let podcasts: PodcastModel
     let library: LibraryModel
 
+    private var selectionKey: String {
+        project?.id ?? PodcastModel.queueSelectionKey
+    }
+
     private var videos: [SavedLink] {
-        library.links.filter { $0.projectIDs.contains(project.id) }
+        if let project {
+            return library.links.filter { $0.projectIDs.contains(project.id) }
+        }
+        let queued = podcasts.queue?.items ?? []
+        let byID = Dictionary(uniqueKeysWithValues: library.links.map { ($0.id, $0) })
+        return queued.map { byID[$0.linkID] ?? $0.link }
     }
 
     private var hasDocuments: Bool { videos.contains(where: \.isPDF) }
@@ -140,14 +185,18 @@ private struct PodcastProjectView: View {
 
     private var selection: Binding<Set<String>> {
         Binding(
-            get: { podcasts.selection(for: project.id) },
-            set: { podcasts.setSelection($0, for: project.id) }
+            get: { podcasts.selection(for: selectionKey) },
+            set: { podcasts.setSelection($0, for: selectionKey) }
         )
     }
 
     var body: some View {
         Button {
-            podcasts.openProjectID = nil
+            if project == nil {
+                podcasts.isQueueOpen = false
+            } else {
+                podcasts.openProjectID = nil
+            }
         } label: {
             Label(L("All podcasts"), systemImage: "chevron.left")
                 .font(.subheadline.weight(.medium))
@@ -156,30 +205,60 @@ private struct PodcastProjectView: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("backToPodcasts")
 
-        VStack(alignment: .leading, spacing: 4) {
-            Text(project.name)
-                .font(.title3.bold())
-                .accessibilityIdentifier("podcastProjectTitle")
-            Text(ProjectText.counts(project, links: library.links))
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(project?.name ?? L("Podcasts to be created"))
+                    .font(.title3.bold())
+                    .accessibilityIdentifier("podcastProjectTitle")
+                if let project {
+                    Text(ProjectText.counts(project, links: library.links))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                } else {
+                    Text(SourceText.items(videos))
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            Spacer()
+            if project == nil, !videos.isEmpty {
+                Button(L("Clear")) {
+                    Task { await podcasts.clearQueue(model) }
+                }
+                .buttonStyle(.web(.secondary, small: true))
+                .accessibilityIdentifier("clearPodcastQueueButton")
+            }
         }
 
         videoSection
         optionsCard
 
-        PodcastList(
-            title: L("Podcasts of this project"),
-            items: podcasts.podcasts(of: project.id),
-            podcasts: podcasts,
-            showsProject: false
-        )
+        if let project {
+            PodcastList(
+                title: L("Podcasts of this project"),
+                items: podcasts.podcasts(of: project.id),
+                podcasts: podcasts,
+                showsProject: false
+            )
+        } else {
+            PodcastList(
+                title: L("Your podcasts"),
+                items: podcasts.podcasts,
+                podcasts: podcasts,
+                showsProject: true
+            )
+        }
 
         Color.clear.frame(height: 0)
-            .task(id: project.id) {
-                // Forget ticks of videos that left the project or lost their analysis.
-                let kept = podcasts.selection(for: project.id).intersection(usable.map(\.id))
-                podcasts.setSelection(kept, for: project.id)
+            .task(id: selectionKey) {
+                if project == nil, podcasts.selection(for: selectionKey).isEmpty {
+                    // Pre-tick all ready items in the podcast queue.
+                    podcasts.setSelection(Set(usable.map(\.id)), for: selectionKey)
+                } else {
+                    // Forget ticks of videos that left the project/queue or lost their analysis.
+                    let kept = podcasts.selection(for: selectionKey).intersection(usable.map(\.id))
+                    podcasts.setSelection(kept, for: selectionKey)
+                }
             }
     }
 
@@ -337,7 +416,7 @@ private struct PodcastProjectView: View {
         return VStack(alignment: .leading, spacing: 4) {
             Button {
                 Task {
-                    await podcasts.estimate(with: provider, project: project,
+                    await podcasts.estimate(with: provider, projectID: project?.id,
                                             videos: usable.map(\.id).filter(selection.wrappedValue.contains), model)
                 }
             } label: {

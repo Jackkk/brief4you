@@ -111,6 +111,14 @@ def _shared_row(db: Session, video_id: str, language: str) -> Optional[VideoAnal
     ))
 
 
+def has_done_analysis(db: Session, video_id: Optional[str], language: str) -> bool:
+    """True when a shared video analysis already exists and succeeded (so ensure_analysis is instant)."""
+    if not video_id:
+        return False
+    row = _shared_row(db, video_id, language)
+    return row is not None and row.status == "done"
+
+
 def _run(db: Session, link: Link, video_id: str, language: str, user_id: Optional[str] = None):
     """Transcript + Gemini. Returns (sections, error)."""
     started = time.monotonic()

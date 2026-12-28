@@ -86,20 +86,32 @@ nonisolated enum LinksAPI {
         try decode(await send("GET", "/api/links"))
     }
 
+    static func link(id: String) async throws -> SavedLink {
+        try decode(await send("GET", "/api/links/\(escaped(id))"))
+    }
+
     /// Saves the link. For a YouTube video the server also fetches the transcript and
-    /// analyzes it before answering, so this can take a while.
+    /// analyzes it before answering, unless `analyzeInBackground` is true (in which case
+    /// the server saves immediately and runs the AI analysis in a background task).
     /// `projectIDs` are added to the link's projects (never removing any), also when the
     /// video was already saved.
-    static func save(_ url: String, title: String? = nil, projectIDs: [String] = []) async throws -> SaveResult {
+    static func save(
+        _ url: String,
+        title: String? = nil,
+        projectIDs: [String] = [],
+        analyzeInBackground: Bool = false
+    ) async throws -> SaveResult {
         struct Body: Encodable, Sendable {
             let url: String
             let title: String?
             let project_ids: [JSONID]?
+            let analyze_in_background: Bool?
         }
         let body = Body(
             url: url,
             title: title.flatMap { $0.isEmpty ? nil : $0 },
-            project_ids: projectIDs.isEmpty ? nil : JSONID.list(projectIDs)
+            project_ids: projectIDs.isEmpty ? nil : JSONID.list(projectIDs),
+            analyze_in_background: analyzeInBackground ? true : nil
         )
         let (data, status) = try await send("POST", "/api/links", body: body)
         return SaveResult(link: try? JSONDecoder().decode(SavedLink.self, from: data), isNew: status != 200)
@@ -223,6 +235,24 @@ nonisolated enum LinksAPI {
     /// Revokes the user's private Podcast RSS feed URL.
     static func disableRssConfig() async throws {
         _ = try await send("DELETE", "/api/podcasts/rss-config")
+    }
+
+    // MARK: - Podcast Queue ("Podcasts to be created")
+
+    static func podcastQueue() async throws -> PodcastQueue {
+        try decode(await send("GET", "/api/podcast-queue"))
+    }
+
+    static func addToPodcastQueue(linkIDs: [String]) async throws -> PodcastQueue {
+        try decode(await send("POST", "/api/podcast-queue", body: ["link_ids": JSONID.list(linkIDs)]))
+    }
+
+    static func removeFromPodcastQueue(linkID: String) async throws -> PodcastQueue {
+        try decode(await send("DELETE", "/api/podcast-queue/\(escaped(linkID))"))
+    }
+
+    static func clearPodcastQueue() async throws {
+        _ = try await send("DELETE", "/api/podcast-queue")
     }
 
     // MARK: - RSS Feed Reader, Podcast Schedules & Messages

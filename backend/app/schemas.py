@@ -45,6 +45,8 @@ class LinkCreate(BaseModel):
     title: Optional[str] = Field(default=None, max_length=MAX_TITLE_LENGTH)
     # Projects to ADD the saved item to (its other projects are kept).
     project_ids: List[int] = Field(default_factory=list)
+    # When True, save immediately and run any needed AI analysis in a background task.
+    analyze_in_background: bool = False
 
     _check_project_ids = field_validator("project_ids")(unique_ids)
 

@@ -11,6 +11,11 @@ final class PodcastModel {
     private(set) var isLoading = false
     /// What the server can do now (voice services set up, shared budget). nil until loaded.
     private(set) var options: PodcastOptions?
+    /// Items queued via "Add to podcasts to be created" (Share extension, web, Chrome extension).
+    private(set) var queue: PodcastQueue?
+    /// True when the user opened the "Podcasts to be created" queue view.
+    var isQueueOpen = false
+    static let queueSelectionKey = "__podcast_queue__"
     /// The provider whose estimate or "Create podcast" request is being sent.
     private(set) var creatingWith: Podcast.Provider?
     /// The estimate shown before the user confirms "Create podcast".
@@ -82,8 +87,10 @@ final class PodcastModel {
         do {
             async let list = LinksAPI.podcasts()
             async let serverOptions = try? LinksAPI.podcastOptions()
+            async let serverQueue = try? LinksAPI.podcastQueue()
             podcasts = try await list
             if let loaded = await serverOptions { options = loaded }
+            if let loadedQueue = await serverQueue { queue = loadedQueue }
             hasLoaded = true
             error = nil
             PodcastFiles.keepOnly(Set(podcasts.map(\.id)))
@@ -100,9 +107,9 @@ final class PodcastModel {
         spokenLanguage ?? (app.language == .french ? .french : .englishUS)
     }
 
-    func request(_ provider: Podcast.Provider, project: Project, videos: [String], _ app: AppModel) -> PodcastRequest {
+    func request(_ provider: Podcast.Provider, projectID: String?, videos: [String], _ app: AppModel) -> PodcastRequest {
         PodcastRequest(
-            projectID: project.id,
+            projectID: projectID,
             linkIDs: videos,
             provider: provider,
             style: style,
@@ -111,14 +118,23 @@ final class PodcastModel {
         )
     }
 
+    func request(_ provider: Podcast.Provider, project: Project, videos: [String], _ app: AppModel) -> PodcastRequest {
+        request(provider, projectID: project.id, videos: videos, app)
+    }
+
     /// First step of "Create podcast": asks the server what it would cost and whether it can be made.
     func estimate(with provider: Podcast.Provider, project: Project, videos: [String], _ app: AppModel) async {
+        await estimate(with: provider, projectID: project.id, videos: videos, app)
+    }
+
+    /// First step of "Create podcast" for either a project (`projectID != nil`) or the podcast queue (`projectID == nil`).
+    func estimate(with provider: Podcast.Provider, projectID: String?, videos: [String], _ app: AppModel) async {
         guard creatingWith == nil, !videos.isEmpty else { return }
         creatingWith = provider
         createError = nil
         pending = nil
         defer { creatingWith = nil }
-        let request = request(provider, project: project, videos: videos, app)
+        let request = request(provider, projectID: projectID, videos: videos, app)
         do {
             let estimate = try await LinksAPI.estimatePodcast(request)
             if let budget = estimate.budget { options = options.map { PodcastOptions(providers: $0.providers, canGenerate: $0.canGenerate, budget: budget) } }
@@ -144,12 +160,36 @@ final class PodcastModel {
             let podcast = try await LinksAPI.createPodcast(pending.request)
             store(podcast)
             self.pending = nil
-            selections[pending.request.projectID] = []
+            selections[pending.request.projectID ?? Self.queueSelectionKey] = []
+            if let refreshedQueue = try? await LinksAPI.podcastQueue() {
+                queue = refreshedQueue
+            }
             pollIfNeeded(app)
         } catch {
             createError = app.handle(error)
             // e.g. 409 podcast_in_progress: show the podcast that is already being made.
             if case LinksAPI.APIError.conflict = error { await refreshList(app) }
+        }
+    }
+
+    func removeFromQueue(_ linkID: String, _ app: AppModel) async {
+        do {
+            queue = try await LinksAPI.removeFromPodcastQueue(linkID: linkID)
+            var current = selection(for: Self.queueSelectionKey)
+            current.remove(linkID)
+            setSelection(current, for: Self.queueSelectionKey)
+        } catch {
+            self.error = app.handle(error)
+        }
+    }
+
+    func clearQueue(_ app: AppModel) async {
+        do {
+            try await LinksAPI.clearPodcastQueue()
+            queue = PodcastQueue(linkIDs: [], items: [], maxItems: queue?.maxItems ?? 20)
+            setSelection([], for: Self.queueSelectionKey)
+        } catch {
+            self.error = app.handle(error)
         }
     }
 

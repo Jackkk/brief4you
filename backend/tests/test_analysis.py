@@ -442,3 +442,31 @@ def test_transcript_endpoint_404(client, fake_ai):
     failed = create(client, url=YT).json()
     r = client.get(f"/api/links/{failed['id']}/transcript", headers=AUTH)
     assert r.status_code == 404 and r.json()["detail"] == "No transcript saved for this link"
+
+
+def test_create_link_analyze_in_background(client, fake_ai):
+    # First save returns immediately before analysis runs (status "none"),
+    # while FastAPI's BackgroundTasks finishes the analysis right after.
+    r = client.post("/api/links", json={"url": YT, "analyze_in_background": True}, headers=AUTH)
+    assert r.status_code == 201
+    initial = r.json()
+    assert initial["analysis_status"] == "none"
+
+    # After the background task completes, GET /api/links/{id} has the full analysis.
+    fetched = client.get(f"/api/links/{initial['id']}", headers=AUTH).json()
+    assert fetched["analysis_status"] == "done"
+    assert fetched["analysis"]["sections"]
+
+    # Adding to a project and podcast queue works on the returned link id.
+    proj = client.post("/api/projects", json={"name": "Watch"}, headers=AUTH).json()
+    r_proj = client.post(f"/api/links/{initial['id']}/projects", json={"project_ids": [proj["id"]]}, headers=AUTH)
+    assert r_proj.status_code == 200
+    assert proj["id"] in r_proj.json()["project_ids"]
+    r_q = client.post("/api/podcast-queue", json={"link_ids": [initial["id"]]}, headers=AUTH)
+    assert r_q.status_code == 200
+    assert initial["id"] in r_q.json()["link_ids"]
+
+    # Re-saving when the shared analysis is already done returns "done" immediately.
+    r2 = client.post("/api/links", json={"url": YT, "analyze_in_background": True}, headers=AUTH)
+    assert r2.status_code == 200
+    assert r2.json()["analysis_status"] == "done"

@@ -22,6 +22,18 @@ struct ShareView: View {
 
     /// Error from the last "Retry analysis" tap, shown under the saved link.
     @State private var retryAnalysisError: String?
+    /// True while the server is running the video's AI analysis in the background.
+    @State private var isAnalyzingInBackground = false
+    @State private var analysisPollTask: Task<Void, Never>?
+    @State private var saveTask: Task<Void, Never>?
+    @State private var isFinishing = false
+
+    // Podcast queue ("Podcasts to be created").
+    @State private var podcastQueueLinkIDs: Set<String> = []
+    @State private var wantInPodcastQueue = false
+    @State private var serverInPodcastQueue = false
+    @State private var isUpdatingPodcastQueue = false
+    @State private var podcastQueueError: String?
 
     // Projects: nil while loading.
     @State private var projects: [ProjectChoice]?
@@ -91,22 +103,36 @@ struct ShareView: View {
             .environment(\.locale, AppLanguage.current.locale)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Done"), action: onDone)
+                    if isFinishing {
+                        ProgressView()
+                    } else {
+                        Button(L("Done")) {
+                            Task { await finishAndClose() }
+                        }
+                        .accessibilityIdentifier("shareDoneButton")
+                    }
                 }
             }
+        }
+        .onDisappear {
+            analysisPollTask?.cancel()
+            analysisPollTask = nil
         }
         .task {
             let found = await SharedContentReader.read(items)
             content = found
             if let url = found.url {
                 async let list: Void = loadProjects()
+                async let queue: Void = loadPodcastQueue()
                 if url.absoluteString.isYouTubeChannelURL {
                     isChannelMode = true
                     await discoverChannelFeed(url)
                 } else {
-                    await save(url)
+                    let task = Task { await save(url) }
+                    saveTask = task
+                    await task.value
                 }
-                await list
+                _ = await (list, queue)
             }
         }
     }
@@ -118,15 +144,126 @@ struct ShareView: View {
         }
         saveState = .saving
         retryAnalysisError = nil
+        isAnalyzingInBackground = false
+        analysisPollTask?.cancel()
+        analysisPollTask = nil
         do {
-            let result = try await LinksAPI.save(url.absoluteString)
-            AppGroup.markExternalMutation()
+            let result = try await LinksAPI.save(url.absoluteString, analyzeInBackground: true)
             saveState = .saved(result.link, isNew: result.isNew)
+            if let link = result.link {
+                // If the user already ticked/created projects while the video was saving,
+                // assign them automatically now that we have the link ID.
+                if !selectedProjects.isEmpty {
+                    await addToProjects(link)
+                } else {
+                    AppGroup.markExternalMutation()
+                }
+                if podcastQueueLinkIDs.contains(link.id) {
+                    serverInPodcastQueue = true
+                    wantInPodcastQueue = true
+                } else if wantInPodcastQueue {
+                    await syncPodcastQueue(link, want: true)
+                }
+                if link.isVideo && link.analysisStatus == .none {
+                    isAnalyzingInBackground = true
+                    startAnalysisPolling(linkID: link.id, isNew: result.isNew)
+                }
+            } else {
+                AppGroup.markExternalMutation()
+            }
         } catch LinksAPI.APIError.signedOut {
             saveState = .signedOut
         } catch {
             saveState = .failed(LinksAPI.message(for: error))
         }
+    }
+
+    private func startAnalysisPolling(linkID: String, isNew: Bool) {
+        analysisPollTask?.cancel()
+        analysisPollTask = Task {
+            for _ in 0..<90 {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                do {
+                    let fresh = try await LinksAPI.link(id: linkID)
+                    guard !Task.isCancelled else { return }
+                    if fresh.analysisStatus != .none {
+                        isAnalyzingInBackground = false
+                        saveState = .saved(fresh, isNew: isNew)
+                        AppGroup.markExternalMutation()
+                        return
+                    }
+                } catch {
+                    // Transient network hiccup while polling: keep trying until cancelled.
+                }
+            }
+            if !Task.isCancelled {
+                isAnalyzingInBackground = false
+            }
+        }
+    }
+
+    private func loadPodcastQueue() async {
+        guard LinksAPI.hasCredentials else { return }
+        if let queue = try? await LinksAPI.podcastQueue() {
+            podcastQueueLinkIDs = Set(queue.linkIDs)
+            if case .saved(let link?, _) = saveState, podcastQueueLinkIDs.contains(link.id) {
+                serverInPodcastQueue = true
+                wantInPodcastQueue = true
+            }
+        }
+    }
+
+    private func syncPodcastQueue(_ link: SavedLink, want: Bool) async {
+        guard want != serverInPodcastQueue else { return }
+        isUpdatingPodcastQueue = true
+        podcastQueueError = nil
+        defer { isUpdatingPodcastQueue = false }
+        do {
+            let updated: PodcastQueue
+            if want {
+                updated = try await LinksAPI.addToPodcastQueue(linkIDs: [link.id])
+            } else {
+                updated = try await LinksAPI.removeFromPodcastQueue(linkID: link.id)
+            }
+            podcastQueueLinkIDs = Set(updated.linkIDs)
+            serverInPodcastQueue = podcastQueueLinkIDs.contains(link.id)
+            wantInPodcastQueue = serverInPodcastQueue
+            AppGroup.markExternalMutation()
+        } catch {
+            podcastQueueError = LinksAPI.message(for: error)
+            wantInPodcastQueue = serverInPodcastQueue
+        }
+    }
+
+    /// Commits any pending project selections and podcast-queue choice before closing,
+    /// without waiting for the background AI analysis to finish.
+    private func finishAndClose() async {
+        guard !isFinishing else { return }
+        if isChannelMode {
+            onDone()
+            return
+        }
+        isFinishing = true
+        defer { isFinishing = false }
+
+        if let saveTask {
+            await saveTask.value
+        }
+
+        if case .saved(let link?, _) = saveState {
+            await flushPendingProjects()
+            if projectsError != nil { return }
+            if wantInPodcastQueue != serverInPodcastQueue {
+                await syncPodcastQueue(link, want: wantInPodcastQueue)
+                if podcastQueueError != nil { return }
+            }
+            AppGroup.markExternalMutation()
+        }
+
+        analysisPollTask?.cancel()
+        analysisPollTask = nil
+        onDone()
     }
 
     private func loadProjects() async {
@@ -142,43 +279,65 @@ struct ShareView: View {
     private func createProject(_ name: String) async {
         isUpdatingProjects = true
         projectsError = nil
+        projectsMessage = nil
         defer { isUpdatingProjects = false }
         do {
             let project = try await LinksAPI.createProject(name: name)
             var list = projects ?? []
             list.append(project.choice)
             projects = list.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            selectedProjects.insert(project.id)
             newProjectName = ""
+            // If the video is already saved, assign it immediately so the ticked state matches the server.
+            if case .saved(let savedLink, _) = saveState, let link = savedLink {
+                let updated = try await LinksAPI.addProjects(linkID: link.id, projectIDs: [project.id])
+                addedProjects.formUnion(updated.projectIDs)
+                projectsMessage = L("Added to \(project.name) ✓")
+            } else {
+                selectedProjects.insert(project.id)
+            }
+            AppGroup.markExternalMutation()
         } catch {
             projectsError = LinksAPI.message(for: error)
         }
     }
 
+    /// Saves any ticked projects that haven't been committed yet before closing or switching to the app.
+    private func flushPendingProjects() async {
+        guard case .saved(let savedLink, _) = saveState,
+              let link = savedLink,
+              !selectedProjects.isEmpty else { return }
+        await addToProjects(link)
+    }
+
     /// Adds the video to the ticked projects, one by one. It only adds: the video stays in
     /// the projects it was already in.
     private func addToProjects(_ link: SavedLink) async {
+        let locked = Set(link.projectIDs).union(addedProjects)
+        let pendingIDs = Array(selectedProjects.subtracting(locked))
+        guard !pendingIDs.isEmpty else { return }
         isUpdatingProjects = true
         projectsError = nil
         projectsMessage = nil
         defer { isUpdatingProjects = false }
-        let chosen = (projects ?? []).filter { selectedProjects.contains($0.id) }
-        guard !chosen.isEmpty else { return }
+        let chosen = (projects ?? []).filter { pendingIDs.contains($0.id) }
         do {
             // One atomic call: all chosen projects are added, or none if one was deleted meanwhile.
             // Keep the current `saveState` so the displayed analysis summary stays visible.
-            let updated = try await LinksAPI.addProjects(linkID: link.id, projectIDs: chosen.map(\.id))
+            let updated = try await LinksAPI.addProjects(linkID: link.id, projectIDs: pendingIDs)
+            AppGroup.markExternalMutation()
             addedProjects.formUnion(updated.projectIDs)
-            selectedProjects.subtract(chosen.map(\.id))
-            let names = chosen.map(\.name).formatted(.list(type: .and).locale(AppLanguage.current.locale))
-            projectsMessage = L("Added to \(names) ✓")
+            selectedProjects.subtract(pendingIDs)
+            if !chosen.isEmpty {
+                let names = chosen.map(\.name).formatted(.list(type: .and).locale(AppLanguage.current.locale))
+                projectsMessage = L("Added to \(names) ✓")
+            }
         } catch {
             projectsError = LinksAPI.message(for: error)
             if case LinksAPI.APIError.notFound = error {
                 // A chosen project no longer exists: refresh the list and keep the choices that still do.
                 await loadProjects()
                 let remaining = Set((projects ?? []).map(\.id))
-                if projects != nil, !chosen.allSatisfy({ remaining.contains($0.id) }) {
+                if projects != nil, !pendingIDs.allSatisfy({ remaining.contains($0) }) {
                     projectsError = L("A project was deleted meanwhile, so nothing was added. Check your choice and try again.")
                 }
                 selectedProjects.formIntersection(remaining)
@@ -334,8 +493,8 @@ struct ShareView: View {
         case .saving:
             if url.isYouTube {
                 WaitingView(
-                    title: L("Analyzing video…"),
-                    detail: L("Getting the transcript and a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up.")
+                    title: L("AI analysis in progress…"),
+                    detail: L("You can select projects, add to podcasts to be created, and tap Done without waiting.")
                 )
             } else if url.isWebURL {
                 WaitingView(
@@ -345,6 +504,7 @@ struct ShareView: View {
             } else {
                 WaitingView(title: L("Saving…"), detail: L("The server may take up to a minute to wake up."))
             }
+            podcastQueueSection(nil)
             projectsSection(nil)
         case .reanalyzing:
             WaitingView(title: L("Analyzing video…"), detail: L("This usually takes 5–15 seconds."))
@@ -367,7 +527,8 @@ struct ShareView: View {
                     .foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
                 Button(L("Retry")) {
-                    Task { await save(url) }
+                    let task = Task { await save(url) }
+                    saveTask = task
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -378,8 +539,17 @@ struct ShareView: View {
     private func savedView(_ link: SavedLink?, isNew: Bool) -> some View {
         VStack(spacing: 16) {
             VStack(spacing: 6) {
-                // On analysis errors the warning below already says the link was saved.
-                if link?.analysisStatus != .error {
+                if isAnalyzingInBackground {
+                    WaitingView(
+                        title: L("AI analysis in progress…"),
+                        detail: L("You can select projects, add to podcasts to be created, and tap Done without waiting.")
+                    )
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityIdentifier("aiAnalysisOngoingBanner")
+                } else if link?.analysisStatus != .error {
+                    // On analysis errors the warning below already says the link was saved.
                     Label(isNew ? L("Saved ✓") : L("Already in your library ✓"), systemImage: "checkmark.circle.fill")
                         .font(.headline)
                         .foregroundStyle(.green)
@@ -394,8 +564,14 @@ struct ShareView: View {
             // Offer a direct button to open the video in Brief4you with chapters & summary ready.
             if let link, link.isVideo {
                 Button {
-                    if let url = URL(string: "\(Config.authCallbackScheme)://video/\(link.id)") {
-                        onOpenApp?(url)
+                    Task {
+                        await flushPendingProjects()
+                        if wantInPodcastQueue != serverInPodcastQueue {
+                            await syncPodcastQueue(link, want: wantInPodcastQueue)
+                        }
+                        if let url = URL(string: "\(Config.authCallbackScheme)://video/\(link.id)") {
+                            onOpenApp?(url)
+                        }
                     }
                 } label: {
                     Label(L("Open in Brief4you to watch & chat"), systemImage: "play.circle.fill")
@@ -409,6 +585,7 @@ struct ShareView: View {
             }
 
             if let link {
+                podcastQueueSection(link)
                 projectsSection(link)
             }
 
@@ -438,6 +615,59 @@ struct ShareView: View {
                 }
             }
         }
+    }
+
+    /// "Add to podcasts to be created": queues the video for the next podcast even before AI analysis finishes.
+    @ViewBuilder
+    private func podcastQueueSection(_ link: SavedLink?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: Binding(
+                get: { wantInPodcastQueue },
+                set: { newValue in
+                    wantInPodcastQueue = newValue
+                    if let link {
+                        Task { await syncPodcastQueue(link, want: newValue) }
+                    }
+                }
+            )) {
+                Label(L("Add to podcasts to be created"), systemImage: "waveform.badge.plus")
+                    .font(.headline)
+            }
+            .tint(Theme.accent)
+            .disabled(isUpdatingPodcastQueue)
+            .accessibilityIdentifier("addToPodcastQueueToggle")
+
+            if isUpdatingPodcastQueue {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini)
+                    Text(L("Updating podcast list…"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else if serverInPodcastQueue {
+                Label(L("In your podcasts to be created ✓"), systemImage: "checkmark.circle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.green)
+            } else if wantInPodcastQueue {
+                Text(L("Will be added to your podcasts to be created."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(L("Queue this video to include it in your next podcast."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let podcastQueueError {
+                Text(podcastQueueError)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("podcastQueueErrorText")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
     }
 
     /// "Add to projects": tick one or more projects (or none). Projects the video is already in
