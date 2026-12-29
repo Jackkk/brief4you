@@ -5,23 +5,28 @@ import UIKit
 /// above the list of saved links with their AI analysis.
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     let library: LibraryModel
 
     @State private var isAddingSource = false
     @State private var rssNotice: String?
+    @State private var hasClipboardURL = false
+    @State private var dismissedClipboardChangeCount: Int?
 
     var body: some View {
         if let error = library.error {
             ErrorBanner(message: error) { library.error = nil }
         }
 
+        if hasClipboardURL && !library.isAdding {
+            clipboardBanner
+        }
+
         if library.isAdding {
-            HStack(spacing: 8) {
-                ProgressView()
-                Text(L("Saving and analysing the video (transcript + Gemini)… this takes about 10 seconds."))
-            }
-            .font(.subheadline)
-            .foregroundStyle(Theme.muted)
+            ArtisanProgressView(
+                steps: ArtisanStep.analysis(isPDF: false, isYouTube: true),
+                size: 40
+            )
         }
 
         if let notice = library.notice ?? rssNotice {
@@ -57,6 +62,7 @@ struct LibraryView: View {
 
         Color.clear.frame(height: 0)
             .task {
+                checkClipboardForURL()
                 if !library.hasLoaded {
                     async let display: Void = library.loadDisplay(model)
                     await library.load(model)
@@ -66,11 +72,83 @@ struct LibraryView: View {
                 if !model.podcasts.hasLoaded { await model.podcasts.load(model, silent: true) }
                 await model.rss.load(model)
             }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    checkClipboardForURL()
+                }
+            }
             .sheet(isPresented: $isAddingSource) {
                 AddSourceSheet { feed in
                     rssNotice = L("Subscribed to “\(feed.title)” ✓ (only new posts will be collected)")
                 }
             }
+    }
+
+    /// Zero-prompt clipboard URL detection (uses `detectPatterns`, never triggers iOS's "Allow Paste" popup).
+    private func checkClipboardForURL() {
+        let changeCount = UIPasteboard.general.changeCount
+        if dismissedClipboardChangeCount == changeCount {
+            hasClipboardURL = false
+            return
+        }
+        guard UIPasteboard.general.hasURLs else {
+            hasClipboardURL = false
+            return
+        }
+        UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { result in
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let patterns):
+                    hasClipboardURL = patterns.contains(.probableWebURL)
+                case .failure:
+                    hasClipboardURL = false
+                }
+            }
+        }
+    }
+
+    private var clipboardBanner: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "link.badge.plus")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+            Text(L("Link copied"))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.accentInk)
+            Spacer(minLength: 4)
+            PasteButton(payloadType: URL.self) { urls in
+                guard let url = urls.first else { return }
+                let scheme = url.scheme?.lowercased() ?? ""
+                guard scheme == "http" || scheme == "https" else { return }
+                dismissedClipboardChangeCount = UIPasteboard.general.changeCount
+                hasClipboardURL = false
+                Task {
+                    _ = await library.add(url: url.absoluteString, title: "", model)
+                }
+            }
+            .labelStyle(.titleOnly)
+            .buttonBorderShape(.capsule)
+            .tint(Theme.accent)
+            Button {
+                dismissedClipboardChangeCount = UIPasteboard.general.changeCount
+                withAnimation(.easeOut(duration: 0.18)) {
+                    hasClipboardURL = false
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.muted)
+                    .padding(6)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("Dismiss"))
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .background(Theme.violetBackground, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.violetBorder))
+        .accessibilityIdentifier("clipboardLinkBanner")
     }
 
     private var addSourceButton: some View {

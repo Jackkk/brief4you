@@ -155,62 +155,13 @@ export default function SidePanel() {
 
   return (
     <div className="ext">
-      <header className="ext-header">
+      <header className="ext-header ext-header-minimal">
         <img
           className="ext-brand-wordmark"
-          src="logo-wordmark-white.png"
+          src="logo-wordmark-violet.png"
           alt="Brief4you"
-          height={24}
+          height={26}
         />
-        {signedIn && (
-          <div className="ext-user-menu" ref={userMenuRef}>
-            <button
-              type="button"
-              className="ext-header-avatar"
-              aria-haspopup="menu"
-              aria-expanded={userMenuOpen}
-              aria-label={me?.email || t("tabProfile")}
-              onClick={() => setUserMenuOpen((open) => !open)}
-            >
-              {(me?.name || me?.email || "?").trim().charAt(0).toUpperCase()}
-            </button>
-            {userMenuOpen && (
-              <div className="ext-user-dropdown" role="menu">
-                {(me?.name || me?.email) && (
-                  <>
-                    <div className="ext-user-dropdown-head">
-                      {me?.name && <div className="ext-user-dropdown-name">{me.name}</div>}
-                      {me?.email && <div className="ext-user-dropdown-email">{me.email}</div>}
-                    </div>
-                    <div className="ext-user-dropdown-sep" />
-                  </>
-                )}
-                <button
-                  type="button"
-                  className="ext-user-dropdown-item"
-                  role="menuitem"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    setAboutOpen(true);
-                  }}
-                >
-                  {lang === "fr" ? "À propos" : "About"}
-                </button>
-                <button
-                  type="button"
-                  className="ext-user-dropdown-item danger"
-                  role="menuitem"
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    void signOut().then(() => setSignedIn(false));
-                  }}
-                >
-                  {t("signOut")}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
       </header>
 
       {!signedIn ? (
@@ -257,6 +208,16 @@ export default function SidePanel() {
           <a href={webAppUrl("page=podcasts")} target="_blank" rel="noreferrer" className="pod-link" data-tip={lang === "fr" ? "Ouvrir vos podcasts" : "Open Podcasts"}>
             {lang === "fr" ? "Podcasts" : "Podcasts"}
           </a>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            className="ext-footer-link"
+            onClick={() => {
+              void signOut().then(() => setSignedIn(false));
+            }}
+          >
+            {t("signOut")}
+          </button>
         </nav>
       )}
       <footer className="ext-version">

@@ -5,18 +5,29 @@ body.ext-body { background: var(--bg-canvas, #f6f7f9); color: var(--text-primary
 .ext { display: flex; flex-direction: column; min-height: 100vh; }
 
 .ext-header {
-  position: sticky; top: 0; z-index: 2;
-  display: flex; align-items: center; gap: 10px;
-  padding: 11px 14px;
-  background: #5722b8;
-  color: #ffffff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 2px 10px rgba(45, 16, 102, 0.16);
+  display: flex; align-items: center; justify-content: center;
+  padding: 12px 14px 8px;
+  background: var(--bg-canvas, #f6f7f9);
+}
+.ext-header-minimal {
+  border-bottom: 1px solid var(--border-default, #e4e6ec);
+  margin-bottom: 2px;
 }
 .ext-brand-wordmark {
-  height: 24px;
+  height: 26px;
   width: auto;
   display: block;
+}
+.ext-footer-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text-muted, #646b7a);
+  cursor: pointer;
+}
+.ext-footer-link:hover {
+  color: var(--danger, #cf222e);
 }
 .ext-header button { border-radius: 999px; font-weight: 600; font-size: 0.78rem; padding: 5px 12px; }
 

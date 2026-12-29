@@ -432,24 +432,17 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         </div>
         {url && <p className="ext-page-title">{url}</p>}
 
-        <button
-          type="button"
-          className="ext-analyze-btn"
-          disabled={analyzing || processing}
-          onClick={() => void triggerAnalysis()}
-        >
-          {analyzing ? (
-            <>
-              <span className="spinner" aria-hidden /> {analyzeLabel(kind, lang)}
-            </>
-          ) : (
-            analyzeLabel(kind, lang)
-          )}
-        </button>
-
-        {processing && (
+        {!(analyzing || processing) ? (
+          <button
+            type="button"
+            className="ext-analyze-btn"
+            onClick={() => void triggerAnalysis()}
+          >
+            {analyzeLabel(kind, lang)}
+          </button>
+        ) : (
           <div className="ext-toast ext-toast-processing" role="status" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
-            <ArtisanProgress steps={artisanSteps} size={36} compact />
+            <ArtisanProgress steps={artisanSteps} size={40} compact />
             <span className="small-text">{processingMessage(kind, lang)}</span>
           </div>
         )}
@@ -516,26 +509,19 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         </span>
       </div>
 
-      {link.analysis_status !== "done" && (
+      {link.analysis_status !== "done" && !(analyzing || processing) && (
         <button
           type="button"
           className="ext-analyze-btn"
-          disabled={analyzing || processing}
           onClick={() => void triggerAnalysis()}
         >
-          {analyzing ? (
-            <>
-              <span className="spinner" aria-hidden /> {analyzeLabel(kind, lang)}
-            </>
-          ) : (
-            analyzeLabel(kind, lang)
-          )}
+          {analyzeLabel(kind, lang)}
         </button>
       )}
 
-      {processing && (
+      {(analyzing || processing) && (
         <div className="ext-toast ext-toast-processing" role="status" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
-          <ArtisanProgress steps={artisanSteps} size={36} compact />
+          <ArtisanProgress steps={artisanSteps} size={40} compact />
           <span className="small-text">{processingMessage(kind, lang)}</span>
         </div>
       )}
@@ -553,15 +539,17 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
       />
       {failure && <p className="error small-text" role="alert">{failure}</p>}
 
-      {link.video_id && <Chapters link={link} tabId={tabId} isAdmin={me.is_admin} />}
+      {link.video_id && !(analyzing || processing) && <Chapters link={link} tabId={tabId} isAdmin={me.is_admin} />}
 
-      <LinkAnalysis
-        link={link}
-        analyzing={analyzing}
-        defaultOpen
-        isAdmin={me.is_admin}
-        onReanalyze={() => void analyse(link)}
-      />
+      {!(analyzing || processing) && (
+        <LinkAnalysis
+          link={link}
+          analyzing={false}
+          defaultOpen
+          isAdmin={me.is_admin}
+          onReanalyze={() => void analyse(link)}
+        />
+      )}
 
       <a className="ext-go-brief4you" href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">
         {lang === "fr" ? "Aller sur Brief4you ↗" : "Go to Brief4you ↗"}

@@ -103,12 +103,18 @@ struct ShareView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text(verbatim: "Brief4you")
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(Theme.violet)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 4)
-                        .background(.white, in: Capsule())
+                    if let url = Bundle(for: ShareViewController.self).url(forResource: "BrandWordmark", withExtension: "png"),
+                       let uiImage = UIImage(contentsOfFile: url.path) {
+                        Image(uiImage: uiImage)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 26)
+                            .accessibilityLabel("Brief4you")
+                    } else {
+                        Text(verbatim: "Brief4you")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(Theme.violet)
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if isFinishing {

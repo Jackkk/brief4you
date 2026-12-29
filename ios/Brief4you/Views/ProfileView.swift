@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The "Profile" tab: who is signed in, the language setting, today's usage, Sign out and the app and server versions.
 struct ProfileView: View {
@@ -8,6 +9,7 @@ struct ProfileView: View {
     @State private var confirmSignOut = false
     @State private var confirmDeleteAccount = false
     @State private var isDeletingAccount = false
+    @State private var copiedShortcutURL = false
 
     var body: some View {
         if let error {
@@ -58,7 +60,38 @@ struct ProfileView: View {
             Button(L("Cancel"), role: .cancel) {}
         }
 
+        quickSaveShortcutCard
+
         VersionCard()
+    }
+
+    private var quickSaveShortcutCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "hand.tap.fill")
+                    .foregroundStyle(Theme.accent)
+                Text(L("Quick Save (Back Tap / Action Button)"))
+                    .font(.headline)
+            }
+            Text(L("Skip YouTube’s “More” menu: create an iOS Shortcut with one action — “Open URL” → brief4you://add — then assign it to Back Tap (Settings → Accessibility → Touch) or the Action Button."))
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+            Button {
+                UIPasteboard.general.string = "brief4you://add"
+                copiedShortcutURL = true
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 1_800_000_000)
+                    copiedShortcutURL = false
+                }
+            } label: {
+                Label(
+                    copiedShortcutURL ? L("Copied brief4you://add") : L("Copy brief4you://add"),
+                    systemImage: copiedShortcutURL ? "checkmark" : "doc.on.doc"
+                )
+            }
+            .buttonStyle(.web(.secondary, small: true))
+        }
+        .card()
     }
 
     private func account(_ me: Me) -> some View {

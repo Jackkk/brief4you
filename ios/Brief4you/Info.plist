@@ -10,6 +10,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>linksapp</string>
+				<string>brief4you</string>
 			</array>
 		</dict>
 	</array>

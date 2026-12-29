@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import Observation
 import SwiftUI
+import UIKit
 
 /// Who is signed in, their profile and the UI language. Shared by every screen of the app.
 @MainActor
@@ -28,6 +29,7 @@ final class AppModel {
     let player = PodcastPlayer()
     /// Pending video ID when opened via `linksapp://video/<id>` before sign-in finishes loading.
     private var pendingVideoLinkID: String?
+    private var pendingAddURL: String?
     /// Live SSE client while the app is active in the foreground.
     @ObservationIgnored private let eventStream = EventStream()
     @ObservationIgnored private var lastForegroundSync: Date = .distantPast
@@ -45,18 +47,53 @@ final class AppModel {
         await refreshProfile()
         await rss.refreshMessages()
         await openPendingVideoIfNeeded()
+        await addPendingURLIfNeeded()
     }
 
     /// Handles deep links from the Share Extension (e.g., `linksapp://video/<linkID>`).
     func handleDeepLink(_ url: URL) {
-        guard url.scheme?.lowercased() == Config.authCallbackScheme.lowercased(),
-              url.host?.lowercased() == "video" else { return }
-        let linkID = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard !linkID.isEmpty else { return }
-        pendingVideoLinkID = linkID
-        if phase == .signedIn {
-            Task { await openPendingVideoIfNeeded() }
+        let scheme = url.scheme?.lowercased() ?? ""
+        let allowedSchemes = [Config.authCallbackScheme.lowercased(), "brief4you"]
+        guard allowedSchemes.contains(scheme) else { return }
+
+        let host = url.host?.lowercased() ?? ""
+        if host == "video" {
+            let linkID = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            guard !linkID.isEmpty else { return }
+            pendingVideoLinkID = linkID
+            if phase == .signedIn {
+                Task { await openPendingVideoIfNeeded() }
+            }
+            return
         }
+
+        if host == "add" || host == "paste" {
+            let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            let paramURL = components?.queryItems?.first(where: { $0.name == "url" })?.value?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let paramURL, !paramURL.isEmpty {
+                pendingAddURL = paramURL
+            } else if let clipURL = UIPasteboard.general.url?.absoluteString {
+                pendingAddURL = clipURL
+            } else if let clipText = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      clipText.lowercased().hasPrefix("http://") || clipText.lowercased().hasPrefix("https://") {
+                pendingAddURL = clipText
+            } else {
+                page = .links
+                library.notice = L("Copy a YouTube video or article link first, then trigger Brief4you.")
+                return
+            }
+            if phase == .signedIn {
+                Task { await addPendingURLIfNeeded() }
+            }
+        }
+    }
+
+    private func addPendingURLIfNeeded() async {
+        guard let urlString = pendingAddURL, phase == .signedIn else { return }
+        pendingAddURL = nil
+        page = .links
+        _ = await library.add(url: urlString, title: "", self)
     }
 
     private func openPendingVideoIfNeeded() async {
