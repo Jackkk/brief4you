@@ -40,7 +40,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 ### Live Cross-Client Auto-Refresh (SSE)
 - **Backend (`events.py`):** Thread-safe in-memory per-user pub/sub hub (`GET /api/events`, `text/event-stream`). Validates the Bearer token in a short-lived `SessionLocal()` block and closes the DB session *before* returning `StreamingResponse` (zero held DB connections, zero DB queries while waiting). Emits `event: connected`, `event: change` with `{"domains":[...]}`, and `: ping` heartbeats every 25s.
-- **Domains:** `"links"`, `"projects"`, `"rss"`, `"podcasts"`, `"queue"`, `"messages"`, `"me"`. Every user-data mutation route and background worker (`podcast_worker.py`, `feed_service.py`) calls `events.notify(user_id, *domains)` right after `db.commit()`.
+- **Domains:** `"links"`, `"projects"`, `"rss"`, `"podcasts"`, `"queue"`, `"messages"`, `"me"`, `"texts"`. Every user-data mutation route and background worker (`podcast_worker.py`, `feed_service.py`) calls `events.notify(user_id, *domains)` right after `db.commit()`; global UI copy updates broadcast to all connected clients via `events.notify_all("texts")`.
 - **Clients & Render free-tier sleep guard:**
   - **Web (`web/src/events.ts`, `App.tsx`) & Chrome Extension (`SidePanel.tsx`, `ItemView.tsx`):** Stream via `fetch()` with `Authorization: Bearer`, coalesce bursts over 250ms, and perform **silent** domain-only refreshes (no spinners, no error banners, preserving modals/players/forms). Streams close automatically when `document.hidden` is true or after 5 minutes of inactivity so Render free tier can still sleep, reconnecting with a silent catch-up refresh on return.
   - **iOS (`EventStream.swift`, `AppModel.swift`, `MainView.swift`) & Share Extension (`AppGroup.swift`, `ShareView.swift`):** Stream via `URLSession.shared.bytes` while `scenePhase == .active` and stop immediately on `.background` / `.inactive`. `ShareView.swift` writes `AppGroup.markExternalMutation()` so returning to the main app refreshes immediately even within cooldown.
@@ -63,16 +63,17 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - `feed_discovery.py`, `feed_service.py`, `feed_routes.py` — RSS/YouTube channel discovery & stream engine.
 - `podcast_routes.py`, `podcast_queue.py`, `podcast_worker.py`, `podcast_script.py`, `rss_routes.py`, `scheduler.py`, `tts.py`, `storage.py`, `budget.py` — Podcasts, private feed XML, scheduler, TTS, storage, budget.
 - `admin_routes.py`, `admin_settings.py`, `usage.py` — Role management, cost metering, pricing overrides, and per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`).
+- `text_service.py`, `text_routes.py`, `data/ui_texts_seed.json` — Editable UI texts organized by platform and screen, thread-safe in-memory override cache + ETag versioning, bounded per-field history (20 revisions), and SSE `"texts"` broadcast.
 - `models.py`, `schemas.py`, `migrations.py`, `database.py` — See [`database.md`](./database.md).
 
 ### Web & Chrome (`web/`)
 - `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/styles.css`
-- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`, `AboutModal.tsx`.
+- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `TextsAdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`, `AboutModal.tsx`.
 - `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
 
 ### iPhone (`ios/`)
 - `Brief4you/Views/` — `MainView.swift` (native bottom `TabView`), `LibraryView.swift`, `RssViews.swift`, `ProjectsView.swift`, `PodcastView.swift`, `VideoPlayerScreen.swift`, `PDFViewerScreen.swift`, `ChatSheet.swift`, `ProfileView.swift`, `SignInView.swift`.
-- `Shared/` — `LinksAPI.swift`, `Models.swift`, `Theme.swift`, `AppGroup.swift`.
+- `Shared/` — `LinksAPI.swift`, `Models.swift`, `Theme.swift`, `AppGroup.swift` (includes `TextOverrides` ETag cache used by `L(...)`).
 - `ShareExtension/` — `ShareView.swift`, `ShareViewController.swift`.
 
 ## 5. API Surface Map
@@ -86,7 +87,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 | Feeds & Inbox | `/api/rss-feeds...`, `GET /api/rss-posts...`, `GET/POST /api/messages...` |
 | Projects | `/api/projects...` (CRUD, membership, combined summary) |
 | Podcasts & Schedule | `/api/podcast-queue...`, `/api/podcasts...`, `GET /api/podcasts/feed/{token}.xml`, `/api/podcast-schedule...` |
-| Admin / Owner | `/api/prompts...`, `/api/admin/dashboard`, `/api/admin/users`, `/api/admin/rss-policies`, `/api/admin/pricing`, `/api/admin/chat-models`, `/api/extension-settings` |
+| Admin / Owner | `/api/prompts...`, `/api/admin/dashboard`, `/api/admin/users`, `/api/admin/rss-policies`, `/api/admin/pricing`, `/api/admin/chat-models`, `/api/admin/texts...`, `/api/texts` (public ETag cache), `/api/extension-settings` |
 
 ## 6. Deployment & Local Validation
 

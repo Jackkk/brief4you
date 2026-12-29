@@ -20,7 +20,7 @@ Brief4you helps people save, understand, and revisit **YouTube videos, PDFs, web
 |---|---|---|
 | **Signed-out visitor** | Understand the product quickly (interactive preview + live cached brief) and sign in | Web landing page, Chrome panel, iOS sign-in |
 | **User (`free`)** | Save, read, chat, organize into projects, follow feeds, create/schedule podcasts | Web, Chrome, iPhone |
-| **Admin (`admin`)** | Configure prompts, display settings, extension copy, and per-plan policies | Web Admin menu & iOS Prompts |
+| **Admin (`admin`)** | Configure prompts, editable UI texts (EN/FR with history), display settings, extension copy, and per-plan policies | Web Admin menu & iOS Prompts |
 | **Owner (`owner`)** | Manage pricing, cost visibility, and user roles | Web Admin menu |
 
 ## 3. Navigation & Core Capabilities
@@ -32,7 +32,7 @@ Primary navigation across Web and iOS is **`Library · Feeds · Projects · Podc
 - **Projects:** Many-to-many collections (deleting a project never deletes library items) with combined project synthesis and scoped feeds.
 - **Podcasts:** Three sub-tabs — **`Episodes`** (dark-violet player + neutral **`Private Podcast Feed`** XML URL), **`Create`** (cross-project queue + cost estimate + voice/style/provider options), and **`Schedule`** (local-timezone daily auto-podcasts with overflow prioritization).
 - **Inbox / Messages:** Unread notification bell for scheduled podcast runs, errors, and alerts.
-- **Account & Admin:** Profile language (EN/FR), daily analysis usage, app/server version visibility, permanent **in-app account deletion** (`DELETE /api/me`), and Admin **`RSS & plans`** policies (eager summarization, retention, auto-podcasts, and **auto-analyze on capture**).
+- **Account & Admin:** Profile language (EN/FR), daily analysis usage, app/server version visibility, permanent **in-app account deletion** (`DELETE /api/me`), Admin **`Texts`** editor (EN/FR copy by platform & screen, sticky save bar, per-field revision history, ETag-cached delivery, and live SSE sync to Web, Chrome Extension, and iOS), and Admin **`RSS & plans`** policies (eager summarization, retention, auto-podcasts, and **auto-analyze on capture**).
 
 ## 4. Non-Functional Requirements
 

@@ -9,7 +9,7 @@
 
 - **Private per user:** `links`, `documents`, `projects`, `project_links`, `podcast_queue_items`, `podcasts`, `podcast_chunks`, `podcast_schedules`, `rss_feeds`, `user_messages`, `chat_messages`, `api_tokens`, `mobile_auth_codes`.
 - **Shared global cache (no owner FK):** `video_analyses`, `video_transcripts`, `video_meta`, `video_chapters`, `web_articles`, `web_analyses`. Keyed by video ID / canonical URL + language + prompt set. Deleting a user or link **never** deletes shared cache rows.
-- **Key-value settings (`app_meta`):** Stores global/owner JSON settings without schema migrations — including `admin_rss_plan_policies` (`eager_mode_allowed`, `eager_plans`, `retention_days`, `auto_podcast_plans`, **`auto_analyze_capture_plans`**), `admin_chat_models_by_plan`, `owner_admin_can_see_costs`, `owner_pricing_overrides`, and per-user `rss_token:<user_id>`.
+- **Key-value settings (`app_meta`):** Stores global/owner JSON settings without schema migrations — including `admin_rss_plan_policies` (`eager_mode_allowed`, `eager_plans`, `retention_days`, `auto_podcast_plans`, **`auto_analyze_capture_plans`**), `admin_chat_models_by_plan`, `owner_admin_can_see_costs`, `owner_pricing_overrides`, `ui_texts_version`, and per-user `rss_token:<user_id>`.
 
 ## 2. Domains & Tables
 
@@ -19,6 +19,7 @@
 - **Feeds & Inbox:** `rss_feeds`, `rss_feed_projects`, `rss_posts` (*new posts only* engine, per-plan retention), `user_messages` (unread notifications for scheduled podcasts & alerts).
 - **Podcasts & Cost Control:** `podcast_queue_items`, `podcasts`, `podcast_chunks` (private S3/R2 object keys), `podcast_schedules` (local IANA timezone), `usage_events` (Gemini / TranscriptAPI / Fish metering).
 - **Prompts & Config:** `prompts`, `app_meta`.
+- **Editable UI Texts:** `ui_texts` (unique `(key, platform, lang)` with `screen`, `value`, `default_value`, `max_length`, `updated_at`, `updated_by`) and `ui_text_history` (previous values pruned to the latest 20 revisions per field).
 
 ## 3. Delete & Cascade Behavior
 
