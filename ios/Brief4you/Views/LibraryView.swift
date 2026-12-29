@@ -11,7 +11,7 @@ struct LibraryView: View {
     @State private var isAddingSource = false
     @State private var rssNotice: String?
     @State private var hasClipboardURL = false
-    @State private var dismissedClipboardChangeCount: Int?
+    @AppStorage("brief4you.dismissedClipboardChangeCount") private var dismissedClipboardChangeCount: Int = -1
 
     var body: some View {
         if let error = library.error {
@@ -131,27 +131,39 @@ struct LibraryView: View {
     }
 
     private var clipboardBanner: some View {
-        HStack(spacing: 10) {
+        let isFrench = AppLanguage.current == .french
+        return HStack(spacing: 10) {
             Image(systemName: "link.badge.plus")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.accent)
-            Text(L("Link copied"))
+            Text(verbatim: isFrench ? "Lien copié" : "Link copied")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.accentInk)
             Spacer(minLength: 4)
-            PasteButton(payloadType: URL.self) { urls in
-                guard let url = urls.first else { return }
-                let scheme = url.scheme?.lowercased() ?? ""
-                guard scheme == "http" || scheme == "https" else { return }
-                dismissedClipboardChangeCount = UIPasteboard.general.changeCount
-                hasClipboardURL = false
+            Button {
+                let changeCount = UIPasteboard.general.changeCount
+                dismissedClipboardChangeCount = changeCount
+                withAnimation(.easeOut(duration: 0.18)) {
+                    hasClipboardURL = false
+                }
+                let rawURL = UIPasteboard.general.url?.absoluteString
+                    ?? UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let rawURL,
+                      let url = URL(string: rawURL),
+                      let scheme = url.scheme?.lowercased(),
+                      scheme == "http" || scheme == "https" else { return }
                 Task {
                     _ = await library.add(url: url.absoluteString, title: "", model)
                 }
+            } label: {
+                Text(verbatim: isFrench ? "Analyser" : "Analyze")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Theme.accent, in: Capsule())
             }
-            .labelStyle(.titleOnly)
-            .buttonBorderShape(.capsule)
-            .tint(Theme.accent)
+            .buttonStyle(.plain)
             Button {
                 dismissedClipboardChangeCount = UIPasteboard.general.changeCount
                 withAnimation(.easeOut(duration: 0.18)) {

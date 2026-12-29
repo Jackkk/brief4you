@@ -3881,3 +3881,156 @@ button.secondary.queue-on { background: #f3eeff; border-color: var(--accent); co
 @media (prefers-reduced-motion: reduce) {
   .time-reclaimed-pill.pulse { animation: none !important; }
 }
+
+/* ==========================================================================
+   1-Tap Insight Card Studio Modal
+   ========================================================================== */
+
+.insight-studio-modal {
+  width: min(680px, 100%);
+  padding: 22px 24px;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.insight-canvas-wrap {
+  margin: 12px 0 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--bg-subtle, #efeff4);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.insight-canvas {
+  max-width: 100%;
+  max-height: 310px;
+  width: auto;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(17, 19, 24, 0.16);
+}
+
+.insight-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.insight-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.insight-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #646b7a);
+}
+
+.insight-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary, #3f4451);
+}
+
+.insight-textarea {
+  width: 100%;
+  border: 1px solid var(--border-default, #e4e6ec);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+  background: var(--bg-input, #ffffff);
+  color: var(--text-primary, #111318);
+}
+
+.insight-options-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.insight-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.insight-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.insight-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.insight-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong, #cdd1dc);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.insight-swatch.active {
+  border-color: var(--accent, #5722b8);
+  box-shadow: 0 0 0 3px rgba(87, 34, 184, 0.25);
+  transform: scale(1.08);
+}
+
+.insight-actions-primary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.insight-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-muted, #646b7a);
+  line-height: 1.4;
+}
+
+.analysis-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.insight-trigger-btn {
+  border: 1px solid var(--violet-border, #ddd6fe);
+  background: var(--violet-soft, #f3eeff);
+  color: var(--accent-ink, #3b1385);
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 9px;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 140ms ease, background 140ms ease;
+}
+
+.insight-trigger-btn:hover {
+  opacity: 1;
+  background: #e8deff;
+}

@@ -357,6 +357,13 @@ private struct AnalysisCoverageNotes: View {
 
 /// Shared expanded sections + Markdown copy / unlisted share / re-analyze controls.
 private struct AnalysisExpandedContent: View {
+    @State private var cardSeed: CardSeed?
+
+    private struct CardSeed: Identifiable {
+        let id = UUID()
+        let title: String
+        let text: String
+    }
     let link: SavedLink
     let analysis: SavedLink.Analysis
     let isAnalyzing: Bool
@@ -385,11 +392,33 @@ private struct AnalysisExpandedContent: View {
                     Divider().overlay(Theme.border)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(section.title)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Theme.text)
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(section.title)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Theme.text)
+                        Spacer(minLength: 4)
+                        Button {
+                            cardSeed = CardSeed(title: section.title, text: section.content)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.caption2.weight(.bold))
+                                Text(verbatim: AppLanguage.current == .french ? "Carte" : "Share card")
+                                    .font(.caption2.weight(.bold))
+                            }
+                            .foregroundStyle(Theme.accentInk)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Theme.violetBackground, in: Capsule())
+                            .overlay(Capsule().stroke(Theme.violetBorder))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     MarkdownText(section.content)
                 }
+            }
+            .sheet(item: $cardSeed) { seed in
+                InsightCardSheet(link: link, initialSectionTitle: seed.title, initialText: seed.text)
             }
 
             HStack(spacing: 8) {

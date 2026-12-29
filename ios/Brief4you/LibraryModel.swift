@@ -24,6 +24,7 @@ final class LibraryModel {
             hasLoaded = true
             error = nil
         } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
             let message = app.handle(error)
             if !silent { self.error = message }
         }
@@ -51,6 +52,7 @@ final class LibraryModel {
             Task { await app.refreshProfile() }
             return true
         } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { return false }
             self.error = app.handle(error)
             return false
         }

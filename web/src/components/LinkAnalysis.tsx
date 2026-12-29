@@ -4,6 +4,7 @@ import { shareApi } from "../api";
 import type { Link } from "../types";
 import { useI18n } from "../i18n";
 import ChatPanel, { ChatIcon } from "./ChatPanel";
+import InsightCardModal from "./InsightCardModal";
 import { ArtisanProgress, SparkBurst, useAnalysisSteps } from "./MicroDelight";
 import PdfNotes from "./PdfNotes";
 
@@ -127,6 +128,7 @@ export function AnalysisBody({
 }) {
   const { t, lang } = useI18n();
   const [chatOpen, setChatOpen] = useState(false);
+  const [cardSeed, setCardSeed] = useState<{ title: string; text: string } | null>(null);
   const isPdf = link.source_type === "pdf";
   const isWeb = link.source_type === "web";
   const steps = useAnalysisSteps(isPdf ? "pdf" : isWeb ? "web" : "video");
@@ -190,12 +192,30 @@ export function AnalysisBody({
           {chatOpen && <ChatPanel link={link} onClose={() => setChatOpen(false)} />}
           {link.analysis.sections.map((section) => (
             <section key={section.prompt_id} className="analysis-section">
-              <h3>{localizeSectionTitle(section.title, lang)}</h3>
+              <div className="analysis-section-head">
+                <h3>{localizeSectionTitle(section.title, lang)}</h3>
+                <button
+                  type="button"
+                  className="insight-trigger-btn"
+                  data-tip={lang === "fr" ? "Créer une carte image pour X, LinkedIn ou WhatsApp" : "Create a shareable card for X, LinkedIn, or WhatsApp"}
+                  onClick={() => setCardSeed({ title: localizeSectionTitle(section.title, lang), text: section.content })}
+                >
+                  {lang === "fr" ? "Carte" : "Share card"}
+                </button>
+              </div>
               <div className="markdown">
                 <Markdown>{section.content}</Markdown>
               </div>
             </section>
           ))}
+          {cardSeed && (
+            <InsightCardModal
+              link={link}
+              initialSectionTitle={cardSeed.title}
+              initialText={cardSeed.text}
+              onClose={() => setCardSeed(null)}
+            />
+          )}
           {link.analysis_status !== "error" && button}
         </>
       ) : (
@@ -217,6 +237,7 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
   const [chatOpen, setChatOpen] = useState(false);
+  const [cardSeed, setCardSeed] = useState<{ title: string; text: string } | null>(null);
   const isPdf = link.source_type === "pdf";
   const isWeb = link.source_type === "web";
   const steps = useAnalysisSteps(isPdf ? "pdf" : isWeb ? "web" : "video");
@@ -362,12 +383,30 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
             </div>
             {analysis.sections.map((section) => (
               <section key={section.prompt_id} className="analysis-section">
-                <h3>{localizeSectionTitle(section.title, lang)}</h3>
+                <div className="analysis-section-head">
+                  <h3>{localizeSectionTitle(section.title, lang)}</h3>
+                  <button
+                    type="button"
+                    className="insight-trigger-btn"
+                    data-tip={lang === "fr" ? "Créer une carte image pour X, LinkedIn ou WhatsApp" : "Create a shareable card for X, LinkedIn, or WhatsApp"}
+                    onClick={() => setCardSeed({ title: localizeSectionTitle(section.title, lang), text: section.content })}
+                  >
+                    {lang === "fr" ? "Carte" : "Share card"}
+                  </button>
+                </div>
                 <div className="markdown">
                   <Markdown>{section.content}</Markdown>
                 </div>
               </section>
             ))}
+            {cardSeed && (
+              <InsightCardModal
+                link={link}
+                initialSectionTitle={cardSeed.title}
+                initialText={cardSeed.text}
+                onClose={() => setCardSeed(null)}
+              />
+            )}
             <div className="analysis-bottom-bar">
               <button
                 type="button"
