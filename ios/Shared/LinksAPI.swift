@@ -492,6 +492,11 @@ nonisolated enum LinksAPI {
     }
 
     /// FastAPI errors: {"detail": "text"} or {"detail": [{"msg": "text"}, …]}.
+    static func timeReclaimed() async throws -> ServerTimeReclaimedResponse {
+        let (data, _) = try await send("GET", "/api/stats/time-reclaimed")
+        return try JSONDecoder().decode(ServerTimeReclaimedResponse.self, from: data)
+    }
+
     static func serverDetail(_ data: Data) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         if let text = object["detail"] as? String { return text }

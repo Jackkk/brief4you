@@ -5,6 +5,9 @@ class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        view.backgroundColor = .systemBackground
+        view.isOpaque = true
+
         let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
         let shareView = ShareView(
             items: items,
@@ -17,6 +20,8 @@ class ShareViewController: UIViewController {
         )
 
         let host = UIHostingController(rootView: shareView)
+        host.view.backgroundColor = .systemBackground
+        host.view.isOpaque = true
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(host.view)

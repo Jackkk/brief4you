@@ -1073,25 +1073,36 @@ private struct WaitingView: View {
     var body: some View {
         VStack(spacing: 10) {
             if let steps, !steps.isEmpty {
-                ArtisanProgressView(steps: steps, size: 42)
-            }
-            HStack(spacing: 8) {
-                if steps == nil || steps?.isEmpty == true {
-                    ProgressView()
-                }
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                TimelineView(.periodic(from: start, by: 1)) { context in
-                    Text(verbatim: "\(Int(context.date.timeIntervalSince(start))) s")
+                ArtisanProgressView(steps: steps, size: 44)
+                HStack(spacing: 6) {
+                    Text(detail)
                         .font(.caption)
-                        .monospacedDigit()
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    TimelineView(.periodic(from: start, by: 1)) { context in
+                        Text(verbatim: "· \(Int(context.date.timeIntervalSince(start))) s")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
                 }
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                    TimelineView(.periodic(from: start, by: 1)) { context in
+                        Text(verbatim: "\(Int(context.date.timeIntervalSince(start))) s")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
         }
     }
 }

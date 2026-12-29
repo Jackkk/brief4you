@@ -1,13 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { statsApi, type ServerTimeReclaimedResponse, type ServerTimeReclaimedWindow } from "../api";
 import { useI18n } from "../i18n";
 import {
   computeTimeReclaimed,
   formatDurationCompact,
   shouldShowReclaimedBadge,
+  type TimeReclaimedSummary,
   type TimeWindow,
 } from "../timeReclaimed";
 import type { Link, Podcast } from "../types";
 import { SparkBurst } from "./MicroDelight";
+
+function fromServer(w: ServerTimeReclaimedWindow): TimeReclaimedSummary {
+  return {
+    window: w.window,
+    totalSavedSeconds: w.total_saved_seconds,
+    briefCount: w.brief_count,
+    briefOriginalSeconds: w.brief_original_seconds,
+    briefReadSeconds: w.brief_read_seconds,
+    briefSavedSeconds: w.brief_saved_seconds,
+    podcastCount: w.podcast_count,
+    podcastSourceSeconds: w.podcast_source_seconds,
+    podcastAudioSeconds: w.podcast_audio_seconds,
+    podcastSavedSeconds: w.podcast_saved_seconds,
+    nextMilestoneHours: w.next_milestone_hours,
+    milestoneProgress: w.milestone_progress,
+    reachedMilestoneHours: w.reached_milestone_hours,
+  };
+}
 
 interface Props {
   links: Link[];
@@ -23,9 +43,32 @@ export default function TimeReclaimedBadge({ links, podcasts }: Props) {
   const { lang } = useI18n();
   const fr = lang === "fr";
   const [open, setOpen] = useState(false);
+  const [serverStats, setServerStats] = useState<ServerTimeReclaimedResponse | null>(null);
 
-  const monthSummary = useMemo(() => computeTimeReclaimed(links, podcasts, "month"), [links, podcasts]);
-  const allSummary = useMemo(() => computeTimeReclaimed(links, podcasts, "all"), [links, podcasts]);
+  // Always prefer the canonical backend calculation so Web & iOS show the exact same number.
+  useEffect(() => {
+    let cancelled = false;
+    statsApi
+      .timeReclaimed()
+      .then((res) => {
+        if (!cancelled) setServerStats(res);
+      })
+      .catch(() => {
+        // Older backend without /api/stats/time-reclaimed falls back to local computation.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [links.length, podcasts.length]);
+
+  const monthSummary = useMemo(
+    () => (serverStats ? fromServer(serverStats.month) : computeTimeReclaimed(links, podcasts, "month")),
+    [serverStats, links, podcasts],
+  );
+  const allSummary = useMemo(
+    () => (serverStats ? fromServer(serverStats.all) : computeTimeReclaimed(links, podcasts, "all")),
+    [serverStats, links, podcasts],
+  );
 
   const initialWindow: TimeWindow = shouldShowReclaimedBadge(monthSummary) ? "month" : "all";
   const [windowMode, setWindowMode] = useState<TimeWindow>(initialWindow);

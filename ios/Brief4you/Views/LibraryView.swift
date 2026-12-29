@@ -31,6 +31,20 @@ struct LibraryView: View {
 
         if let notice = library.notice ?? rssNotice {
             NoticeView(text: notice)
+                .onTapGesture {
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        library.notice = nil
+                        rssNotice = nil
+                    }
+                }
+                .task(id: notice) {
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    if Task.isCancelled { return }
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        if library.notice == notice { library.notice = nil }
+                        if rssNotice == notice { rssNotice = nil }
+                    }
+                }
         }
 
         if !library.hasLoaded {
@@ -95,13 +109,22 @@ struct LibraryView: View {
             hasClipboardURL = false
             return
         }
-        UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { result in
-            DispatchQueue.main.async {
+        Task { @MainActor in
+            let detected = await Self.detectClipboardWebURL()
+            if dismissedClipboardChangeCount != UIPasteboard.general.changeCount {
+                hasClipboardURL = detected
+            }
+        }
+    }
+
+    private nonisolated static func detectClipboardWebURL() async -> Bool {
+        await withCheckedContinuation { continuation in
+            UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { result in
                 switch result {
                 case .success(let patterns):
-                    hasClipboardURL = patterns.contains(.probableWebURL)
+                    continuation.resume(returning: patterns.contains(.probableWebURL))
                 case .failure:
-                    hasClipboardURL = false
+                    continuation.resume(returning: false)
                 }
             }
         }
@@ -163,6 +186,7 @@ struct LibraryView: View {
                 .background(Theme.accent, in: Capsule())
         }
         .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityIdentifier("addSourceButton")
     }
 }
@@ -264,9 +288,6 @@ struct LinkCollection<ToolbarStart: View>: View {
             HStack(spacing: 8) {
                 toolbarStart()
                 Spacer(minLength: 4)
-                if project == nil {
-                    TimeReclaimedBadge(links: links, podcasts: model.podcasts.podcasts)
-                }
                 searchButton
                 viewIconSwitcher
             }
@@ -384,6 +405,9 @@ struct LinkCollection<ToolbarStart: View>: View {
                 icon: "headphones",
                 count: queueIDs.count
             )
+            if project == nil {
+                TimeReclaimedBadge(links: links, podcasts: model.podcasts.podcasts)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 1)

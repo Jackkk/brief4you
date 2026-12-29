@@ -772,3 +772,40 @@ extension String {
         return p.hasPrefix("/channel/") || p.hasPrefix("/c/") || p.hasPrefix("/user/")
     }
 }
+
+struct ServerTimeReclaimedWindow: Codable, Sendable {
+    let window: String
+    let totalSavedSeconds: Int
+    let briefCount: Int
+    let briefOriginalSeconds: Int
+    let briefReadSeconds: Int
+    let briefSavedSeconds: Int
+    let podcastCount: Int
+    let podcastSourceSeconds: Int
+    let podcastAudioSeconds: Int
+    let podcastSavedSeconds: Int
+    let nextMilestoneHours: Int?
+    let milestoneProgress: Double
+    let reachedMilestoneHours: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case window
+        case totalSavedSeconds = "total_saved_seconds"
+        case briefCount = "brief_count"
+        case briefOriginalSeconds = "brief_original_seconds"
+        case briefReadSeconds = "brief_read_seconds"
+        case briefSavedSeconds = "brief_saved_seconds"
+        case podcastCount = "podcast_count"
+        case podcastSourceSeconds = "podcast_source_seconds"
+        case podcastAudioSeconds = "podcast_audio_seconds"
+        case podcastSavedSeconds = "podcast_saved_seconds"
+        case nextMilestoneHours = "next_milestone_hours"
+        case milestoneProgress = "milestone_progress"
+        case reachedMilestoneHours = "reached_milestone_hours"
+    }
+}
+
+struct ServerTimeReclaimedResponse: Codable, Sendable {
+    let month: ServerTimeReclaimedWindow
+    let all: ServerTimeReclaimedWindow
+}

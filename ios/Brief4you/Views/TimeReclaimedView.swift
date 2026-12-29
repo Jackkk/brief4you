@@ -143,13 +143,32 @@ struct TimeReclaimedBadge: View {
     @State private var showSheet = false
     @State private var celebrate = false
     @State private var lastMilestone: Int?
+    @State private var serverStats: ServerTimeReclaimedResponse?
+
+    private static func fromServer(_ w: ServerTimeReclaimedWindow, fallback: TimeReclaimedWindow) -> TimeReclaimedSummary {
+        TimeReclaimedSummary(
+            window: w.window == "all" ? .all : fallback,
+            totalSavedSeconds: w.totalSavedSeconds,
+            briefCount: w.briefCount,
+            briefSavedSeconds: w.briefSavedSeconds,
+            podcastCount: w.podcastCount,
+            podcastSourceSeconds: w.podcastSourceSeconds,
+            podcastAudioSeconds: w.podcastAudioSeconds,
+            podcastSavedSeconds: w.podcastSavedSeconds,
+            nextMilestoneHours: w.nextMilestoneHours,
+            milestoneProgress: w.milestoneProgress,
+            reachedMilestoneHours: w.reachedMilestoneHours
+        )
+    }
 
     private var monthSummary: TimeReclaimedSummary {
-        TimeReclaimedSummary.compute(links: links, podcasts: podcasts, window: .month)
+        if let serverStats { return Self.fromServer(serverStats.month, fallback: .month) }
+        return TimeReclaimedSummary.compute(links: links, podcasts: podcasts, window: .month)
     }
 
     private var allSummary: TimeReclaimedSummary {
-        TimeReclaimedSummary.compute(links: links, podcasts: podcasts, window: .all)
+        if let serverStats { return Self.fromServer(serverStats.all, fallback: .all) }
+        return TimeReclaimedSummary.compute(links: links, podcasts: podcasts, window: .all)
     }
 
     private var badgeSummary: TimeReclaimedSummary {
@@ -161,25 +180,34 @@ struct TimeReclaimedBadge: View {
             Button {
                 showSheet = true
             } label: {
+                let dur = TimeReclaimedSummary.formatCompact(badgeSummary.totalSavedSeconds)
+                let label = AppLanguage.current == .french ? "\(dur) gagnés" : "\(dur) reclaimed"
                 HStack(spacing: 4) {
                     Image(systemName: "clock")
                         .font(.caption2.weight(.bold))
-                    Text(L("\(TimeReclaimedSummary.formatCompact(badgeSummary.totalSavedSeconds)) reclaimed"))
+                    Text(verbatim: label)
                         .font(.caption.weight(.bold))
                         .monospacedDigit()
+                        .lineLimit(1)
                 }
                 .foregroundStyle(Theme.accentInk)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .padding(.vertical, 6)
                 .background(Theme.violetBackground, in: Capsule())
                 .overlay(Capsule().stroke(Theme.violetBorder))
             }
             .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
             .overlay {
                 SparkBurstView(isActive: $celebrate, tier: .celebration)
             }
             .onAppear {
                 lastMilestone = allSummary.reachedMilestoneHours
+            }
+            .task(id: "\(links.count)-\(podcasts.count)") {
+                if let stats = try? await LinksAPI.timeReclaimed() {
+                    serverStats = stats
+                }
             }
             .onChange(of: allSummary.reachedMilestoneHours) { _, newMilestone in
                 if let newMilestone, let prev = lastMilestone, newMilestone > prev {

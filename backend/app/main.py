@@ -26,6 +26,7 @@ from . import (
     rss_routes,
     scheduler,
     share_routes,
+    stats_routes,
 )
 from .models import DEFAULT_PROMPTS, Prompt
 from .podcast_messages import ApiError
@@ -118,6 +119,7 @@ app.include_router(player_routes.admin_router)
 app.include_router(admin_routes.router)
 app.include_router(admin_routes.owner_router)
 app.include_router(share_routes.router)
+app.include_router(stats_routes.router)
 app.include_router(share_routes.public_router)
 
 

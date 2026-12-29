@@ -422,6 +422,32 @@ export const messagesApi = {
   remove: (id: number) => request<void>(`/api/messages/${id}`, { method: "DELETE" }),
 };
 
+export interface ServerTimeReclaimedWindow {
+  window: "month" | "all";
+  total_saved_seconds: number;
+  brief_count: number;
+  brief_original_seconds: number;
+  brief_read_seconds: number;
+  brief_saved_seconds: number;
+  podcast_count: number;
+  podcast_source_seconds: number;
+  podcast_audio_seconds: number;
+  podcast_saved_seconds: number;
+  next_milestone_hours: number | null;
+  milestone_progress: number;
+  reached_milestone_hours: number | null;
+}
+
+export interface ServerTimeReclaimedResponse {
+  month: ServerTimeReclaimedWindow;
+  all: ServerTimeReclaimedWindow;
+  computed_at: string;
+}
+
+export const statsApi = {
+  timeReclaimed: () => request<ServerTimeReclaimedResponse>("/api/stats/time-reclaimed"),
+};
+
 export const chatApi = {
   get: (linkId: number) => request<ChatHistory>(`/api/links/${linkId}/chat`),
   send: (linkId: number, message: string) =>
