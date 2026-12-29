@@ -59,7 +59,7 @@ db.commit()
 PY
 )
 
-xcrun simctl uninstall "$DEVICE" com.example999.MyTestApp || true
+xcrun simctl uninstall "$DEVICE" com.brief4you.app || true
 xcrun simctl keychain "$DEVICE" reset
 
 STATUS=0

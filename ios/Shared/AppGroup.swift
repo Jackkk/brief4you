@@ -2,9 +2,9 @@ import Foundation
 import Security
 
 /// Settings shared by the app and the share extension through the App Group
-/// "group.com.example999.MyTestApp" (see the .entitlements files).
+/// "group.com.brief4you.app" (see the .entitlements files).
 nonisolated enum AppGroup {
-    static let id = "group.com.example999.MyTestApp"
+    static let id = "group.com.brief4you.app"
 
     /// Falls back to the app's own settings if the App Group isn't available (e.g. unsigned builds).
     nonisolated(unsafe) static let defaults: UserDefaults = UserDefaults(suiteName: id) ?? .standard
@@ -75,7 +75,7 @@ nonisolated func L(_ key: String.LocalizationValue) -> String {
 
 /// Keeps the sign-in token in the keychain, shared with the share extension through the App Group.
 nonisolated enum TokenStore {
-    private static let service = "com.example999.MyTestApp.auth"
+    private static let service = "com.brief4you.app.auth"
     private static let account = "session-token"
 
     /// With `shared`, the item lives in the App Group's keychain group, so the extension can read it.

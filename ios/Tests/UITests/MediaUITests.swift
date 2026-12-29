@@ -177,7 +177,7 @@ final class MediaUITests: MockUITestCase {
 
     func test8_ShareSheetSuggestsTheApp() throws {
         _ = try launch()
-        let share = XCUIApplication(bundleIdentifier: "com.example999.MyTestApp.ShareHost")
+        let share = XCUIApplication(bundleIdentifier: "com.brief4you.app.ShareHost")
         share.launchArguments += ["-apiBaseURL", Self.mockBase, "-shareURL", Self.introVideo]
         share.launch()
         let hint = share.descendants(matching: .any)["openAppHint"].firstMatch

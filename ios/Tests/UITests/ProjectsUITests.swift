@@ -94,8 +94,11 @@ final class ProjectsUITests: MockUITestCase {
 
         // The video is already saved and already in "Research".
         let share = launchShare(Self.introVideo)
+        let openProjects = share.buttons["openProjectsSheetButton"]
+        XCTAssertTrue(openProjects.waitForExistence(timeout: 30))
+        openProjects.tap()
         let locked = share.buttons["project-Research"]
-        XCTAssertTrue(locked.waitForExistence(timeout: 30))
+        XCTAssertTrue(locked.waitForExistence(timeout: 10))
         XCTAssertFalse(locked.isEnabled)
         XCTAssertTrue(locked.isSelected)
         share.buttons["project-Watch later"].tap()
@@ -122,8 +125,11 @@ final class ProjectsUITests: MockUITestCase {
         let analysisBefore = try link(neuralID)["analysis_error"] as? String
 
         let share = launchShare(Self.neuralVideo)
+        let openProjects = share.buttons["openProjectsSheetButton"]
+        XCTAssertTrue(openProjects.waitForExistence(timeout: 30))
+        openProjects.tap()
         let tempRow = share.buttons["project-Temporary"]
-        XCTAssertTrue(tempRow.waitForExistence(timeout: 30))
+        XCTAssertTrue(tempRow.waitForExistence(timeout: 10))
         share.buttons["project-Podcasts"].tap()
         tempRow.tap()
         let add = share.buttons["addToProjectsButton"]
@@ -168,8 +174,11 @@ final class ProjectsUITests: MockUITestCase {
         app.terminate()
 
         let share = launchShare(Self.introVideo)
+        let openProjects = share.buttons["openProjectsSheetButton"]
+        XCTAssertTrue(openProjects.waitForExistence(timeout: 30))
+        openProjects.tap()
         let locked = share.buttons["project-Veille IA"]
-        XCTAssertTrue(locked.waitForExistence(timeout: 30))
+        XCTAssertTrue(locked.waitForExistence(timeout: 10))
         XCTAssertFalse(locked.isEnabled)
         screenshot(share, "09-share-projects-fr")
     }
@@ -177,7 +186,7 @@ final class ProjectsUITests: MockUITestCase {
     // MARK: - App helpers
 
     private func launchShare(_ url: String) -> XCUIApplication {
-        let share = XCUIApplication(bundleIdentifier: "com.example999.MyTestApp.ShareHost")
+        let share = XCUIApplication(bundleIdentifier: "com.brief4you.app.ShareHost")
         share.launchArguments += ["-apiBaseURL", Self.mockBase, "-shareURL", url]
         share.launch()
         return share

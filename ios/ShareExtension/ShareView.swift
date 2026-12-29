@@ -45,6 +45,7 @@ struct ShareView: View {
     @State private var projectsError: String?
     @State private var projectsMessage: String?
     @State private var newProjectName = ""
+    @State private var showProjectsSheet = false
 
     // Channel / RSS feed subscription mode (when sharing a YouTube channel or subscribing a site feed)
     @State private var isChannelMode = false
@@ -57,24 +58,17 @@ struct ShareView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 16) {
                     let isChannel = isChannelMode || (content?.url?.absoluteString.isYouTubeChannelURL ?? false)
-                    let isYT = content?.url?.isYouTube ?? true
-                    Image(systemName: isChannel ? "dot.radiowaves.up.forward" : (isYT ? "play.rectangle.fill" : "globe"))
-                        .font(.system(size: 56))
-                        .foregroundStyle(isChannel ? Theme.accent : (isYT ? .red : Theme.accent))
-
-                    Text(isChannel ? L("Channel / RSS Feed") : (isYT ? L("Shared video") : L("Shared link")))
-                        .font(.headline)
+                    if isChannel {
+                        Image(systemName: "dot.radiowaves.up.forward")
+                            .font(.system(size: 48))
+                            .foregroundStyle(Theme.accent)
+                        Text(L("Channel / RSS Feed"))
+                            .font(.headline)
+                    }
 
                     if let content {
-                        Text(content.url?.absoluteString ?? L("No URL found"))
-                            .font(.system(.body, design: .monospaced))
-                            .textSelection(.enabled)
-                            .padding()
-                            .frame(maxWidth: .infinity)
-                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-
                         if let url = content.url {
                             if isChannelMode || url.absoluteString.isYouTubeChannelURL {
                                 rssChannelSection(for: url)
@@ -82,6 +76,8 @@ struct ShareView: View {
                                 saveSection(for: url)
                             }
                         } else {
+                            Text(L("No URL found"))
+                                .font(.headline)
                             Text(L("Try sharing a link from your browser or video app."))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -98,10 +94,22 @@ struct ShareView: View {
                 }
                 .padding()
             }
-            .navigationTitle("Brief4you")
             .navigationBarTitleDisplayMode(.inline)
             .environment(\.locale, AppLanguage.current.locale)
+            .toolbarBackground(.white, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .sheet(isPresented: $showProjectsSheet) {
+                projectsSheetContent(currentSavedLink)
+            }
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(verbatim: "Brief4you")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(Theme.violet)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                        .background(.white, in: Capsule())
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if isFinishing {
                         ProgressView()
@@ -505,7 +513,7 @@ struct ShareView: View {
                 WaitingView(title: L("Saving…"), detail: L("The server may take up to a minute to wake up."))
             }
             podcastQueueSection(nil)
-            projectsSection(nil)
+            addToProjectButton(nil)
         case .reanalyzing:
             WaitingView(title: L("Analyzing video…"), detail: L("This usually takes 5–15 seconds."))
         case .saved(let link, let isNew):
@@ -537,28 +545,43 @@ struct ShareView: View {
 
     @ViewBuilder
     private func savedView(_ link: SavedLink?, isNew: Bool) -> some View {
-        VStack(spacing: 16) {
-            VStack(spacing: 6) {
-                if isAnalyzingInBackground {
-                    WaitingView(
-                        title: L("AI analysis in progress…"),
-                        detail: L("You can select projects, add to podcasts to be created, and tap Done without waiting.")
-                    )
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-                    .accessibilityIdentifier("aiAnalysisOngoingBanner")
-                } else if link?.analysisStatus != .error {
-                    // On analysis errors the warning below already says the link was saved.
-                    Label(isNew ? L("Saved ✓") : L("Already in your library ✓"), systemImage: "checkmark.circle.fill")
-                        .font(.headline)
-                        .foregroundStyle(.green)
-                }
-                if let title = link?.title, !title.isEmpty {
+        let isYT = content?.url?.isYouTube ?? (link?.isVideo ?? false)
+        VStack(alignment: .leading, spacing: 14) {
+            if isAnalyzingInBackground {
+                WaitingView(
+                    title: L("AI analysis in progress…"),
+                    detail: L("You can select projects, add to podcasts to be created, and tap Done without waiting.")
+                )
+                .padding()
+                .frame(maxWidth: .infinity)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityIdentifier("aiAnalysisOngoingBanner")
+            } else if let title = link?.title, !title.isEmpty {
+                HStack(alignment: .top, spacing: 10) {
+                    if isYT || link?.isVideo == true {
+                        YouTubeLogoBadge()
+                            .padding(.top, 2)
+                    } else {
+                        Image(systemName: "globe")
+                            .font(.title3)
+                            .foregroundStyle(Theme.accent)
+                            .padding(.top, 1)
+                    }
                     Text(title)
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(Theme.text)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("sharedVideoTitle")
+            }
+
+            if !isAnalyzingInBackground && link?.analysisStatus != .error {
+                Badge(
+                    text: isNew ? L("Saved ✓") : L("Already in your library ✓"),
+                    kind: .success
+                )
             }
 
             // Offer a direct button to open the video in Brief4you with chapters & summary ready.
@@ -575,9 +598,9 @@ struct ShareView: View {
                     }
                 } label: {
                     Label(L("Open in Brief4you to watch & chat"), systemImage: "play.circle.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
@@ -585,8 +608,8 @@ struct ShareView: View {
             }
 
             if let link {
+                addToProjectButton(link)
                 podcastQueueSection(link)
-                projectsSection(link)
             }
 
             if let link, !link.isVideo, let pageURL = content?.url, pageURL.isWebURL {
@@ -670,76 +693,137 @@ struct ShareView: View {
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    /// "Add to projects": tick one or more projects (or none). Projects the video is already in
-    /// stay ticked and can't be unticked here.
+    /// Compact "Add to project" button that opens the project picker sheet.
     @ViewBuilder
-    private func projectsSection(_ link: SavedLink?) -> some View {
+    private func addToProjectButton(_ link: SavedLink?) -> some View {
         let locked = Set(link?.projectIDs ?? []).union(addedProjects)
-        let toAdd = selectedProjects.subtracting(locked)
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L("Add to projects"))
-                .font(.headline)
-            if let projects {
-                if projects.isEmpty {
-                    Text(L("You have no projects yet. Create one to group videos and get a combined summary."))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ProjectChecklist(
-                        projects: projects,
-                        selection: $selectedProjects,
-                        locked: locked,
-                        isDisabled: isUpdatingProjects
-                    )
-                }
-                NewProjectField(name: $newProjectName, isBusy: isUpdatingProjects) { name in
-                    await createProject(name)
-                }
-                if let projectsError {
-                    Text(projectsError)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("projectsErrorText")
-                }
-                if let projectsMessage {
-                    Label(projectsMessage, systemImage: "checkmark.circle.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.green)
-                }
-                if link == nil {
-                    Text(L("You can pick projects now: add them once the video is saved."))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                if !toAdd.isEmpty || link == nil {
-                    Button {
-                        if let link { Task { await addToProjects(link) } }
-                    } label: {
-                        if isUpdatingProjects {
-                            ProgressView()
-                        } else {
-                            Text(toAdd.count <= 1 ? L("Add to project") : L("Add to \(toAdd.count) projects"))
-                        }
+        let pending = selectedProjects.subtracting(locked)
+        let count = locked.count + pending.count
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                showProjectsSheet = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.subheadline.weight(.semibold))
+                    Text(L("Add to project"))
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.accentInk)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .background(Theme.accentSoft, in: Capsule())
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(link == nil || toAdd.isEmpty || isUpdatingProjects)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("addToProjectsButton")
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 }
-            } else if let projectsLoadError {
-                Text(projectsLoadError)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("openProjectsSheetButton")
+
+            if let projectsMessage {
+                Label(projectsMessage, systemImage: "checkmark.circle.fill")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Button(L("Retry")) { Task { await loadProjects() } }
-                    .buttonStyle(.bordered)
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(.green)
+                    .padding(.horizontal, 4)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var currentSavedLink: SavedLink? {
+        if case .saved(let link, _) = saveState {
+            return link
+        }
+        return nil
+    }
+
+    /// Sheet containing the project checklist and "Create project" field.
+    @ViewBuilder
+    private func projectsSheetContent(_ link: SavedLink?) -> some View {
+        let locked = Set(link?.projectIDs ?? []).union(addedProjects)
+        let toAdd = selectedProjects.subtracting(locked)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if let projects {
+                        if projects.isEmpty {
+                            Text(L("You have no projects yet. Create one to group videos and get a combined summary."))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ProjectChecklist(
+                                projects: projects,
+                                selection: $selectedProjects,
+                                locked: locked,
+                                isDisabled: isUpdatingProjects
+                            )
+                        }
+                        NewProjectField(name: $newProjectName, isBusy: isUpdatingProjects) { name in
+                            await createProject(name)
+                        }
+                        if let projectsError {
+                            Text(projectsError)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                                .accessibilityIdentifier("projectsErrorText")
+                        }
+                        if let projectsMessage {
+                            Label(projectsMessage, systemImage: "checkmark.circle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(.green)
+                        }
+                        if link == nil {
+                            Text(L("You can pick projects now: add them once the video is saved."))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        if !toAdd.isEmpty || link == nil {
+                            Button {
+                                if let link { Task { await addToProjects(link) } }
+                            } label: {
+                                if isUpdatingProjects {
+                                    ProgressView()
+                                } else {
+                                    Text(toAdd.count <= 1 ? L("Add to project") : L("Add to \(toAdd.count) projects"))
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(Theme.accent)
+                            .disabled(link == nil || toAdd.isEmpty || isUpdatingProjects)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("addToProjectsButton")
+                        }
+                    } else if let projectsLoadError {
+                        Text(projectsLoadError)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Button(L("Retry")) { Task { await loadProjects() } }
+                            .buttonStyle(.bordered)
+                    } else {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(L("Add to projects"))
+            .navigationBarTitleDisplayMode(.inline)
+            .environment(\.locale, AppLanguage.current.locale)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Done")) { showProjectsSheet = false }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 
     @ViewBuilder
@@ -944,6 +1028,22 @@ nonisolated enum SharedContentReader {
     static func preview(_ text: String) -> String {
         let flat = text.replacingOccurrences(of: "\n", with: " ")
         return flat.count > 200 ? String(flat.prefix(200)) + "…" : flat
+    }
+}
+
+/// Compact YouTube play-button badge shown to the left of the video title.
+private struct YouTubeLogoBadge: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(Color(hex: 0xFF0000))
+                .frame(width: 30, height: 21)
+            Image(systemName: "play.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .offset(x: 0.75)
+        }
+        .accessibilityLabel("YouTube")
     }
 }
 

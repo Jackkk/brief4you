@@ -31,8 +31,8 @@ The whole interface, including the share sheet, follows the language chosen in *
 2. **Set your Team on both targets.** In the project navigator, select the blue *Brief4you* project:
    - Under **Targets → Brief4you → Signing & Capabilities**, choose your **Team**.
    - Do the same for **Targets → ShareExtension**.
-   - If Xcode reports that the bundle identifier is taken, change `com.example999` to something unique, such as `com.yourname`. Use the same prefix on both targets, so the extension's ID stays `<app id>.ShareExtension`.
-3. **App Group (shared login).** Both targets have the **App Groups** capability with `group.com.example999.MyTestApp`. It lets the share extension use the login of the app. If you changed the bundle prefix, rename the group the same way:
+   - If Xcode reports that the bundle identifier is taken, change `com.brief4you` to something unique, such as `com.yourname`. Use the same prefix on both targets, so the extension's ID stays `<app id>.ShareExtension`.
+3. **App Group (shared login).** Both targets have the **App Groups** capability with `group.com.brief4you.app`. It lets the share extension use the login of the app. If you changed the bundle prefix, rename the group the same way:
    - in both `.entitlements` files;
    - in `Shared/AppGroup.swift` (`AppGroup.id`).
 

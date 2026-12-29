@@ -26,7 +26,7 @@ trap 'kill $MOCK 2>/dev/null' EXIT
 for _ in $(seq 30); do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.5; done
 
 # Fresh state: no app, no saved sign-in token.
-for id in com.example999.MyTestApp com.example999.MyTestApp.ShareHost; do xcrun simctl uninstall "$DEVICE" "$id" || true; done
+for id in com.brief4you.app com.brief4you.app.ShareHost; do xcrun simctl uninstall "$DEVICE" "$id" || true; done
 xcrun simctl keychain "$DEVICE" reset
 
 STATUS=0
