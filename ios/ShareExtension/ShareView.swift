@@ -502,20 +502,30 @@ struct ShareView: View {
             if url.isYouTube {
                 WaitingView(
                     title: L("AI analysis in progress…"),
-                    detail: L("You can select projects, add to podcasts to be created, and tap Done without waiting.")
+                    detail: L("You can select projects, add to podcasts to be created, and tap Done without waiting."),
+                    steps: ArtisanStep.analysis(isPDF: false, isYouTube: true)
                 )
             } else if url.isWebURL {
                 WaitingView(
                     title: L("Analyzing webpage…"),
-                    detail: L("Reading the article and creating a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up.")
+                    detail: L("Reading the article and creating a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up."),
+                    steps: ArtisanStep.analysis(isPDF: false, isYouTube: false)
                 )
             } else {
-                WaitingView(title: L("Saving…"), detail: L("The server may take up to a minute to wake up."))
+                WaitingView(
+                    title: L("Saving…"),
+                    detail: L("The server may take up to a minute to wake up."),
+                    steps: ArtisanStep.analysis(isPDF: true, isYouTube: false)
+                )
             }
             podcastQueueSection(nil)
             addToProjectButton(nil)
         case .reanalyzing:
-            WaitingView(title: L("Analyzing video…"), detail: L("This usually takes 5–15 seconds."))
+            WaitingView(
+                title: L("Analyzing video…"),
+                detail: L("This usually takes 5–15 seconds."),
+                steps: ArtisanStep.analysis(isPDF: false, isYouTube: url.isYouTube)
+            )
         case .saved(let link, let isNew):
             savedView(link, isNew: isNew)
         case .signedOut:
@@ -1051,23 +1061,29 @@ private struct YouTubeLogoBadge: View {
 private struct WaitingView: View {
     let title: String
     let detail: String
+    var steps: [ArtisanStep]? = nil
     @State private var start = Date.now
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                ProgressView()
+        VStack(spacing: 10) {
+            if let steps, !steps.isEmpty {
+                ArtisanProgressView(steps: steps, size: 42)
+            }
+            HStack(spacing: 8) {
+                if steps == nil || steps?.isEmpty == true {
+                    ProgressView()
+                }
                 Text(title)
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
                 TimelineView(.periodic(from: start, by: 1)) { context in
                     Text(verbatim: "\(Int(context.date.timeIntervalSince(start))) s")
-                        .font(.subheadline)
+                        .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
             Text(detail)
-                .font(.subheadline)
+                .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }

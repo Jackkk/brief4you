@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, chaptersApi } from "../api";
 import type { Chapters, Link } from "../types";
 import { useI18n } from "../i18n";
+import { VioletArtisan } from "./MicroDelight";
 
 export const formatTime = (total: number) => {
   const s = Math.max(0, Math.floor(total));
@@ -106,9 +107,14 @@ export default function ChapterPanel({
     </div>
   );
   const body = working ? (
-      <p className="muted analysis-loading">
-        <span className="spinner" aria-hidden /> {t("chaptersWorking")}
-      </p>
+      <div className="analysis-loading">
+        <div className="artisan-progress compact">
+          <VioletArtisan work="carving" size={38} />
+          <div className="artisan-progress-copy">
+            <span className="artisan-step-label">{t("chaptersWorking")}</span>
+          </div>
+        </div>
+      </div>
     ) : failure || data?.status === "error" ? (
       <div className="analysis-row">
         <span className="error analysis-error" role="alert">{failure ?? data?.message}</span>
