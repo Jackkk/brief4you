@@ -59,7 +59,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 ### Backend (`backend/app`)
 - `main.py` — FastAPI app, lifecycle, CORS, static serving, health/version endpoints.
 - `auth.py`, `auth_routes.py` — Neon JWT verification, app tokens, PKCE mobile/extension auth, `DELETE /api/me`.
-- `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py`, `events.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages, live SSE sync hub.
+- `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py`, `stats_routes.py`, `events.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages, canonical Time Reclaimed stats, live SSE sync hub.
 - `feed_discovery.py`, `feed_service.py`, `feed_routes.py` — RSS/YouTube channel discovery & stream engine.
 - `podcast_routes.py`, `podcast_queue.py`, `podcast_worker.py`, `podcast_script.py`, `rss_routes.py`, `scheduler.py`, `tts.py`, `storage.py`, `budget.py` — Podcasts, private feed XML, scheduler, TTS, storage, budget.
 - `admin_routes.py`, `admin_settings.py`, `usage.py` — Role management, cost metering, pricing overrides, and per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`).
@@ -67,14 +67,14 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - `models.py`, `schemas.py`, `migrations.py`, `database.py` — See [`database.md`](./database.md).
 
 ### Web & Chrome (`web/`)
-- `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/styles.css`
-- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `TextsAdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`, `AboutModal.tsx`.
+- `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/timeReclaimed.ts`, `src/styles.css`
+- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `TextsAdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`, `AboutModal.tsx`, `MicroDelight.tsx`, `TimeReclaimedBadge.tsx`, `InsightCardModal.tsx`.
 - `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
 
 ### iPhone (`ios/`)
-- `Brief4you/Views/` — `MainView.swift` (native bottom `TabView`), `LibraryView.swift`, `RssViews.swift`, `ProjectsView.swift`, `PodcastView.swift`, `VideoPlayerScreen.swift`, `PDFViewerScreen.swift`, `ChatSheet.swift`, `ProfileView.swift`, `SignInView.swift`.
-- `Shared/` — `LinksAPI.swift`, `Models.swift`, `Theme.swift`, `AppGroup.swift` (includes `TextOverrides` ETag cache used by `L(...)`).
-- `ShareExtension/` — `ShareView.swift`, `ShareViewController.swift`.
+- `Brief4you/Views/` — `MainView.swift` (native bottom `TabView`), `LibraryView.swift` (includes zero-prompt clipboard banner + `brief4you://add` deep-link flow), `RssViews.swift`, `ProjectsView.swift`, `PodcastView.swift`, `VideoPlayerScreen.swift`, `PDFViewerScreen.swift`, `ChatSheet.swift`, `ProfileView.swift` (includes Back Tap / Action Button shortcut guide), `SignInView.swift`, `TimeReclaimedView.swift`, `InsightCardView.swift`.
+- `Shared/` — `LinksAPI.swift`, `Models.swift`, `Theme.swift`, `AppGroup.swift` (includes `TextOverrides` ETag cache used by `L(...)` with async-safe `withLock`), `MicroDelightViews.swift` (shared animated violet artisan & spark burst views).
+- `ShareExtension/` — `ShareView.swift`, `ShareViewController.swift` (opaque `.systemBackground` sheet), `BrandWordmark.png`.
 
 ## 5. API Surface Map
 
@@ -82,7 +82,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 |---|---|
 | Health / Version / Config | `GET /health`, `GET /api/version`, `GET /api/config`, `GET /api/demo-brief`, `GET /api/events` (SSE live sync) |
 | Auth & Profile | `POST /api/auth/session`, `/api/auth/mobile/authorize`, `/api/auth/mobile/token`, `/api/auth/logout`, `GET/PATCH/DELETE /api/me` |
-| Library & Analysis | `GET/POST /api/links`, `GET /api/links/lookup?url=`, `GET/PUT/DELETE /api/links/{id}`, `POST /api/links/{id}/analyze`, `/chapters`, `/chat`, `/share` |
+| Library & Analysis | `GET/POST /api/links`, `GET /api/links/lookup?url=`, `GET/PUT/DELETE /api/links/{id}`, `POST /api/links/{id}/analyze`, `/chapters`, `/chat`, `/share`, `GET /api/stats/time-reclaimed` |
 | PDFs | `POST /api/documents`, `POST /api/documents/from-url`, `GET /api/links/{id}/document` |
 | Feeds & Inbox | `/api/rss-feeds...`, `GET /api/rss-posts...`, `GET/POST /api/messages...` |
 | Projects | `/api/projects...` (CRUD, membership, combined summary) |

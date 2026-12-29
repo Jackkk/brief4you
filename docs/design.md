@@ -75,11 +75,16 @@ To avoid pill clutter above library content, separate **Actions & Search** from 
 
 | Aspect | Web App (`web/src`) | Chrome Extension (`web/extension`) | iOS App (`ios/`) |
 |---|---|---|---|
-| **Header** | Solid violet bar + white long `Brief4you` wordmark | Slim solid violet bar + white long wordmark | Clean light native header + short white-`B`-on-violet `BrandMark` |
-| **Layout** | Responsive desktop (`max-width: 1160px`), sticky violet header, 2-tier library toolbar | Narrow **320–420px** vertical side panel | Native bottom `TabView` (`Library · Feeds · Projects · Podcasts`) + docked `PlayerBar` |
+| **Header** | Solid violet bar + white long `Brief4you` wordmark | Minimal light header with `logo-wordmark-violet.png` (Chrome owns top title bar); Sign out in footer nav | Clean light native header + long violet `BrandWordmark` (also in `SignInView` & `ShareExtension`) |
+| **Layout** | Responsive desktop (`max-width: 1160px`), sticky violet header, 2-tier library toolbar + right-aligned `TimeReclaimedBadge` | Narrow **320–420px** vertical side panel | Native bottom `TabView` (`Library · Feeds · Projects · Podcasts`) + docked `PlayerBar` + single-line `TimeReclaimedBadge` in filter strip |
 | **Tokens** | `:root` CSS vars + `@media (prefers-color-scheme: dark)` in `styles.css` | Inherits `styles.css` tokens in `ext.css` | `Shared/Theme.swift` + `AccentColor` matching `design-tokens.json` |
-| **Capture** | Unified `+ Add source` modal (auto-detects type) | Context-smart 1-CTA card + collapsed `More options` | Share Extension (no debug dumps) + in-app add |
+| **Capture** | Unified `+ Add source` modal (auto-detects type) | Context-smart 1-CTA card + duration contrast chip (`8m → ~2m brief`) + unified artisan progress + collapsed `More options` | Share Extension (opaque `.systemBackground`, `BrandWordmark`, unified artisan) + zero-prompt clipboard banner (`Lien copié · Analyser` with shimmer/glow/haptic) + `brief4you://add` |
 | **Icons** | Rounded-cap stroke SVG (`1.75–2px`) | Same SVG icon set | Valid **SF Symbols** (never AI sparkle icons) |
+
+### Tiered Micro-Delight & Sharing Surfaces
+- **Violet Artisan (`MicroDelight.tsx` / `Shared/MicroDelightViews.swift`):** Compact animated violet character matched to each stage (`digging`, `distilling`, `carving`, `writing`, `recording`, `assembling`). Never stack duplicate spinners beside the artisan card.
+- **Spark Bursts:** Subtle violet shimmer + small spark ring on routine brief completion; celebratory multi-color burst (+ success haptic on iOS) on completed podcasts, project syntheses, and Time Reclaimed milestones. Always disabled under `prefers-reduced-motion` / `accessibilityReduceMotion`.
+- **1-Tap Insight Card Studio:** Triggered dynamically from any `analysis.sections` item (future-proof for new prompts). Defaults to **Brand Violet + `16:9` (X)** with `1:1` (LinkedIn) and `4:5` (Mobile) layouts, 4 themes, editable text, and subtle footer **`Inspired by: <source> · Briefed with Brief4you`**.
 
 ---
 
