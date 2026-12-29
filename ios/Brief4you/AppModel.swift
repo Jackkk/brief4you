@@ -14,6 +14,8 @@ final class AppModel {
     private(set) var phase: Phase = .loading
     private(set) var me: Me?
     private(set) var language: AppLanguage = AppLanguage.current
+    /// Incremented when live UI text overrides update so SwiftUI views re-render in place.
+    private(set) var textsRevision = 0
     private(set) var isSigningIn = false
     /// Shown on the sign-in screen (failed sign-in, or session expired).
     var signInMessage: String?
@@ -142,6 +144,13 @@ final class AppModel {
         eventStream.stop()
     }
 
+    func refreshTexts() async {
+        guard let url = URL(string: Config.baseURL) else { return }
+        if await TextOverrides.refresh(baseURL: url) {
+            textsRevision += 1
+        }
+    }
+
     func syncOnForeground(activePage: MainView.Page, force: Bool = false) async {
         guard phase == .signedIn else { return }
         let shareSavedAfterLastSync: Bool = {
@@ -151,6 +160,7 @@ final class AppModel {
         let cooldownElapsed = Date().timeIntervalSince(lastForegroundSync) >= 15
         guard force || shareSavedAfterLastSync || cooldownElapsed else { return }
         lastForegroundSync = Date()
+        await refreshTexts()
 
         switch activePage {
         case .links:
@@ -202,6 +212,8 @@ final class AppModel {
                 runOnce("messages") { await self.rss.refreshMessages() }
             case "me":
                 runOnce("me") { await self.refreshProfile() }
+            case "texts":
+                runOnce("texts") { await self.refreshTexts() }
             default:
                 break
             }

@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { apiUrl } from "./api";
 
 export type Language = "en" | "fr";
 
@@ -593,6 +594,38 @@ const fr: Record<Key, string> = {
 
 const DICTIONARIES: Record<Language, Record<Key, string>> = { en, fr };
 const STORAGE = "linksLanguage";
+const OVERRIDES_CACHE_KEY = "brief4you_texts_cache_v1";
+
+type OverridesMap = Partial<Record<Language, Record<string, string>>>;
+
+interface CachedOverrides {
+  version: number;
+  etag: string | null;
+  overrides: OverridesMap;
+}
+
+function loadCachedOverrides(): CachedOverrides {
+  try {
+    const raw = localStorage.getItem(OVERRIDES_CACHE_KEY);
+    if (!raw) return { version: 0, etag: null, overrides: {} };
+    const parsed = JSON.parse(raw) as Partial<CachedOverrides>;
+    return {
+      version: typeof parsed.version === "number" ? parsed.version : 0,
+      etag: typeof parsed.etag === "string" ? parsed.etag : null,
+      overrides: parsed.overrides && typeof parsed.overrides === "object" ? parsed.overrides : {},
+    };
+  } catch {
+    return { version: 0, etag: null, overrides: {} };
+  }
+}
+
+function saveCachedOverrides(data: CachedOverrides) {
+  try {
+    localStorage.setItem(OVERRIDES_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 /** Before sign-in: the last language used in this browser, else the browser's language. */
 export function initialLanguage(): Language {
@@ -607,12 +640,14 @@ interface I18n {
   lang: Language;
   setLang: (lang: Language) => void;
   t: Translate;
+  refreshTexts: () => Promise<void>;
 }
 
 const I18nContext = createContext<I18n | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>(initialLanguage);
+  const [overrides, setOverrides] = useState<OverridesMap>(() => loadCachedOverrides().overrides);
 
   const setLang = useCallback((next: Language) => {
     localStorage.setItem(STORAGE, next);
@@ -620,13 +655,36 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setLangState(next);
   }, []);
 
+  const refreshTexts = useCallback(async () => {
+    try {
+      const cached = loadCachedOverrides();
+      const headers: Record<string, string> = {};
+      if (cached.etag) headers["If-None-Match"] = cached.etag;
+      const res = await fetch(apiUrl("/api/texts?platform=extension"), { headers });
+      if (res.status === 304 || !res.ok) return;
+      const data = (await res.json()) as { version: number; overrides: OverridesMap };
+      const etag = res.headers.get("etag");
+      const next: OverridesMap = data.overrides && typeof data.overrides === "object" ? data.overrides : {};
+      saveCachedOverrides({ version: data.version ?? 0, etag, overrides: next });
+      setOverrides(next);
+    } catch {
+      // Silent failure: keep cached overrides and bundled defaults.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshTexts();
+  }, [refreshTexts]);
+
   const t = useCallback<Translate>(
-    (key, vars) =>
-      Object.entries(vars ?? {}).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), DICTIONARIES[lang][key]),
-    [lang],
+    (key, vars) => {
+      const base = overrides[lang]?.[key] ?? DICTIONARIES[lang][key];
+      return Object.entries(vars ?? {}).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), base);
+    },
+    [lang, overrides],
   );
 
-  return <I18nContext.Provider value={{ lang, setLang, t }}>{children}</I18nContext.Provider>;
+  return <I18nContext.Provider value={{ lang, setLang, t, refreshTexts }}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n(): I18n {

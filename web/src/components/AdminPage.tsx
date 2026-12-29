@@ -3,14 +3,16 @@ import { adminApi } from "../api";
 import { useI18n } from "../i18n";
 import type { AdminDashboard, AdminUser, ChatModelsConfig, DashboardPeriod, Me, OwnerSettings, PlanTier, PricingConfig, RssPolicies } from "../types";
 import PromptsPage from "./PromptsPage";
+import TextsAdminPage from "./TextsAdminPage";
 
 interface Props {
   me: Me;
   onError: (err: unknown) => void;
   onMeChanged?: () => Promise<unknown> | void;
+  textsRefreshKey?: number;
 }
 
-type AdminTab = "dashboard" | "prompts" | "rss_plans" | "users" | "owner";
+type AdminTab = "dashboard" | "prompts" | "texts" | "rss_plans" | "users" | "owner";
 
 const fmtUsd = (val?: number | null) => (val == null ? "—" : `$${val.toFixed(4)}`);
 const fmtShortUsd = (val?: number | null) => (val == null ? "—" : val >= 1 ? `$${val.toFixed(2)}` : `$${val.toFixed(4)}`);
@@ -938,7 +940,7 @@ function ChatModelsCard({ onError }: { onError: (err: unknown) => void }) {
   );
 }
 
-export default function AdminPage({ me, onError, onMeChanged }: Props) {
+export default function AdminPage({ me, onError, onMeChanged, textsRefreshKey = 0 }: Props) {
   const { lang } = useI18n();
   const fr = lang === "fr";
   const isOwner = !!me.is_owner;
@@ -947,6 +949,7 @@ export default function AdminPage({ me, onError, onMeChanged }: Props) {
   const tabs: [AdminTab, string][] = [
     ["dashboard", fr ? "Tableau de bord" : "Dashboard"],
     ["prompts", fr ? "Prompts & réglages" : "Prompts & settings"],
+    ["texts", fr ? "Textes" : "Texts"],
     ["rss_plans", fr ? "RSS & offres" : "RSS & plans"],
     ["users", fr ? "Utilisateurs & rôles" : "Users & roles"],
     ...(isOwner ? ([["owner", fr ? "Propriétaire & tarifs" : "Owner & pricing"]] as [AdminTab, string][]) : []),
@@ -985,6 +988,7 @@ export default function AdminPage({ me, onError, onMeChanged }: Props) {
 
       {tab === "dashboard" && <DashboardView onError={onError} />}
       {tab === "prompts" && <PromptsPage onError={onError} />}
+      {tab === "texts" && <TextsAdminPage onError={onError} refreshKey={textsRefreshKey} />}
       {tab === "rss_plans" && (
         <>
           <RssPoliciesView onError={onError} />

@@ -1,0 +1,5192 @@
+[
+  {
+    "key": "appTitle",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Brief4you",
+    "fr": "Brief4you"
+  },
+  {
+    "key": "extTagline",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Summaries, chapters and podcasts from the YouTube videos and PDFs you open.",
+    "fr": "Résumés, chapitres et podcasts des vidéos YouTube et PDF que vous ouvrez."
+  },
+  {
+    "key": "extSignIn",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Sign in to Brief4you",
+    "fr": "Se connecter à Brief4you"
+  },
+  {
+    "key": "extSignInFailed",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Sign-in did not finish. Please try again.",
+    "fr": "La connexion n'a pas abouti. Réessayez."
+  },
+  {
+    "key": "extSaving",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Saving to Brief4you…",
+    "fr": "Enregistrement dans Brief4you…"
+  },
+  {
+    "key": "extAnalysingPdf",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Reading the PDF and asking Gemini…",
+    "fr": "Lecture du PDF et analyse par Gemini…"
+  },
+  {
+    "key": "extSaved",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Saved to Brief4you",
+    "fr": "Enregistré dans Brief4you"
+  },
+  {
+    "key": "extSavedToast",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Saved to your library.",
+    "fr": "Ajouté à votre bibliothèque."
+  },
+  {
+    "key": "extProjects",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Projects",
+    "fr": "Projets"
+  },
+  {
+    "key": "extNoProjects",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "No project yet.",
+    "fr": "Aucun projet pour l'instant."
+  },
+  {
+    "key": "extNewProject",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "+ Project",
+    "fr": "+ Projet"
+  },
+  {
+    "key": "extCreatePodcast",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Create podcast",
+    "fr": "Créer un podcast"
+  },
+  {
+    "key": "extHidePodcast",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Hide podcast options",
+    "fr": "Masquer les options du podcast"
+  },
+  {
+    "key": "extOtherPage",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Open a YouTube video or a PDF: its summary appears here.",
+    "fr": "Ouvrez une vidéo YouTube ou un PDF : son résumé s'affiche ici."
+  },
+  {
+    "key": "extChromePage",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Brief4you can't read this browser page.",
+    "fr": "Brief4you ne peut pas lire cette page du navigateur."
+  },
+  {
+    "key": "extImportPdf",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Import a PDF from my computer",
+    "fr": "Importer un PDF depuis mon ordinateur"
+  },
+  {
+    "key": "extImporting",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Importing the PDF…",
+    "fr": "Import du PDF…"
+  },
+  {
+    "key": "extLocalPdf",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "This PDF is on your computer. Choose it below to import it.",
+    "fr": "Ce PDF est sur votre ordinateur. Choisissez-le ci-dessous pour l'importer."
+  },
+  {
+    "key": "extRecent",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Recently added",
+    "fr": "Ajoutés récemment"
+  },
+  {
+    "key": "extLibrary",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Open my library",
+    "fr": "Ouvrir ma bibliothèque"
+  },
+  {
+    "key": "extStatusReady",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Ready",
+    "fr": "Prêt"
+  },
+  {
+    "key": "extStatusAnalysing",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Analysing",
+    "fr": "Analyse en cours"
+  },
+  {
+    "key": "extStatusError",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Error",
+    "fr": "Erreur"
+  },
+  {
+    "key": "extStatusSaved",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Saved",
+    "fr": "Enregistré"
+  },
+  {
+    "key": "extLoginPdfTitle",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "This PDF needs your login",
+    "fr": "Ce PDF demande votre connexion"
+  },
+  {
+    "key": "extLoginPdfText",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "The Brief4you server can't open it: {site} asks for a login. If you agree, the extension downloads it once with your browser session on that site and uploads it privately to your library. Chrome may first ask you to allow access to this site.",
+    "fr": "Le serveur Brief4you ne peut pas l'ouvrir : {site} demande une connexion. Si vous êtes d'accord, l'extension le télécharge une fois avec votre session de navigateur sur ce site et l'envoie en privé dans votre bibliothèque. Chrome peut d'abord vous demander d'autoriser l'accès à ce site."
+  },
+  {
+    "key": "extLoginPdfConfirm",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Download with my session and import",
+    "fr": "Télécharger avec ma session et importer"
+  },
+  {
+    "key": "extAccessRefused",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Access to {site} was not allowed, so nothing was imported.",
+    "fr": "L'accès à {site} n'a pas été autorisé : rien n'a été importé."
+  },
+  {
+    "key": "extNotPdf",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "The downloaded file is not a PDF ({type}).",
+    "fr": "Le fichier téléchargé n'est pas un PDF ({type})."
+  },
+  {
+    "key": "extDownloadFailed",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "The PDF could not be downloaded with your session (HTTP {status}).",
+    "fr": "Le PDF n'a pas pu être téléchargé avec votre session (HTTP {status})."
+  },
+  {
+    "key": "extVersion",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Extension",
+    "fr": "Extension"
+  },
+  {
+    "key": "extPodcastStarting",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Podcast started",
+    "fr": "Podcast lancé"
+  },
+  {
+    "key": "extLoadingPage",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Looking at this page…",
+    "fr": "Lecture de cette page…"
+  },
+  {
+    "key": "extOpenLabel",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "Open in Brief4you",
+    "fr": "Ouvrir dans Brief4you"
+  },
+  {
+    "key": "extTooBig",
+    "platform": "extension",
+    "screen": "sidepanel",
+    "en": "This PDF is too large to be downloaded here.",
+    "fr": "Ce PDF est trop volumineux pour être téléchargé ici."
+  },
+  {
+    "key": "queueAdd",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "+ Add to podcast",
+    "fr": "+ Ajouter au podcast"
+  },
+  {
+    "key": "queueAdded",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "In podcast",
+    "fr": "Dans le podcast"
+  },
+  {
+    "key": "queueRemoveItem",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "Remove {title} from the podcast list",
+    "fr": "Retirer {title} de la liste podcast"
+  },
+  {
+    "key": "queueTitle",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "My podcast list",
+    "fr": "Ma liste podcast"
+  },
+  {
+    "key": "queueHelp",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "Items you picked from any project with “Add to podcast list” (here or in the Chrome extension). They are ticked when you open this page and leave the list once their podcast is created.",
+    "fr": "Les éléments choisis dans n'importe quel projet avec « Ajouter à la liste podcast » (ici ou dans l'extension Chrome). Ils sont cochés à l'ouverture de cette page et quittent la liste une fois leur podcast créé."
+  },
+  {
+    "key": "queueCount",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "{count} picked",
+    "fr": "{count} choisi(s)"
+  },
+  {
+    "key": "queueOpen",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "Create a podcast from my list",
+    "fr": "Créer un podcast avec ma liste"
+  },
+  {
+    "key": "queueEmpty",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "Your podcast list is empty. Use “Add to podcast list” in the library or in the Chrome extension.",
+    "fr": "Votre liste podcast est vide. Utilisez « Ajouter à la liste podcast » dans la bibliothèque ou dans l'extension Chrome."
+  },
+  {
+    "key": "queueClear",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "Empty the list",
+    "fr": "Vider la liste"
+  },
+  {
+    "key": "queueFromProjects",
+    "platform": "shared",
+    "screen": "podcast_queue",
+    "en": "Or choose a project",
+    "fr": "Ou choisissez un projet"
+  },
+  {
+    "key": "extTextsTitle",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Chrome extension texts",
+    "fr": "Textes de l'extension Chrome"
+  },
+  {
+    "key": "extTextsIntro",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Shown in the Brief4you Chrome extension right after a podcast is launched, followed by a link that opens Brief4you.",
+    "fr": "Affichés dans l'extension Chrome Brief4you juste après le lancement d'un podcast, suivis d'un lien qui ouvre Brief4you."
+  },
+  {
+    "key": "extStartedText",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Sentence after a podcast is launched",
+    "fr": "Phrase après le lancement d'un podcast"
+  },
+  {
+    "key": "extLinkLabel",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Link text",
+    "fr": "Texte du lien"
+  },
+  {
+    "key": "extPreview",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Preview",
+    "fr": "Aperçu"
+  },
+  {
+    "key": "extEmptyNote",
+    "platform": "web",
+    "screen": "admin",
+    "en": "An empty field goes back to the default text.",
+    "fr": "Un champ vide revient au texte par défaut."
+  },
+  {
+    "key": "confirmResetExtTexts",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Restore the default extension texts?",
+    "fr": "Rétablir les textes par défaut de l'extension ?"
+  },
+  {
+    "key": "chaptersTranslated",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "titles translated",
+    "fr": "titres traduits"
+  },
+  {
+    "key": "privacyPolicy",
+    "platform": "web",
+    "screen": "about",
+    "en": "Privacy policy",
+    "fr": "Politique de confidentialité"
+  },
+  {
+    "key": "termsOfUse",
+    "platform": "web",
+    "screen": "about",
+    "en": "Terms of use",
+    "fr": "Conditions d'utilisation"
+  },
+  {
+    "key": "versionWebsite",
+    "platform": "web",
+    "screen": "about",
+    "en": "Website",
+    "fr": "Site web"
+  },
+  {
+    "key": "versionServer",
+    "platform": "web",
+    "screen": "about",
+    "en": "Server",
+    "fr": "Serveur"
+  },
+  {
+    "key": "versionUnavailable",
+    "platform": "web",
+    "screen": "about",
+    "en": "version unavailable",
+    "fr": "version indisponible"
+  },
+  {
+    "key": "versionCommitUnknown",
+    "platform": "web",
+    "screen": "about",
+    "en": "commit unknown",
+    "fr": "commit inconnu"
+  },
+  {
+    "key": "versionLocalChanges",
+    "platform": "web",
+    "screen": "about",
+    "en": "(+ uncommitted changes)",
+    "fr": "(+ modifications non commitées)"
+  },
+  {
+    "key": "versionReload",
+    "platform": "web",
+    "screen": "about",
+    "en": "the website and the server differ: reload the page",
+    "fr": "le site et le serveur diffèrent : rechargez la page"
+  },
+  {
+    "key": "tabLinks",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Library",
+    "fr": "Bibliothèque"
+  },
+  {
+    "key": "tabPrompts",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Prompts",
+    "fr": "Prompts"
+  },
+  {
+    "key": "tabProfile",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Profile",
+    "fr": "Profil"
+  },
+  {
+    "key": "refresh",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Refresh",
+    "fr": "Actualiser"
+  },
+  {
+    "key": "loading",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Loading…",
+    "fr": "Chargement…"
+  },
+  {
+    "key": "loadingSlow",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Loading… (the free server can take up to a minute to wake up)",
+    "fr": "Chargement… (le serveur gratuit peut mettre jusqu'à une minute à démarrer)"
+  },
+  {
+    "key": "signInIntro",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Save links and get an AI summary of YouTube videos.",
+    "fr": "Enregistrez des liens et obtenez un résumé IA des vidéos YouTube."
+  },
+  {
+    "key": "signInGoogle",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Continue with Google",
+    "fr": "Continuer avec Google"
+  },
+  {
+    "key": "signingIn",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Signing in…",
+    "fr": "Connexion…"
+  },
+  {
+    "key": "signInNotConfigured",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Sign-in is not configured on the server yet (NEON_AUTH_URL).",
+    "fr": "La connexion n'est pas encore configurée sur le serveur (NEON_AUTH_URL)."
+  },
+  {
+    "key": "sessionExpired",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Your session has expired. Please sign in again.",
+    "fr": "Votre session a expiré. Veuillez vous reconnecter."
+  },
+  {
+    "key": "signInFailed",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Sign-in failed. Please try again.",
+    "fr": "La connexion a échoué. Veuillez réessayer."
+  },
+  {
+    "key": "signOut",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Sign out",
+    "fr": "Se déconnecter"
+  },
+  {
+    "key": "mobileTitle",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Sign in to Brief4you",
+    "fr": "Connexion à Brief4you"
+  },
+  {
+    "key": "mobileContinue",
+    "platform": "web",
+    "screen": "auth",
+    "en": "Returning to the app…",
+    "fr": "Retour à l'application…"
+  },
+  {
+    "key": "mobileBadRequest",
+    "platform": "web",
+    "screen": "auth",
+    "en": "This sign-in link is invalid. Open Brief4you and try again.",
+    "fr": "Ce lien de connexion n'est pas valide. Ouvrez Brief4you et réessayez."
+  },
+  {
+    "key": "tryAgain",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Try again",
+    "fr": "Réessayer"
+  },
+  {
+    "key": "addLink",
+    "platform": "web",
+    "screen": "library",
+    "en": "Add link",
+    "fr": "Ajouter"
+  },
+  {
+    "key": "save",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Save",
+    "fr": "Enregistrer"
+  },
+  {
+    "key": "saving",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Saving…",
+    "fr": "Enregistrement…"
+  },
+  {
+    "key": "cancel",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Cancel",
+    "fr": "Annuler"
+  },
+  {
+    "key": "edit",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Edit",
+    "fr": "Modifier"
+  },
+  {
+    "key": "delete",
+    "platform": "shared",
+    "screen": "common",
+    "en": "Delete",
+    "fr": "Supprimer"
+  },
+  {
+    "key": "confirmDelete",
+    "platform": "web",
+    "screen": "library",
+    "en": "Remove this link from your library?\n\n{url}",
+    "fr": "Retirer ce lien de votre bibliothèque ?\n\n{url}"
+  },
+  {
+    "key": "urlPlaceholder",
+    "platform": "web",
+    "screen": "library",
+    "en": "https://…",
+    "fr": "https://…"
+  },
+  {
+    "key": "titlePlaceholder",
+    "platform": "web",
+    "screen": "library",
+    "en": "Title (optional)",
+    "fr": "Titre (facultatif)"
+  },
+  {
+    "key": "added",
+    "platform": "web",
+    "screen": "library",
+    "en": "Added {date}",
+    "fr": "Ajouté le {date}"
+  },
+  {
+    "key": "noLinks",
+    "platform": "web",
+    "screen": "library",
+    "en": "No links yet. Share a video from your phone, add a link or import a PDF above.",
+    "fr": "Aucun lien pour l'instant. Partagez une vidéo depuis votre téléphone, ajoutez un lien ou importez un PDF ci-dessus."
+  },
+  {
+    "key": "alreadySaved",
+    "platform": "web",
+    "screen": "library",
+    "en": "This video is already in your library: here is its analysis.",
+    "fr": "Cette vidéo est déjà dans votre bibliothèque : voici son analyse."
+  },
+  {
+    "key": "analysingNew",
+    "platform": "web",
+    "screen": "library",
+    "en": "Saving and analysing the video (transcript + Gemini)… this takes about 10 seconds.",
+    "fr": "Enregistrement et analyse de la vidéo (transcription + Gemini)… environ 10 secondes."
+  },
+  {
+    "key": "analysisTitle",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "My Brief",
+    "fr": "Mon Brief"
+  },
+  {
+    "key": "analysisFailed",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Analysis failed",
+    "fr": "Échec de l'analyse"
+  },
+  {
+    "key": "notAnalysed",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Not analysed",
+    "fr": "Non analysée"
+  },
+  {
+    "key": "analyze",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Analyze",
+    "fr": "Analyser"
+  },
+  {
+    "key": "reanalyze",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Re-analyze",
+    "fr": "Réanalyser"
+  },
+  {
+    "key": "retry",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Retry",
+    "fr": "Réessayer"
+  },
+  {
+    "key": "analysing",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Analysing…",
+    "fr": "Analyse…"
+  },
+  {
+    "key": "analysingWait",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Getting the transcript and asking Gemini… (about 10 s)",
+    "fr": "Récupération de la transcription et interrogation de Gemini… (environ 10 s)"
+  },
+  {
+    "key": "addPrompt",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Add prompt",
+    "fr": "Ajouter un prompt"
+  },
+  {
+    "key": "promptTitlePlaceholder",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Section title, e.g. Key quotes",
+    "fr": "Titre de la section, ex. Citations clés"
+  },
+  {
+    "key": "promptInstructionPlaceholder",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Instruction for Gemini, e.g. List the 3 most memorable quotes of the video.",
+    "fr": "Instruction pour Gemini, ex. Liste les 3 citations les plus marquantes de la vidéo."
+  },
+  {
+    "key": "noPrompts",
+    "platform": "web",
+    "screen": "admin",
+    "en": "No prompts yet. Add one above.",
+    "fr": "Aucun prompt. Ajoutez-en un ci-dessus."
+  },
+  {
+    "key": "enabled",
+    "platform": "web",
+    "screen": "general",
+    "en": "Enabled",
+    "fr": "Activé"
+  },
+  {
+    "key": "moveUp",
+    "platform": "web",
+    "screen": "general",
+    "en": "Move up",
+    "fr": "Monter"
+  },
+  {
+    "key": "moveDown",
+    "platform": "web",
+    "screen": "general",
+    "en": "Move down",
+    "fr": "Descendre"
+  },
+  {
+    "key": "profileLanguage",
+    "platform": "web",
+    "screen": "profile",
+    "en": "Language",
+    "fr": "Langue"
+  },
+  {
+    "key": "profileLanguageHelp",
+    "platform": "web",
+    "screen": "profile",
+    "en": "Language of this website and of new video analyses.",
+    "fr": "Langue de ce site et des nouvelles analyses de vidéos."
+  },
+  {
+    "key": "profileUsage",
+    "platform": "web",
+    "screen": "profile",
+    "en": "New analyses today: {count} of {limit}",
+    "fr": "Nouvelles analyses aujourd'hui : {count} sur {limit}"
+  },
+  {
+    "key": "profileUsageUnlimited",
+    "platform": "web",
+    "screen": "profile",
+    "en": "New analyses today: {count} (no limit)",
+    "fr": "Nouvelles analyses aujourd'hui : {count} (sans limite)"
+  },
+  {
+    "key": "profileUsageHelp",
+    "platform": "web",
+    "screen": "profile",
+    "en": "Videos already analysed for someone else are free and don't count.",
+    "fr": "Les vidéos déjà analysées pour quelqu'un d'autre sont gratuites et ne comptent pas."
+  },
+  {
+    "key": "admin",
+    "platform": "web",
+    "screen": "profile",
+    "en": "Admin",
+    "fr": "Admin"
+  },
+  {
+    "key": "tabProjects",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Projects",
+    "fr": "Projets"
+  },
+  {
+    "key": "projects",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Projects",
+    "fr": "Projets"
+  },
+  {
+    "key": "projectsIntro",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Group saved videos and PDFs into projects. An item can be in several projects. Each project can have an AI summary that combines its items' analyses.",
+    "fr": "Regroupez vos vidéos et PDF dans des projets. Un élément peut être dans plusieurs projets. Chaque projet peut avoir un résumé IA qui combine les analyses de ses éléments."
+  },
+  {
+    "key": "newProjectPlaceholder",
+    "platform": "web",
+    "screen": "projects",
+    "en": "New project name",
+    "fr": "Nom du nouveau projet"
+  },
+  {
+    "key": "createProject",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Create project",
+    "fr": "Créer le projet"
+  },
+  {
+    "key": "noProjects",
+    "platform": "web",
+    "screen": "projects",
+    "en": "No projects yet. Create one above, then add videos from your library.",
+    "fr": "Aucun projet pour l'instant. Créez-en un ci-dessus, puis ajoutez des vidéos de votre bibliothèque."
+  },
+  {
+    "key": "projectCounts",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Items: {count} · Analysed: {analysed}",
+    "fr": "Éléments : {count} · Analysés : {analysed}"
+  },
+  {
+    "key": "allProjects",
+    "platform": "web",
+    "screen": "projects",
+    "en": "← All projects",
+    "fr": "← Tous les projets"
+  },
+  {
+    "key": "rename",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Rename",
+    "fr": "Renommer"
+  },
+  {
+    "key": "projectEmpty",
+    "platform": "web",
+    "screen": "projects",
+    "en": "This project is empty. Add videos from your library below, or choose projects on a link in the Links tab.",
+    "fr": "Ce projet est vide. Ajoutez des vidéos de votre bibliothèque ci-dessous, ou choisissez des projets sur un lien dans l'onglet Liens."
+  },
+  {
+    "key": "removeFromProject",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Remove from project",
+    "fr": "Retirer du projet"
+  },
+  {
+    "key": "addFromLibrary",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Add videos or documents from your library",
+    "fr": "Ajouter des vidéos ou documents de votre bibliothèque"
+  },
+  {
+    "key": "addSelected",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Add selected",
+    "fr": "Ajouter la sélection"
+  },
+  {
+    "key": "libraryAllInProject",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Every link of your library is already in this project.",
+    "fr": "Tous les liens de votre bibliothèque sont déjà dans ce projet."
+  },
+  {
+    "key": "summaryTitle",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Project summary",
+    "fr": "Résumé du projet"
+  },
+  {
+    "key": "generateSummary",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Generate summary",
+    "fr": "Générer le résumé"
+  },
+  {
+    "key": "updateSummary",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Update summary",
+    "fr": "Mettre à jour le résumé"
+  },
+  {
+    "key": "generatingSummary",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Combining the analyses with Gemini… (about 10 s)",
+    "fr": "Gemini combine les analyses… (environ 10 s)"
+  },
+  {
+    "key": "lastRefresh",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Last refresh {date}",
+    "fr": "Dernière mise à jour le {date}"
+  },
+  {
+    "key": "summaryOutdated",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Outdated",
+    "fr": "Pas à jour"
+  },
+  {
+    "key": "summaryOutdatedHelp",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Videos or their analyses changed since this summary was written. Update it to include the changes.",
+    "fr": "Les vidéos ou leurs analyses ont changé depuis ce résumé. Mettez-le à jour pour inclure les changements."
+  },
+  {
+    "key": "summaryFailed",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Summary failed",
+    "fr": "Échec du résumé"
+  },
+  {
+    "key": "summaryNone",
+    "platform": "web",
+    "screen": "projects",
+    "en": "No summary yet. It combines the saved analyses of this project's videos.",
+    "fr": "Pas encore de résumé. Il combine les analyses enregistrées des vidéos de ce projet."
+  },
+  {
+    "key": "summaryBasedOn",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Analyses used: {count}",
+    "fr": "Analyses utilisées : {count}"
+  },
+  {
+    "key": "summaryTruncated",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Long analyses were shortened to fit.",
+    "fr": "Les analyses longues ont été raccourcies."
+  },
+  {
+    "key": "summaryNeedsAnalyses",
+    "platform": "web",
+    "screen": "projects",
+    "en": "No video or document in this project has an analysis yet, so there is nothing to summarise.",
+    "fr": "Aucune vidéo ni aucun document de ce projet n'a encore d'analyse : il n'y a rien à résumer."
+  },
+  {
+    "key": "summarySkipped",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Items without an analysis (skipped): {count}",
+    "fr": "Éléments sans analyse (ignorés) : {count}"
+  },
+  {
+    "key": "linkProjects",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Projects",
+    "fr": "Projets"
+  },
+  {
+    "key": "chooseProjects",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Projects for this link",
+    "fr": "Projets de ce lien"
+  },
+  {
+    "key": "addToProjects",
+    "platform": "web",
+    "screen": "projects",
+    "en": "Add to projects:",
+    "fr": "Ajouter aux projets :"
+  },
+  {
+    "key": "pdfImportTitle",
+    "platform": "web",
+    "screen": "general",
+    "en": "Import a PDF",
+    "fr": "Importer un PDF"
+  },
+  {
+    "key": "pdfImportToProject",
+    "platform": "web",
+    "screen": "general",
+    "en": "Import a PDF into this project",
+    "fr": "Importer un PDF dans ce projet"
+  },
+  {
+    "key": "pdfImportHelp",
+    "platform": "web",
+    "screen": "general",
+    "en": "From your device or a public web address. The file is kept privately: only you can open it and see its summary. Scanned pages are read by Gemini itself (no separate OCR).",
+    "fr": "Depuis votre appareil ou une adresse web publique. Le fichier est conservé en privé : vous seul pouvez l'ouvrir et voir son résumé. Les pages scannées sont lues par Gemini lui-même (pas d'OCR séparé)."
+  },
+  {
+    "key": "pdfChooseFile",
+    "platform": "web",
+    "screen": "general",
+    "en": "Choose a PDF file",
+    "fr": "Choisir un fichier PDF"
+  },
+  {
+    "key": "pdfNoFile",
+    "platform": "web",
+    "screen": "general",
+    "en": "No file chosen",
+    "fr": "Aucun fichier choisi"
+  },
+  {
+    "key": "pdfImportFile",
+    "platform": "web",
+    "screen": "general",
+    "en": "Import file",
+    "fr": "Importer le fichier"
+  },
+  {
+    "key": "pdfUrlLabel",
+    "platform": "web",
+    "screen": "general",
+    "en": "Address of a PDF",
+    "fr": "Adresse d'un PDF"
+  },
+  {
+    "key": "pdfUrlPlaceholder",
+    "platform": "web",
+    "screen": "general",
+    "en": "https://…/document.pdf",
+    "fr": "https://…/document.pdf"
+  },
+  {
+    "key": "pdfImportUrl",
+    "platform": "web",
+    "screen": "general",
+    "en": "Import from address",
+    "fr": "Importer depuis l'adresse"
+  },
+  {
+    "key": "pdfOnly",
+    "platform": "web",
+    "screen": "general",
+    "en": "Choose a PDF file.",
+    "fr": "Choisissez un fichier PDF."
+  },
+  {
+    "key": "pdfUploading",
+    "platform": "web",
+    "screen": "general",
+    "en": "Importing the PDF…",
+    "fr": "Import du PDF…"
+  },
+  {
+    "key": "pdfAlreadySaved",
+    "platform": "web",
+    "screen": "general",
+    "en": "You had already imported this PDF: here it is.",
+    "fr": "Vous aviez déjà importé ce PDF : le voici."
+  },
+  {
+    "key": "pdfAnalysingNew",
+    "platform": "web",
+    "screen": "general",
+    "en": "Gemini is summarising the document… up to a minute for long PDFs.",
+    "fr": "Gemini résume le document… jusqu'à une minute pour les longs PDF."
+  },
+  {
+    "key": "pdfAnalysingWait",
+    "platform": "web",
+    "screen": "general",
+    "en": "Gemini is reading the document… (up to a minute)",
+    "fr": "Gemini lit le document… (jusqu'à une minute)"
+  },
+  {
+    "key": "pdfPages",
+    "platform": "web",
+    "screen": "general",
+    "en": "{count} p.",
+    "fr": "{count} p."
+  },
+  {
+    "key": "pdfSource",
+    "platform": "web",
+    "screen": "general",
+    "en": "original address",
+    "fr": "adresse d'origine"
+  },
+  {
+    "key": "pdfScanned",
+    "platform": "web",
+    "screen": "general",
+    "en": "Scanned PDF (no text layer): when you analyse it, Gemini reads the page images.",
+    "fr": "PDF scanné (sans couche texte) : lors de l'analyse, Gemini lit les images des pages."
+  },
+  {
+    "key": "pdfPartial",
+    "platform": "web",
+    "screen": "general",
+    "en": "{count} pages are images or scans: when you analyse it, Gemini reads them too if the PDF is short enough.",
+    "fr": "{count} pages sont des images ou des scans : lors de l'analyse, Gemini les lit aussi si le PDF est assez court."
+  },
+  {
+    "key": "pdfReadPages",
+    "platform": "web",
+    "screen": "general",
+    "en": "Gemini read the pages themselves (text and images) for this analysis.",
+    "fr": "Pour cette analyse, Gemini a lu les pages elles-mêmes (texte et images)."
+  },
+  {
+    "key": "pdfNotCovered",
+    "platform": "web",
+    "screen": "general",
+    "en": "This analysis does not cover {count} image or scanned pages: the PDF is too long for Gemini to read its pages, so only its text was used.",
+    "fr": "Cette analyse ne couvre pas {count} pages images ou scannées : le PDF est trop long pour que Gemini lise ses pages, seul son texte a été utilisé."
+  },
+  {
+    "key": "pdfTextTruncated",
+    "platform": "web",
+    "screen": "general",
+    "en": "Very long PDF: text was kept from the first {read} of {total} pages only.",
+    "fr": "PDF très long : le texte n'a été conservé que pour les {read} premières pages sur {total}."
+  },
+  {
+    "key": "pdfInputTruncated",
+    "platform": "web",
+    "screen": "general",
+    "en": "Long document: every page was shortened evenly for this analysis.",
+    "fr": "Document long : chaque page a été raccourcie de façon égale pour cette analyse."
+  },
+  {
+    "key": "tabPodcasts",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Podcasts",
+    "fr": "Podcasts"
+  },
+  {
+    "key": "podcastIntro",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Turn videos and PDFs from one of your projects into an audio episode. Choose a project, tick the items, then create the podcast with Google or Fish Audio.",
+    "fr": "Transformez les vidéos et PDF d'un de vos projets en épisode audio. Choisissez un projet, cochez les éléments, puis créez le podcast avec Google ou Fish Audio."
+  },
+  {
+    "key": "podcastNotReady",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Podcast creation is not set up on the server yet (an API key or the audio storage is missing).",
+    "fr": "La création de podcasts n'est pas encore configurée sur le serveur (une clé d'API ou le stockage audio manque)."
+  },
+  {
+    "key": "podcastNoProjects",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "You have no projects yet. Create one in the Projects tab and add videos to it.",
+    "fr": "Vous n'avez pas encore de projet. Créez-en un dans l'onglet Projets et ajoutez-y des vidéos."
+  },
+  {
+    "key": "podcastVideoCount",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "{count} videos",
+    "fr": "{count} vidéos"
+  },
+  {
+    "key": "yourPodcasts",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Your podcasts",
+    "fr": "Vos podcasts"
+  },
+  {
+    "key": "podcastsOfProject",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Podcasts from this project",
+    "fr": "Podcasts de ce projet"
+  },
+  {
+    "key": "noPodcasts",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "No podcasts yet.",
+    "fr": "Pas encore de podcast."
+  },
+  {
+    "key": "podcastBudget",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Shared monthly budget for everyone: {remaining} left of {cap}.",
+    "fr": "Budget mensuel partagé par tous : {remaining} restants sur {cap}."
+  },
+  {
+    "key": "podcastPickVideos",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Videos and documents to include",
+    "fr": "Vidéos et documents à inclure"
+  },
+  {
+    "key": "selectAll",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Select all",
+    "fr": "Tout cocher"
+  },
+  {
+    "key": "selectNone",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Select none",
+    "fr": "Tout décocher"
+  },
+  {
+    "key": "podcastEmptyProject",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "This project has no videos or documents yet.",
+    "fr": "Ce projet n'a encore ni vidéo ni document."
+  },
+  {
+    "key": "podcastNoSource",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "no analysis, transcript or text saved: it can't be used",
+    "fr": "ni analyse, ni transcription, ni texte enregistrés : inutilisable"
+  },
+  {
+    "key": "podcastNoAnalysis",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "no analysis yet",
+    "fr": "pas encore d'analyse"
+  },
+  {
+    "key": "podcastStyle",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Voices",
+    "fr": "Voix"
+  },
+  {
+    "key": "styleNarrator",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "One narrator",
+    "fr": "Un narrateur"
+  },
+  {
+    "key": "styleTwoHosts",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Two hosts",
+    "fr": "Deux animateurs"
+  },
+  {
+    "key": "podcastLength",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Length",
+    "fr": "Durée"
+  },
+  {
+    "key": "minutesShort",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "{count} min",
+    "fr": "{count} min"
+  },
+  {
+    "key": "podcastLanguage",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Language",
+    "fr": "Langue"
+  },
+  {
+    "key": "podcastSelectFirst",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Tick at least one item to see the cost.",
+    "fr": "Cochez au moins un élément pour voir le coût."
+  },
+  {
+    "key": "podcastEstimating",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Checking the sources and the cost…",
+    "fr": "Vérification des sources et du coût…"
+  },
+  {
+    "key": "podcastStarting",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Starting…",
+    "fr": "Démarrage…"
+  },
+  {
+    "key": "createWithGoogle",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Create podcast with Google",
+    "fr": "Créer le podcast avec Google"
+  },
+  {
+    "key": "createWithFish",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Create podcast with Fish Audio",
+    "fr": "Créer le podcast avec Fish Audio"
+  },
+  {
+    "key": "googleUnavailable",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Google is not set up on the server.",
+    "fr": "Google n'est pas configuré sur le serveur."
+  },
+  {
+    "key": "fishUnavailable",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Fish Audio is not set up on the server.",
+    "fr": "Fish Audio n'est pas configuré sur le serveur."
+  },
+  {
+    "key": "podcastUpTo",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "up to {amount}",
+    "fr": "jusqu'à {amount}"
+  },
+  {
+    "key": "podcastCostHelp",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "This maximum is reserved from the shared budget, then only the measured use is counted. Costs are our estimate from public prices, not the provider's invoice. A podcast takes a few minutes; you can leave this page, it keeps going.",
+    "fr": "Ce maximum est réservé sur le budget partagé, puis seule l'utilisation mesurée est comptée. Les coûts sont notre estimation d'après les prix publics, pas la facture du fournisseur. Un podcast prend quelques minutes ; vous pouvez quitter cette page, il continue."
+  },
+  {
+    "key": "podcastReady",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "“{title}” is ready. If the download didn't start, use the button.",
+    "fr": "« {title} » est prêt. Si le téléchargement n'a pas démarré, utilisez le bouton."
+  },
+  {
+    "key": "podcastDownload",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Download",
+    "fr": "Télécharger"
+  },
+  {
+    "key": "close",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Close",
+    "fr": "Fermer"
+  },
+  {
+    "key": "podcastUntitled",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Podcast being written",
+    "fr": "Podcast en cours d'écriture"
+  },
+  {
+    "key": "podcastProgress",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Progress",
+    "fr": "Progression"
+  },
+  {
+    "key": "stageQueued",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Waiting to start (position {position})",
+    "fr": "En attente (position {position})"
+  },
+  {
+    "key": "stageScript",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Writing the script…",
+    "fr": "Écriture du script…"
+  },
+  {
+    "key": "stageAudio",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Recording the voices: part {done} of {total} done",
+    "fr": "Enregistrement des voix : partie {done} sur {total} terminée"
+  },
+  {
+    "key": "stageAssembling",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Putting the audio together…",
+    "fr": "Assemblage de l'audio…"
+  },
+  {
+    "key": "play",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Play",
+    "fr": "Écouter"
+  },
+  {
+    "key": "confirmRecharge",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "The provider may already have done (and billed) part of the work that failed. Trying again may be charged again. Continue?",
+    "fr": "Le fournisseur a peut-être déjà fait (et facturé) une partie du travail qui a échoué. Réessayer peut être facturé à nouveau. Continuer ?"
+  },
+  {
+    "key": "confirmDeletePodcast",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Delete the podcast “{title}” and its audio file?",
+    "fr": "Supprimer le podcast « {title} » et son fichier audio ?"
+  },
+  {
+    "key": "podcastStatusDone",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Ready",
+    "fr": "Prêt"
+  },
+  {
+    "key": "podcastStatusError",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Failed",
+    "fr": "Échec"
+  },
+  {
+    "key": "podcastStatusQueued",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Waiting",
+    "fr": "En attente"
+  },
+  {
+    "key": "podcastStatusRunning",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "In progress",
+    "fr": "En cours"
+  },
+  {
+    "key": "costUnknown",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Cost unknown",
+    "fr": "Coût inconnu"
+  },
+  {
+    "key": "costUsage",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Estimated cost from usage: {amount}",
+    "fr": "Coût estimé d'après l'utilisation : {amount}"
+  },
+  {
+    "key": "costUncertain",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "counted {amount} to be safe (a request's outcome is unknown)",
+    "fr": "{amount} compté par prudence (issue d'une requête inconnue)"
+  },
+  {
+    "key": "costReported",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "billed by the provider: {amount}",
+    "fr": "facturé par le fournisseur : {amount}"
+  },
+  {
+    "key": "costNotReported",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "the provider doesn't report the actual cost",
+    "fr": "le fournisseur n'indique pas le coût réel"
+  },
+  {
+    "key": "podcastPromptTitle",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Podcast script prompt",
+    "fr": "Prompt du script de podcast"
+  },
+  {
+    "key": "podcastPromptIntro",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Guidelines Gemini follows when it writes every podcast script. The safety rules (use only the sources, never invent facts or quotes) are always added and can't be removed here.",
+    "fr": "Consignes que Gemini suit pour écrire chaque script de podcast. Les règles de sécurité (utiliser seulement les sources, ne jamais inventer de faits ni de citations) sont toujours ajoutées et ne peuvent pas être retirées ici."
+  },
+  {
+    "key": "confirmResetPodcastPrompt",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Replace your podcast prompt with the default one?",
+    "fr": "Remplacer votre prompt de podcast par celui par défaut ?"
+  },
+  {
+    "key": "resetToDefault",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Reset to default",
+    "fr": "Rétablir par défaut"
+  },
+  {
+    "key": "podcastPromptDefault",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Default prompt",
+    "fr": "Prompt par défaut"
+  },
+  {
+    "key": "viewLabel",
+    "platform": "web",
+    "screen": "general",
+    "en": "Library view",
+    "fr": "Affichage de la bibliothèque"
+  },
+  {
+    "key": "viewList",
+    "platform": "web",
+    "screen": "general",
+    "en": "List",
+    "fr": "Liste"
+  },
+  {
+    "key": "viewThumbnails",
+    "platform": "web",
+    "screen": "general",
+    "en": "Thumbnails",
+    "fr": "Vignettes"
+  },
+  {
+    "key": "viewGallery",
+    "platform": "web",
+    "screen": "general",
+    "en": "Gallery",
+    "fr": "Galerie"
+  },
+  {
+    "key": "playerPlay",
+    "platform": "web",
+    "screen": "general",
+    "en": "Play “{title}”",
+    "fr": "Lire « {title} »"
+  },
+  {
+    "key": "playerTitle",
+    "platform": "web",
+    "screen": "general",
+    "en": "Video player: {title}",
+    "fr": "Lecteur vidéo : {title}"
+  },
+  {
+    "key": "playerClose",
+    "platform": "web",
+    "screen": "general",
+    "en": "Close",
+    "fr": "Fermer"
+  },
+  {
+    "key": "playerOpenYouTube",
+    "platform": "web",
+    "screen": "general",
+    "en": "Open on YouTube",
+    "fr": "Ouvrir sur YouTube"
+  },
+  {
+    "key": "playerNotEmbeddable",
+    "platform": "web",
+    "screen": "general",
+    "en": "The owner of this video doesn't allow it to be played outside YouTube. The chapters below open it on YouTube at the right moment.",
+    "fr": "Le propriétaire de cette vidéo n'autorise pas sa lecture en dehors de YouTube. Les chapitres ci-dessous l'ouvrent sur YouTube au bon moment."
+  },
+  {
+    "key": "pdfViewerOpen",
+    "platform": "web",
+    "screen": "general",
+    "en": "Read “{title}”",
+    "fr": "Lire « {title} »"
+  },
+  {
+    "key": "pdfViewerTitle",
+    "platform": "web",
+    "screen": "general",
+    "en": "PDF viewer: {title}",
+    "fr": "Lecteur PDF : {title}"
+  },
+  {
+    "key": "pdfOpenTab",
+    "platform": "web",
+    "screen": "general",
+    "en": "Open in a new tab",
+    "fr": "Ouvrir dans un nouvel onglet"
+  },
+  {
+    "key": "chaptersTitle",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Chapters",
+    "fr": "Chapitres"
+  },
+  {
+    "key": "chaptersByCreator",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "From the creator",
+    "fr": "Du créateur"
+  },
+  {
+    "key": "chaptersByAi",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Made by AI",
+    "fr": "Faits par l'IA"
+  },
+  {
+    "key": "chaptersCreatorNote",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Timestamps written by the video's creator in its description",
+    "fr": "Horodatages écrits par le créateur dans la description de la vidéo"
+  },
+  {
+    "key": "chaptersAiNote",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Made by Gemini from the video's timed captions: times can be a few seconds off",
+    "fr": "Faits par Gemini à partir des sous-titres horodatés : les temps peuvent varier de quelques secondes"
+  },
+  {
+    "key": "chaptersWorking",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Preparing the chapters… The first time can take up to a minute; then they are instant.",
+    "fr": "Préparation des chapitres… La première fois peut prendre jusqu'à une minute ; ensuite c'est immédiat."
+  },
+  {
+    "key": "chaptersRebuild",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Make again",
+    "fr": "Refaire"
+  },
+  {
+    "key": "chaptersRebuildConfirm",
+    "platform": "web",
+    "screen": "analysis",
+    "en": "Make the chapters of this video again? It uses a transcript credit and, without creator chapters, a Gemini call.",
+    "fr": "Refaire les chapitres de cette vidéo ? Cela utilise un crédit de transcription et, sans chapitres du créateur, un appel à Gemini."
+  },
+  {
+    "key": "chapterPromptTitle",
+    "platform": "web",
+    "screen": "admin",
+    "en": "AI chapters prompt",
+    "fr": "Prompt des chapitres IA"
+  },
+  {
+    "key": "chapterPromptIntro",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Guidelines Gemini follows when a video has no chapters from its creator. The rules that keep timestamps real (only start times taken from the captions) are always added and can't be removed here.",
+    "fr": "Consignes que Gemini suit quand une vidéo n'a pas de chapitres de son créateur. Les règles qui garantissent des horodatages réels (seulement des débuts pris dans les sous-titres) sont toujours ajoutées et ne peuvent pas être retirées ici."
+  },
+  {
+    "key": "confirmResetChapterPrompt",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Restore the default chapters prompt? Existing chapters are kept.",
+    "fr": "Rétablir le prompt des chapitres par défaut ? Les chapitres existants sont conservés."
+  },
+  {
+    "key": "displayTitle",
+    "platform": "web",
+    "screen": "general",
+    "en": "Library display",
+    "fr": "Affichage de la bibliothèque"
+  },
+  {
+    "key": "displayIntro",
+    "platform": "web",
+    "screen": "general",
+    "en": "The default look of the library for everyone. Each person can still choose another view; their choice stays in their own browser or iPhone.",
+    "fr": "L'aspect par défaut de la bibliothèque pour tout le monde. Chacun peut toujours choisir une autre vue ; son choix reste dans son navigateur ou son iPhone."
+  },
+  {
+    "key": "displayDefaultView",
+    "platform": "web",
+    "screen": "general",
+    "en": "Default view",
+    "fr": "Vue par défaut"
+  },
+  {
+    "key": "displayListWidth",
+    "platform": "web",
+    "screen": "general",
+    "en": "Thumbnail width in the list",
+    "fr": "Largeur des vignettes dans la liste"
+  },
+  {
+    "key": "displayCardWidth",
+    "platform": "web",
+    "screen": "general",
+    "en": "Minimum card width in the gallery",
+    "fr": "Largeur minimale des cartes de la galerie"
+  },
+  {
+    "key": "displayRatioNote",
+    "platform": "web",
+    "screen": "general",
+    "en": "Pictures keep the 16:9 shape of videos and adapt to the screen size.",
+    "fr": "Les images gardent le format 16:9 des vidéos et s'adaptent à la taille de l'écran."
+  },
+  {
+    "key": "displayDefault",
+    "platform": "web",
+    "screen": "general",
+    "en": "Default settings",
+    "fr": "Réglages par défaut"
+  },
+  {
+    "key": "podcastLengthOf",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "{actual} (target {target} min)",
+    "fr": "{actual} (cible {target} min)"
+  },
+  {
+    "key": "podcastVoices",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Voices: {list}",
+    "fr": "Voix : {list}"
+  },
+  {
+    "key": "podcastVoice",
+    "platform": "web",
+    "screen": "podcasts",
+    "en": "Voice: {list}",
+    "fr": "Voix : {list}"
+  },
+  {
+    "key": "ttsTitle",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Podcast voices",
+    "fr": "Voix des podcasts"
+  },
+  {
+    "key": "ttsIntro",
+    "platform": "web",
+    "screen": "admin",
+    "en": "What is sent to the voice provider with the podcast text, for each provider and language. Changes apply to new podcasts; a podcast keeps the voices it was started with.",
+    "fr": "Ce qui est envoyé au fournisseur de voix avec le texte du podcast, pour chaque fournisseur et chaque langue. Les changements s'appliquent aux nouveaux podcasts ; un podcast garde les voix avec lesquelles il a commencé."
+  },
+  {
+    "key": "ttsProvider",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Provider",
+    "fr": "Fournisseur"
+  },
+  {
+    "key": "ttsNoteGoogle",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Gemini receives the voice of each speaker, the language and, if you fill it in, a short delivery direction (for example “calm, clear radio host”). The accent comes from the voice: for French, use a “fr-fr-…” voice. Google has no speed setting.",
+    "fr": "Gemini reçoit la voix de chaque intervenant, la langue et, si vous la remplissez, une courte consigne de diction (par exemple « animatrice radio calme et claire »). L'accent vient de la voix : en français, utilisez une voix « fr-fr-… ». Google n'a pas de réglage de vitesse."
+  },
+  {
+    "key": "ttsNoteFish",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Fish Audio has no separate prompt field. It receives the voice id of each speaker, the speed, and your direction written in [square brackets] before each paragraph or turn (not read aloud). Its language setting only changes how numbers are read: the accent comes from the voice, so use a French voice for French. Prefer “Fish Official” voices; the public library also holds clones of real people, which must not be used to imitate them.",
+    "fr": "Fish Audio n'a pas de champ de prompt séparé. Il reçoit l'identifiant de voix de chaque intervenant, la vitesse et votre consigne écrite entre [crochets] avant chaque paragraphe ou réplique (non lue à voix haute). Son réglage de langue change seulement la lecture des nombres : l'accent vient de la voix, utilisez donc une voix française pour le français. Préférez les voix « Fish Official » ; la bibliothèque publique contient aussi des clones de personnes réelles, à ne pas utiliser pour les imiter."
+  },
+  {
+    "key": "roleNarrator",
+    "platform": "web",
+    "screen": "general",
+    "en": "Narrator (one narrator)",
+    "fr": "Narrateur (un narrateur)"
+  },
+  {
+    "key": "roleHostA",
+    "platform": "web",
+    "screen": "general",
+    "en": "Host A (two hosts)",
+    "fr": "Animateur A (deux animateurs)"
+  },
+  {
+    "key": "roleHostB",
+    "platform": "web",
+    "screen": "general",
+    "en": "Host B (two hosts)",
+    "fr": "Animateur B (deux animateurs)"
+  },
+  {
+    "key": "ttsVoice",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Voice id",
+    "fr": "Identifiant de voix"
+  },
+  {
+    "key": "ttsDirection",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Delivery direction (optional)",
+    "fr": "Consigne de diction (facultatif)"
+  },
+  {
+    "key": "ttsDirectionPlaceholder",
+    "platform": "web",
+    "screen": "admin",
+    "en": "e.g. warm, calm, clear radio host",
+    "fr": "ex. : animatrice radio chaleureuse, calme et claire"
+  },
+  {
+    "key": "ttsFind",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Find a voice",
+    "fr": "Chercher une voix"
+  },
+  {
+    "key": "ttsSearch",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Search",
+    "fr": "Chercher"
+  },
+  {
+    "key": "ttsSearchPlaceholder",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Name or description",
+    "fr": "Nom ou description"
+  },
+  {
+    "key": "ttsOfficialOnly",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Fish Official voices only",
+    "fr": "Voix « Fish Official » seulement"
+  },
+  {
+    "key": "ttsNoVoices",
+    "platform": "web",
+    "screen": "admin",
+    "en": "No voice found.",
+    "fr": "Aucune voix trouvée."
+  },
+  {
+    "key": "ttsUse",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Use",
+    "fr": "Utiliser"
+  },
+  {
+    "key": "ttsSpeed",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Speed",
+    "fr": "Vitesse"
+  },
+  {
+    "key": "ttsSpeedHelp",
+    "platform": "web",
+    "screen": "admin",
+    "en": "1 = normal. Below 1 is slower (longer episode), above 1 is faster. Between 0.5 and 2.",
+    "fr": "1 = normal. En dessous de 1 c'est plus lent (épisode plus long), au-dessus plus rapide. Entre 0,5 et 2."
+  },
+  {
+    "key": "ttsRate",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Planned speaking rate: {narrator} words/min with one narrator, {two} words/min with two hosts. Learned from finished podcasts; scripts are sized with it.",
+    "fr": "Débit prévu : {narrator} mots/min avec un narrateur, {two} mots/min avec deux animateurs. Appris sur les podcasts terminés ; la longueur des scripts en dépend."
+  },
+  {
+    "key": "ttsReset",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Restore defaults",
+    "fr": "Rétablir les valeurs par défaut"
+  },
+  {
+    "key": "confirmResetTts",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Restore the default voices for {label}?",
+    "fr": "Rétablir les voix par défaut pour {label} ?"
+  },
+  {
+    "key": "ttsDefault",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Default settings",
+    "fr": "Réglages par défaut"
+  },
+  {
+    "key": "ttsSavedAt",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Saved {date}",
+    "fr": "Enregistré le {date}"
+  },
+  {
+    "key": "ttsSent",
+    "platform": "web",
+    "screen": "admin",
+    "en": "What is sent with each part of a podcast",
+    "fr": "Ce qui est envoyé avec chaque partie d'un podcast"
+  },
+  {
+    "key": "ttsSentHelp",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Saved settings, with a placeholder instead of the podcast text. No API key is ever shown.",
+    "fr": "Réglages enregistrés, avec un texte de remplacement à la place du podcast. Aucune clé d'API n'est jamais affichée."
+  },
+  {
+    "key": "ttsSentUnsaved",
+    "platform": "web",
+    "screen": "admin",
+    "en": "Save to see your changes here. Saved settings, with a placeholder instead of the podcast text.",
+    "fr": "Enregistrez pour voir vos changements ici. Réglages enregistrés, avec un texte de remplacement à la place du podcast."
+  },
+  {
+    "key": "podcast_started_text",
+    "platform": "extension",
+    "screen": "messages",
+    "en": "Your podcast is on its way. You can close this panel or look for another video.",
+    "fr": "Votre podcast est en préparation. Vous pouvez fermer ce panneau ou chercher une autre vidéo.",
+    "max_length": 300
+  },
+  {
+    "key": "open_link_label",
+    "platform": "extension",
+    "screen": "messages",
+    "en": "Open in Brief4you",
+    "fr": "Ouvrir dans Brief4you",
+    "max_length": 60
+  },
+  {
+    "key": "about_pitch_text",
+    "platform": "extension",
+    "screen": "messages",
+    "en": "Turn YouTube videos, articles, PDFs, and feeds into concise AI briefs and ready-to-listen podcasts.",
+    "fr": "Transformez vos vidéos YouTube, articles, PDF et flux en résumés IA clairs et en podcasts prêts à écouter.",
+    "max_length": 300
+  },
+  {
+    "key": "%@ and %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%@ and %@",
+    "fr": "%@ et %@"
+  },
+  {
+    "key": "%@ didn't answer in time, so it may already have billed that step. Retrying sends it again and may be billed a second time. Work already saved is reused.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%@ didn't answer in time, so it may already have billed that step. Retrying sends it again and may be billed a second time. Work already saved is reused.",
+    "fr": "%@ n’a pas répondu à temps : cette étape a peut-être déjà été facturée. Réessayer la renvoie et elle peut être facturée une seconde fois. Le travail déjà enregistré est réutilisé."
+  },
+  {
+    "key": "%@ isn't set up on the server yet.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%@ isn't set up on the server yet.",
+    "fr": "%@ n’est pas encore configuré sur le serveur."
+  },
+  {
+    "key": "%@ min",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%@ min",
+    "fr": "%@ min"
+  },
+  {
+    "key": "%@ of the %@ asked (%@)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%@ of the %@ asked (%@)",
+    "fr": "%@ sur les %@ demandées (%@)"
+  },
+  {
+    "key": "%@ ticked.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%@ ticked.",
+    "fr": "%@ cochés."
+  },
+  {
+    "key": "%@ will also be deleted from your private storage.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%@ will also be deleted from your private storage.",
+    "fr": "%@ sera aussi supprimé de votre stockage privé."
+  },
+  {
+    "key": "%@: about %lld words a minute",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%@: about %lld words a minute",
+    "fr": "%@ : environ %lld mots par minute"
+  },
+  {
+    "key": "%lld (unlimited)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld (unlimited)",
+    "fr": "%lld (illimité)"
+  },
+  {
+    "key": "%lld analysed",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld analysed",
+    "fr": "%lld analysées"
+  },
+  {
+    "key": "%lld documents",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld documents",
+    "fr": "%lld documents"
+  },
+  {
+    "key": "%lld documents ticked.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld documents ticked.",
+    "fr": "%lld documents cochés."
+  },
+  {
+    "key": "%lld items ready",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld items ready",
+    "fr": "%lld éléments prêts"
+  },
+  {
+    "key": "%lld min",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld min",
+    "fr": "%lld min"
+  },
+  {
+    "key": "%lld of %lld",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld of %lld",
+    "fr": "%lld sur %lld"
+  },
+  {
+    "key": "%lld of %lld ready",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld of %lld ready",
+    "fr": "%lld sur %lld prêts"
+  },
+  {
+    "key": "%lld pages",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld pages",
+    "fr": "%lld pages"
+  },
+  {
+    "key": "%lld pages are scanned images.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld pages are scanned images.",
+    "fr": "%lld pages sont des images scannées."
+  },
+  {
+    "key": "%lld podcasts",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld podcasts",
+    "fr": "%lld podcasts"
+  },
+  {
+    "key": "%lld points (%lld–%lld)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld points (%lld–%lld)",
+    "fr": "%lld points (%lld–%lld)"
+  },
+  {
+    "key": "%lld videos",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld videos",
+    "fr": "%lld vidéos"
+  },
+  {
+    "key": "%lld videos ticked.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "%lld videos ticked.",
+    "fr": "%lld vidéos cochées."
+  },
+  {
+    "key": "1 analysed",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "1 analysed",
+    "fr": "1 analysée"
+  },
+  {
+    "key": "1 document",
+    "platform": "ios",
+    "screen": "general",
+    "en": "1 document",
+    "fr": "1 document"
+  },
+  {
+    "key": "1 document ticked.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "1 document ticked.",
+    "fr": "1 document coché."
+  },
+  {
+    "key": "1 is the voice's normal pace. A slower voice makes a longer podcast.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "1 is the voice's normal pace. A slower voice makes a longer podcast.",
+    "fr": "1 est le rythme normal de la voix. Une voix plus lente donne un podcast plus long."
+  },
+  {
+    "key": "1 item ready",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "1 item ready",
+    "fr": "1 élément prêt"
+  },
+  {
+    "key": "1 page",
+    "platform": "ios",
+    "screen": "library",
+    "en": "1 page",
+    "fr": "1 page"
+  },
+  {
+    "key": "1 page is a scanned image.",
+    "platform": "ios",
+    "screen": "library",
+    "en": "1 page is a scanned image.",
+    "fr": "1 page est une image scannée."
+  },
+  {
+    "key": "1 podcast",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "1 podcast",
+    "fr": "1 podcast"
+  },
+  {
+    "key": "1 video",
+    "platform": "ios",
+    "screen": "general",
+    "en": "1 video",
+    "fr": "1 vidéo"
+  },
+  {
+    "key": "1 video ticked.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "1 video ticked.",
+    "fr": "1 vidéo cochée."
+  },
+  {
+    "key": "A PDF from Files, iCloud Drive or another storage app.",
+    "platform": "ios",
+    "screen": "library",
+    "en": "A PDF from Files, iCloud Drive or another storage app.",
+    "fr": "Un PDF de Fichiers, d’iCloud Drive ou d’une autre app de stockage."
+  },
+  {
+    "key": "A podcast is made from the videos and documents of a project. Create a project first.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "A podcast is made from the videos and documents of a project. Create a project first.",
+    "fr": "Un podcast est créé à partir des vidéos et documents d’un projet. Créez d’abord un projet."
+  },
+  {
+    "key": "A project was deleted meanwhile, so nothing was added. Check your choice and try again.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "A project was deleted meanwhile, so nothing was added. Check your choice and try again.",
+    "fr": "Un projet a été supprimé entre-temps : rien n’a été ajouté. Vérifiez votre choix et réessayez."
+  },
+  {
+    "key": "A project with this name already exists.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "A project with this name already exists.",
+    "fr": "Un projet porte déjà ce nom."
+  },
+  {
+    "key": "A request to %@ timed out: it may have been billed.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "A request to %@ timed out: it may have been billed.",
+    "fr": "Une requête à %@ n’a pas abouti à temps : elle a peut-être été facturée."
+  },
+  {
+    "key": "AI Summary",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "AI Summary",
+    "fr": "Résumé IA"
+  },
+  {
+    "key": "AI analysis",
+    "platform": "ios",
+    "screen": "general",
+    "en": "AI analysis",
+    "fr": "Analyse IA"
+  },
+  {
+    "key": "AI analysis in progress…",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "AI analysis in progress…",
+    "fr": "Analyse IA en cours…"
+  },
+  {
+    "key": "AI chapters",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "AI chapters",
+    "fr": "Chapitres IA"
+  },
+  {
+    "key": "About",
+    "platform": "ios",
+    "screen": "about",
+    "en": "About",
+    "fr": "À propos"
+  },
+  {
+    "key": "About feed priorities",
+    "platform": "ios",
+    "screen": "rss",
+    "en": "About feed priorities",
+    "fr": "À propos des priorités de flux"
+  },
+  {
+    "key": "Add",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Add",
+    "fr": "Ajouter"
+  },
+  {
+    "key": "Add a PDF",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Add a PDF",
+    "fr": "Ajouter un PDF"
+  },
+  {
+    "key": "Add analysed videos or documents to this project to generate a summary.",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Add analysed videos or documents to this project to generate a summary.",
+    "fr": "Ajoutez des vidéos ou documents analysés à ce projet pour générer un résumé."
+  },
+  {
+    "key": "Add from library",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Add from library",
+    "fr": "Ajouter depuis la bibliothèque"
+  },
+  {
+    "key": "Add link",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Add link",
+    "fr": "Ajouter le lien"
+  },
+  {
+    "key": "Add prompt",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Add prompt",
+    "fr": "Ajouter le prompt"
+  },
+  {
+    "key": "Add source",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Add source",
+    "fr": "Ajouter une source"
+  },
+  {
+    "key": "Add to %lld projects",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Add to %lld projects",
+    "fr": "Ajouter à %lld projets"
+  },
+  {
+    "key": "Add to a project",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Add to a project",
+    "fr": "Ajouter à un projet"
+  },
+  {
+    "key": "Add to podcasts to be created",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Add to podcasts to be created",
+    "fr": "Ajouter aux podcasts à créer"
+  },
+  {
+    "key": "Add to project",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Add to project",
+    "fr": "Ajouter au projet"
+  },
+  {
+    "key": "Add to projects",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Add to projects",
+    "fr": "Ajouter à des projets"
+  },
+  {
+    "key": "Added %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Added %@",
+    "fr": "Ajouté le %@"
+  },
+  {
+    "key": "Added to %@ ✓",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Added to %@ ✓",
+    "fr": "Ajoutée à %@ ✓"
+  },
+  {
+    "key": "Admin",
+    "platform": "ios",
+    "screen": "profile",
+    "en": "Admin",
+    "fr": "Admin"
+  },
+  {
+    "key": "All",
+    "platform": "ios",
+    "screen": "library",
+    "en": "All",
+    "fr": "Tout"
+  },
+  {
+    "key": "All podcasts",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "All podcasts",
+    "fr": "Tous les podcasts"
+  },
+  {
+    "key": "All projects",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "All projects",
+    "fr": "Tous les projets"
+  },
+  {
+    "key": "Already in it",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Already in it",
+    "fr": "Déjà inclus"
+  },
+  {
+    "key": "Already in your library ✓",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Already in your library ✓",
+    "fr": "Déjà dans votre bibliothèque ✓"
+  },
+  {
+    "key": "Analysis failed",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Analysis failed",
+    "fr": "Échec de l’analyse"
+  },
+  {
+    "key": "Analysis failed: can't be used",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Analysis failed: can't be used",
+    "fr": "Échec de l’analyse : inutilisable"
+  },
+  {
+    "key": "Analyze",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Analyze",
+    "fr": "Analyser"
+  },
+  {
+    "key": "Analyzing video…",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Analyzing video…",
+    "fr": "Analyse de la vidéo…"
+  },
+  {
+    "key": "Analyzing…",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Analyzing…",
+    "fr": "Analyse…"
+  },
+  {
+    "key": "App",
+    "platform": "ios",
+    "screen": "about",
+    "en": "App",
+    "fr": "Application"
+  },
+  {
+    "key": "App: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "App: %@",
+    "fr": "Application : %@"
+  },
+  {
+    "key": "Ask a question about this document. The AI answers strictly from the source text and analysis.",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Ask a question about this document. The AI answers strictly from the source text and analysis.",
+    "fr": "Posez une question sur ce document. L’IA répond uniquement à partir du texte source et de l’analyse."
+  },
+  {
+    "key": "Ask a question about this document…",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Ask a question about this document…",
+    "fr": "Poser une question sur ce document…"
+  },
+  {
+    "key": "Audio engine",
+    "platform": "ios",
+    "screen": "rss",
+    "en": "Audio engine",
+    "fr": "Moteur audio"
+  },
+  {
+    "key": "Back 15 seconds",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Back 15 seconds",
+    "fr": "Reculer de 15 secondes"
+  },
+  {
+    "key": "Can't find the server. Check baseURL in Config.swift.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Can't find the server. Check baseURL in Config.swift.",
+    "fr": "Serveur introuvable. Vérifiez baseURL dans Config.swift."
+  },
+  {
+    "key": "Can't reach the server. It may be down or starting up. Try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Can't reach the server. It may be down or starting up. Try again.",
+    "fr": "Impossible de joindre le serveur. Il est peut-être arrêté ou en train de démarrer. Réessayez."
+  },
+  {
+    "key": "Cancel",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Cancel",
+    "fr": "Annuler"
+  },
+  {
+    "key": "Cancel podcast",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Cancel podcast",
+    "fr": "Annuler le podcast"
+  },
+  {
+    "key": "Change voice",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Change voice",
+    "fr": "Changer de voix"
+  },
+  {
+    "key": "Chapters",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Chapters",
+    "fr": "Chapitres"
+  },
+  {
+    "key": "Chapters aren't available on this server yet.",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Chapters aren't available on this server yet.",
+    "fr": "Les chapitres ne sont pas encore disponibles sur ce serveur."
+  },
+  {
+    "key": "Chapters couldn't be loaded.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Chapters couldn't be loaded.",
+    "fr": "Impossible de charger les chapitres."
+  },
+  {
+    "key": "Chat",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Chat",
+    "fr": "Discuter"
+  },
+  {
+    "key": "Check again",
+    "platform": "ios",
+    "screen": "about",
+    "en": "Check again",
+    "fr": "Vérifier à nouveau"
+  },
+  {
+    "key": "Checking…",
+    "platform": "ios",
+    "screen": "rss",
+    "en": "Checking…",
+    "fr": "Vérification…"
+  },
+  {
+    "key": "Choose a PDF…",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Choose a PDF…",
+    "fr": "Choisir un PDF…"
+  },
+  {
+    "key": "Choose a project, tick the videos and documents to talk about, then pick the voices and the length.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Choose a project, tick the videos and documents to talk about, then pick the voices and the length.",
+    "fr": "Choisissez un projet, cochez les vidéos et documents à aborder, puis choisissez les voix et la durée."
+  },
+  {
+    "key": "Clear",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Clear",
+    "fr": "Vider"
+  },
+  {
+    "key": "Clear filters",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Clear filters",
+    "fr": "Effacer les filtres"
+  },
+  {
+    "key": "Close",
+    "platform": "ios",
+    "screen": "about",
+    "en": "Close",
+    "fr": "Fermer"
+  },
+  {
+    "key": "Close the player",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Close the player",
+    "fr": "Fermer le lecteur"
+  },
+  {
+    "key": "Copy",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Copy",
+    "fr": "Copier"
+  },
+  {
+    "key": "Copy conversation",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Copy conversation",
+    "fr": "Copier la discussion"
+  },
+  {
+    "key": "Cost not reported",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Cost not reported",
+    "fr": "Coût non communiqué"
+  },
+  {
+    "key": "Cost reported by %@: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Cost reported by %@: %@",
+    "fr": "Coût communiqué par %@ : %@"
+  },
+  {
+    "key": "Cost unknown: no price for this voice service",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Cost unknown: no price for this voice service",
+    "fr": "Coût inconnu : pas de tarif pour ce service de voix"
+  },
+  {
+    "key": "Couldn't play this podcast: the file on this iPhone can't be read. Delete it here and download it again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Couldn't play this podcast: the file on this iPhone can't be read. Delete it here and download it again.",
+    "fr": "Impossible de lire ce podcast : le fichier sur cet iPhone est illisible. Supprimez-le de l’iPhone et téléchargez-le à nouveau."
+  },
+  {
+    "key": "Couldn't reach the server",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Couldn't reach the server",
+    "fr": "Impossible de joindre le serveur"
+  },
+  {
+    "key": "Couldn't save your session on this iPhone. Please try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Couldn't save your session on this iPhone. Please try again.",
+    "fr": "Impossible d’enregistrer votre session sur cet iPhone. Veuillez réessayer."
+  },
+  {
+    "key": "Create",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Create",
+    "fr": "Créer"
+  },
+  {
+    "key": "Create a podcast",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Create a podcast",
+    "fr": "Créer un podcast"
+  },
+  {
+    "key": "Create podcast",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Create podcast",
+    "fr": "Créer le podcast"
+  },
+  {
+    "key": "Create podcast with Fish Audio",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Create podcast with Fish Audio",
+    "fr": "Créer le podcast avec Fish Audio"
+  },
+  {
+    "key": "Create podcast with Google",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Create podcast with Google",
+    "fr": "Créer le podcast avec Google"
+  },
+  {
+    "key": "Create project",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Create project",
+    "fr": "Créer le projet"
+  },
+  {
+    "key": "Current voice",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Current voice",
+    "fr": "Voix actuelle"
+  },
+  {
+    "key": "Customised",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Customised",
+    "fr": "Personnalisé"
+  },
+  {
+    "key": "Customised instruction.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Customised instruction.",
+    "fr": "Instruction personnalisée."
+  },
+  {
+    "key": "Customised settings.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Customised settings.",
+    "fr": "Réglages personnalisés."
+  },
+  {
+    "key": "Debug info",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Debug info",
+    "fr": "Infos de débogage"
+  },
+  {
+    "key": "Default view",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Default view",
+    "fr": "Affichage par défaut"
+  },
+  {
+    "key": "Default voices",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Default voices",
+    "fr": "Voix par défaut"
+  },
+  {
+    "key": "Delete",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Delete",
+    "fr": "Supprimer"
+  },
+  {
+    "key": "Delete conversation",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Delete conversation",
+    "fr": "Supprimer la discussion"
+  },
+  {
+    "key": "Delete podcast",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Delete podcast",
+    "fr": "Supprimer le podcast"
+  },
+  {
+    "key": "Delete project",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Delete project",
+    "fr": "Supprimer le projet"
+  },
+  {
+    "key": "Delete the project “%@”?",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Delete the project “%@”?",
+    "fr": "Supprimer le projet « %@ » ?"
+  },
+  {
+    "key": "Delete the prompt \"%@\"?",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Delete the prompt \"%@\"?",
+    "fr": "Supprimer le prompt « %@ » ?"
+  },
+  {
+    "key": "Delete this PDF?",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Delete this PDF?",
+    "fr": "Supprimer ce PDF ?"
+  },
+  {
+    "key": "Delete this entire chat conversation?",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Delete this entire chat conversation?",
+    "fr": "Supprimer tout l’historique de cette discussion ?"
+  },
+  {
+    "key": "Delete this link?",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Delete this link?",
+    "fr": "Supprimer ce lien ?"
+  },
+  {
+    "key": "Delete this podcast?",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Delete this podcast?",
+    "fr": "Supprimer ce podcast ?"
+  },
+  {
+    "key": "Direction, e.g. warm, calm, native accent",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Direction, e.g. warm, calm, native accent",
+    "fr": "Consigne, ex. chaleureux, calme, accent natif"
+  },
+  {
+    "key": "Dismiss",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Dismiss",
+    "fr": "Fermer"
+  },
+  {
+    "key": "Done",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Done",
+    "fr": "OK"
+  },
+  {
+    "key": "Download failed: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Download failed: %@",
+    "fr": "Échec du téléchargement : %@"
+  },
+  {
+    "key": "Download to this iPhone",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Download to this iPhone",
+    "fr": "Télécharger sur cet iPhone"
+  },
+  {
+    "key": "Downloading to this iPhone…",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Downloading to this iPhone…",
+    "fr": "Téléchargement sur cet iPhone…"
+  },
+  {
+    "key": "Edit",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Edit",
+    "fr": "Modifier"
+  },
+  {
+    "key": "Edit projects",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Edit projects",
+    "fr": "Modifier les projets"
+  },
+  {
+    "key": "Enabled",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Enabled",
+    "fr": "Activé"
+  },
+  {
+    "key": "English (Great Britain)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "English (Great Britain)",
+    "fr": "Anglais (Royaume-Uni)"
+  },
+  {
+    "key": "English (USA)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "English (USA)",
+    "fr": "Anglais (États-Unis)"
+  },
+  {
+    "key": "Enter a full web address, starting with https://",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Enter a full web address, starting with https://",
+    "fr": "Saisissez une adresse web complète, commençant par https://"
+  },
+  {
+    "key": "Estimate at list prices, not an invoice.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Estimate at list prices, not an invoice.",
+    "fr": "Estimation au prix catalogue, pas une facture."
+  },
+  {
+    "key": "Estimated cost from usage: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Estimated cost from usage: %@",
+    "fr": "Coût estimé d’après l’utilisation : %@"
+  },
+  {
+    "key": "Estimated cost: at most %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Estimated cost: at most %@",
+    "fr": "Coût estimé : au maximum %@"
+  },
+  {
+    "key": "Estimated cost: at most %@ (list prices, not an invoice).",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Estimated cost: at most %@ (list prices, not an invoice).",
+    "fr": "Coût estimé : au maximum %@ (prix catalogue, pas une facture)."
+  },
+  {
+    "key": "Everything in your library is already in this project.",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Everything in your library is already in this project.",
+    "fr": "Tout le contenu de votre bibliothèque est déjà dans ce projet."
+  },
+  {
+    "key": "Failed",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Failed",
+    "fr": "Échec"
+  },
+  {
+    "key": "Failed: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Failed: %@",
+    "fr": "Échec : %@"
+  },
+  {
+    "key": "Feed priorities",
+    "platform": "ios",
+    "screen": "rss",
+    "en": "Feed priorities",
+    "fr": "Priorité des flux"
+  },
+  {
+    "key": "Fish Audio",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Fish Audio",
+    "fr": ""
+  },
+  {
+    "key": "Flemish",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Flemish",
+    "fr": "Flamand"
+  },
+  {
+    "key": "For every YouTube video, Gemini answers each enabled prompt below, in this order. Each answer becomes a section of the analysis. Changes apply to new links and when you press Re-analyze.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "For every YouTube video, Gemini answers each enabled prompt below, in this order. Each answer becomes a section of the analysis. Changes apply to new links and when you press Re-analyze.",
+    "fr": "Pour chaque vidéo YouTube, Gemini répond à chaque prompt activé ci-dessous, dans cet ordre. Chaque réponse devient une section de l’analyse. Les changements s’appliquent aux nouveaux liens et quand vous appuyez sur Réanalyser."
+  },
+  {
+    "key": "Forward 15 seconds",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Forward 15 seconds",
+    "fr": "Avancer de 15 secondes"
+  },
+  {
+    "key": "French",
+    "platform": "ios",
+    "screen": "general",
+    "en": "French",
+    "fr": "Français"
+  },
+  {
+    "key": "From a web address",
+    "platform": "ios",
+    "screen": "library",
+    "en": "From a web address",
+    "fr": "Depuis une adresse web"
+  },
+  {
+    "key": "From the creator",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "From the creator",
+    "fr": "Du créateur"
+  },
+  {
+    "key": "From this iPhone",
+    "platform": "ios",
+    "screen": "library",
+    "en": "From this iPhone",
+    "fr": "Depuis cet iPhone"
+  },
+  {
+    "key": "Gallery",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Gallery",
+    "fr": "Galerie"
+  },
+  {
+    "key": "Gemini follows this instruction to write the script of every new podcast, from the analyses of the ticked videos.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Gemini follows this instruction to write the script of every new podcast, from the analyses of the ticked videos.",
+    "fr": "Gemini suit cette instruction pour écrire le script de chaque nouveau podcast, à partir des analyses des vidéos cochées."
+  },
+  {
+    "key": "Generate summary",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Generate summary",
+    "fr": "Générer la synthèse"
+  },
+  {
+    "key": "German",
+    "platform": "ios",
+    "screen": "general",
+    "en": "German",
+    "fr": "Allemand"
+  },
+  {
+    "key": "Getting the transcript and a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Getting the transcript and a summary. This usually takes 5–15 seconds, up to 2 minutes if the server is waking up.",
+    "fr": "Récupération de la transcription et du résumé. Cela prend en général 5 à 15 secondes, jusqu’à 2 minutes si le serveur se réveille."
+  },
+  {
+    "key": "Getting the transcript and asking Gemini… (about 10 s)",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Getting the transcript and asking Gemini… (about 10 s)",
+    "fr": "Récupération de la transcription et interrogation de Gemini… (environ 10 s)"
+  },
+  {
+    "key": "Go to Projects",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Go to Projects",
+    "fr": "Aller aux projets"
+  },
+  {
+    "key": "Google",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Google",
+    "fr": ""
+  },
+  {
+    "key": "High",
+    "platform": "ios",
+    "screen": "rss",
+    "en": "High",
+    "fr": "Haute"
+  },
+  {
+    "key": "Host A",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Host A",
+    "fr": "Animateur A"
+  },
+  {
+    "key": "Host B",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Host B",
+    "fr": "Animateur B"
+  },
+  {
+    "key": "Import",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Import",
+    "fr": "Importer"
+  },
+  {
+    "key": "Import a PDF file from your iPhone or a URL",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Import a PDF file from your iPhone or a URL",
+    "fr": "Importer un PDF depuis votre iPhone ou une URL"
+  },
+  {
+    "key": "In podcast to create",
+    "platform": "ios",
+    "screen": "library",
+    "en": "In podcast to create",
+    "fr": "Dans le podcast à créer"
+  },
+  {
+    "key": "In your podcasts to be created ✓",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "In your podcasts to be created ✓",
+    "fr": "Dans vos podcasts à créer ✓"
+  },
+  {
+    "key": "Instruction for Gemini, e.g. List the 3 most memorable quotes of the video.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Instruction for Gemini, e.g. List the 3 most memorable quotes of the video.",
+    "fr": "Instruction pour Gemini, ex. Cite les 3 phrases les plus marquantes de la vidéo."
+  },
+  {
+    "key": "Instruction for the chapters",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Instruction for the chapters",
+    "fr": "Instruction pour les chapitres"
+  },
+  {
+    "key": "Instruction for the podcast script",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Instruction for the podcast script",
+    "fr": "Instruction pour le script du podcast"
+  },
+  {
+    "key": "It is deleted from the server and from this iPhone.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "It is deleted from the server and from this iPhone.",
+    "fr": "Il est supprimé du serveur et de cet iPhone."
+  },
+  {
+    "key": "It will be added to the project “%@”.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "It will be added to the project “%@”.",
+    "fr": "Il sera ajouté au projet « %@ »."
+  },
+  {
+    "key": "Italian",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Italian",
+    "fr": "Italien"
+  },
+  {
+    "key": "Language",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Language",
+    "fr": "Langue"
+  },
+  {
+    "key": "Last refreshed %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Last refreshed %@",
+    "fr": "Dernière mise à jour le %@"
+  },
+  {
+    "key": "Length",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Length",
+    "fr": "Durée"
+  },
+  {
+    "key": "Length: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Length: %@",
+    "fr": "Durée : %@"
+  },
+  {
+    "key": "Less",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Less",
+    "fr": "Moins"
+  },
+  {
+    "key": "Library display",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Library display",
+    "fr": "Affichage de la bibliothèque"
+  },
+  {
+    "key": "Links",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Links",
+    "fr": "Liens"
+  },
+  {
+    "key": "List",
+    "platform": "ios",
+    "screen": "library",
+    "en": "List",
+    "fr": "Liste"
+  },
+  {
+    "key": "Loading conversation…",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Loading conversation…",
+    "fr": "Chargement de la discussion…"
+  },
+  {
+    "key": "Loading the chapters…",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Loading the chapters…",
+    "fr": "Chargement des chapitres…"
+  },
+  {
+    "key": "Loading the video…",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Loading the video…",
+    "fr": "Chargement de la vidéo…"
+  },
+  {
+    "key": "Loading…",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Loading…",
+    "fr": "Chargement…"
+  },
+  {
+    "key": "Loading… (the free server can take up to a minute to wake up)",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Loading… (the free server can take up to a minute to wake up)",
+    "fr": "Chargement… (le serveur gratuit peut mettre jusqu’à une minute à se réveiller)"
+  },
+  {
+    "key": "Longer than asked: %@ for %@ asked (%@)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Longer than asked: %@ for %@ asked (%@)",
+    "fr": "Plus long que demandé : %@ pour %@ demandées (%@)"
+  },
+  {
+    "key": "Low",
+    "platform": "ios",
+    "screen": "rss",
+    "en": "Low",
+    "fr": "Basse"
+  },
+  {
+    "key": "Made by AI from the transcript: titles and times may be approximate.",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Made by AI from the transcript: titles and times may be approximate.",
+    "fr": "Créés par l’IA à partir de la transcription : les titres et les horaires peuvent être approximatifs."
+  },
+  {
+    "key": "Making the chapters is taking too long. Try again.",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Making the chapters is taking too long. Try again.",
+    "fr": "La création des chapitres prend trop de temps. Réessayez."
+  },
+  {
+    "key": "More",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "More",
+    "fr": "Plus"
+  },
+  {
+    "key": "Move down",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Move down",
+    "fr": "Descendre"
+  },
+  {
+    "key": "Move up",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Move up",
+    "fr": "Monter"
+  },
+  {
+    "key": "Narrator",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Narrator",
+    "fr": "Narrateur"
+  },
+  {
+    "key": "Native voices",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Native voices",
+    "fr": "Voix natives"
+  },
+  {
+    "key": "Needs update",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Needs update",
+    "fr": "À mettre à jour"
+  },
+  {
+    "key": "New analyses today",
+    "platform": "ios",
+    "screen": "profile",
+    "en": "New analyses today",
+    "fr": "Nouvelles analyses aujourd’hui"
+  },
+  {
+    "key": "New project name",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "New project name",
+    "fr": "Nom du nouveau projet"
+  },
+  {
+    "key": "No AI analysis: can't be used",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "No AI analysis: can't be used",
+    "fr": "Pas d’analyse IA : inutilisable"
+  },
+  {
+    "key": "No AI summary yet: its text will be used.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "No AI summary yet: its text will be used.",
+    "fr": "Pas encore de résumé IA : son texte sera utilisé."
+  },
+  {
+    "key": "No URL found",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "No URL found",
+    "fr": "Aucune URL trouvée"
+  },
+  {
+    "key": "No internet connection. Check your connection and try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "No internet connection. Check your connection and try again.",
+    "fr": "Pas de connexion Internet. Vérifiez votre connexion et réessayez."
+  },
+  {
+    "key": "No items queued for your next podcast yet.",
+    "platform": "ios",
+    "screen": "library",
+    "en": "No items queued for your next podcast yet.",
+    "fr": "Aucun élément prévu dans votre prochain podcast."
+  },
+  {
+    "key": "No links yet. Share a video from your phone, or add a link or a PDF above.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "No links yet. Share a video from your phone, or add a link or a PDF above.",
+    "fr": "Aucun lien pour l’instant. Partagez une vidéo depuis votre téléphone, ou ajoutez un lien ou un PDF ci-dessus."
+  },
+  {
+    "key": "No matching sources.",
+    "platform": "ios",
+    "screen": "library",
+    "en": "No matching sources.",
+    "fr": "Aucune source correspondante."
+  },
+  {
+    "key": "No podcasts for this project yet.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "No podcasts for this project yet.",
+    "fr": "Aucun podcast pour ce projet pour l’instant."
+  },
+  {
+    "key": "No podcasts yet. Choose a project above to create one.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "No podcasts yet. Choose a project above to create one.",
+    "fr": "Aucun podcast pour l’instant. Choisissez un projet ci-dessus pour en créer un."
+  },
+  {
+    "key": "No projects yet. Create one to group videos and get a combined summary of them.",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "No projects yet. Create one to group videos and get a combined summary of them.",
+    "fr": "Aucun projet pour l’instant. Créez-en un pour regrouper des vidéos et obtenir leur synthèse commune."
+  },
+  {
+    "key": "No prompts yet. Add one above.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "No prompts yet. Add one above.",
+    "fr": "Aucun prompt pour l’instant. Ajoutez-en un ci-dessus."
+  },
+  {
+    "key": "No summary",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "No summary",
+    "fr": "Pas de synthèse"
+  },
+  {
+    "key": "No summary yet. Generate one from the analyses of the videos and documents in this project.",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "No summary yet. Generate one from the analyses of the videos and documents in this project.",
+    "fr": "Pas encore de résumé. Générez-en un à partir des analyses des vidéos et documents de ce projet."
+  },
+  {
+    "key": "No voice settings for this service and language.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "No voice settings for this service and language.",
+    "fr": "Aucun réglage de voix pour ce service et cette langue."
+  },
+  {
+    "key": "No voices found.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "No voices found.",
+    "fr": "Aucune voix trouvée."
+  },
+  {
+    "key": "None of these videos has an AI analysis yet, so there is nothing to talk about.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "None of these videos has an AI analysis yet, so there is nothing to talk about.",
+    "fr": "Aucune de ces vidéos n’a encore d’analyse IA : il n’y a rien à raconter."
+  },
+  {
+    "key": "Normal",
+    "platform": "ios",
+    "screen": "rss",
+    "en": "Normal",
+    "fr": "Normale"
+  },
+  {
+    "key": "Not analysed",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Not analysed",
+    "fr": "Non analysée"
+  },
+  {
+    "key": "Not generated",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Not generated",
+    "fr": "Non générée"
+  },
+  {
+    "key": "Not saved",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Not saved",
+    "fr": "Non enregistré"
+  },
+  {
+    "key": "Nothing here can be used yet: videos need an AI analysis, and scanned PDFs need their summary.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Nothing here can be used yet: videos need an AI analysis, and scanned PDFs need their summary.",
+    "fr": "Rien n’est encore utilisable : les vidéos ont besoin d’une analyse IA, et les PDF scannés de leur résumé."
+  },
+  {
+    "key": "Nothing in this project yet. Add videos or PDFs from your library, import a PDF, or share a video.",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Nothing in this project yet. Add videos or PDFs from your library, import a PDF, or share a video.",
+    "fr": "Rien dans ce projet pour l’instant. Ajoutez des vidéos ou des PDF de votre bibliothèque, importez un PDF ou partagez une vidéo."
+  },
+  {
+    "key": "Nothing in this project yet. Add videos or PDFs in the Projects tab, or share a video.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Nothing in this project yet. Add videos or PDFs in the Projects tab, or share a video.",
+    "fr": "Rien dans ce projet pour l’instant. Ajoutez des vidéos ou des PDF dans l’onglet Projets, ou partagez une vidéo."
+  },
+  {
+    "key": "Nothing was received.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Nothing was received.",
+    "fr": "Rien n’a été reçu."
+  },
+  {
+    "key": "Official",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Official",
+    "fr": "Officielle"
+  },
+  {
+    "key": "Official voices only",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Official voices only",
+    "fr": "Voix officielles seulement"
+  },
+  {
+    "key": "On a narrow iPhone the gallery shows one card per row, and small pictures are kept narrow enough for the title.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "On a narrow iPhone the gallery shows one card per row, and small pictures are kept narrow enough for the title.",
+    "fr": "Sur un iPhone étroit, la galerie affiche une carte par ligne, et les miniatures restent assez étroites pour laisser la place au titre."
+  },
+  {
+    "key": "On the server: plays after downloading",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "On the server: plays after downloading",
+    "fr": "Sur le serveur : lecture après téléchargement"
+  },
+  {
+    "key": "One narrator",
+    "platform": "ios",
+    "screen": "general",
+    "en": "One narrator",
+    "fr": "Un narrateur"
+  },
+  {
+    "key": "One podcast at a time: wait until “%@” is ready.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "One podcast at a time: wait until “%@” is ready.",
+    "fr": "Un podcast à la fois : attendez que « %@ » soit prêt."
+  },
+  {
+    "key": "Only YouTube videos have chapters.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Only YouTube videos have chapters.",
+    "fr": "Seules les vidéos YouTube ont des chapitres."
+  },
+  {
+    "key": "Open Brief4you to sign in.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Open Brief4you to sign in.",
+    "fr": "Ouvrez Brief4you pour vous connecter."
+  },
+  {
+    "key": "Open Brief4you to watch it with chapters.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Open Brief4you to watch it with chapters.",
+    "fr": "Ouvrez Brief4you pour la regarder avec ses chapitres."
+  },
+  {
+    "key": "Open in Brief4you to watch & chat",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Open in Brief4you to watch & chat",
+    "fr": "Ouvrir dans Brief4you pour lire et discuter"
+  },
+  {
+    "key": "Open in YouTube",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Open in YouTube",
+    "fr": "Ouvrir dans YouTube"
+  },
+  {
+    "key": "Open the page: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Open the page: %@",
+    "fr": "Ouvrir la page : %@"
+  },
+  {
+    "key": "Opening the PDF…",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Opening the PDF…",
+    "fr": "Ouverture du PDF…"
+  },
+  {
+    "key": "Opens the PDF",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Opens the PDF",
+    "fr": "Ouvre le PDF"
+  },
+  {
+    "key": "PDF",
+    "platform": "ios",
+    "screen": "library",
+    "en": "PDF",
+    "fr": "PDF"
+  },
+  {
+    "key": "PDF storage isn't set up on the server yet.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "PDF storage isn't set up on the server yet.",
+    "fr": "Le stockage des PDF n’est pas encore configuré sur le serveur."
+  },
+  {
+    "key": "PDF · %lld pages",
+    "platform": "ios",
+    "screen": "general",
+    "en": "PDF · %lld pages",
+    "fr": "PDF · %lld pages"
+  },
+  {
+    "key": "PDF · 1 page",
+    "platform": "ios",
+    "screen": "general",
+    "en": "PDF · 1 page",
+    "fr": "PDF · 1 page"
+  },
+  {
+    "key": "PDF: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "PDF: %@",
+    "fr": "PDF : %@"
+  },
+  {
+    "key": "Page %lld of %lld",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Page %lld of %lld",
+    "fr": "Page %lld sur %lld"
+  },
+  {
+    "key": "Paste a YouTube video/channel, webpage, RSS feed, or PDF URL — or import a local PDF.",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Paste a YouTube video/channel, webpage, RSS feed, or PDF URL — or import a local PDF.",
+    "fr": "Collez une vidéo/chaîne YouTube, une page web, un flux RSS ou un PDF — ou importez un fichier local."
+  },
+  {
+    "key": "Pause",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Pause",
+    "fr": "Pause"
+  },
+  {
+    "key": "Planned speaking rate",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Planned speaking rate",
+    "fr": "Débit prévu"
+  },
+  {
+    "key": "Play",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Play",
+    "fr": "Lecture"
+  },
+  {
+    "key": "Play a sample",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Play a sample",
+    "fr": "Écouter un extrait"
+  },
+  {
+    "key": "Play the video: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Play the video: %@",
+    "fr": "Lire la vidéo : %@"
+  },
+  {
+    "key": "Playing",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Playing",
+    "fr": "En lecture"
+  },
+  {
+    "key": "Plays the video",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Plays the video",
+    "fr": "Lit la vidéo"
+  },
+  {
+    "key": "Plays the video from this chapter",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Plays the video from this chapter",
+    "fr": "Lit la vidéo à partir de ce chapitre"
+  },
+  {
+    "key": "Please confirm first.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Please confirm first.",
+    "fr": "Veuillez d’abord confirmer."
+  },
+  {
+    "key": "Podcast",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Podcast",
+    "fr": "Podcast"
+  },
+  {
+    "key": "Podcast language",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Podcast language",
+    "fr": "Langue du podcast"
+  },
+  {
+    "key": "Podcast script",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Podcast script",
+    "fr": "Script des podcasts"
+  },
+  {
+    "key": "Podcast voices",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Podcast voices",
+    "fr": "Voix des podcasts"
+  },
+  {
+    "key": "Podcast with Fish Audio",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Podcast with Fish Audio",
+    "fr": "Podcast avec Fish Audio"
+  },
+  {
+    "key": "Podcast with Google",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Podcast with Google",
+    "fr": "Podcast avec Google"
+  },
+  {
+    "key": "Podcasts of this project",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Podcasts of this project",
+    "fr": "Podcasts de ce projet"
+  },
+  {
+    "key": "Podcasts to be created",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Podcasts to be created",
+    "fr": "Podcasts à créer"
+  },
+  {
+    "key": "Polish",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Polish",
+    "fr": "Polonais"
+  },
+  {
+    "key": "Portuguese",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Portuguese",
+    "fr": "Portugais"
+  },
+  {
+    "key": "Position",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Position",
+    "fr": "Position"
+  },
+  {
+    "key": "Preparing the chapters… The first time takes up to 30 seconds.",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Preparing the chapters… The first time takes up to 30 seconds.",
+    "fr": "Préparation des chapitres… La première fois, cela prend jusqu’à 30 secondes."
+  },
+  {
+    "key": "Preparing the file…",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Preparing the file…",
+    "fr": "Préparation du fichier…"
+  },
+  {
+    "key": "Profile",
+    "platform": "ios",
+    "screen": "navigation",
+    "en": "Profile",
+    "fr": "Profil"
+  },
+  {
+    "key": "Project name",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Project name",
+    "fr": "Nom du projet"
+  },
+  {
+    "key": "Project summary",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Project summary",
+    "fr": "Synthèse du projet"
+  },
+  {
+    "key": "Projects",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Projects",
+    "fr": "Projets"
+  },
+  {
+    "key": "Prompts",
+    "platform": "ios",
+    "screen": "navigation",
+    "en": "Prompts",
+    "fr": "Prompts"
+  },
+  {
+    "key": "Public PDF URL detected",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Public PDF URL detected",
+    "fr": "PDF public détecté"
+  },
+  {
+    "key": "Put the default display settings back?",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Put the default display settings back?",
+    "fr": "Rétablir les réglages d’affichage par défaut ?"
+  },
+  {
+    "key": "Put the default instruction back?",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Put the default instruction back?",
+    "fr": "Rétablir l’instruction par défaut ?"
+  },
+  {
+    "key": "Put the default voices back for %@ in %@?",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Put the default voices back for %@ in %@?",
+    "fr": "Remettre les voix par défaut pour %@ en %@ ?"
+  },
+  {
+    "key": "Putting the audio together…",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Putting the audio together…",
+    "fr": "Assemblage de l’audio…"
+  },
+  {
+    "key": "Queue this video to include it in your next podcast.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Queue this video to include it in your next podcast.",
+    "fr": "Ajoutez cette vidéo pour l'inclure dans votre prochain podcast."
+  },
+  {
+    "key": "RSS / Atom feed detected",
+    "platform": "ios",
+    "screen": "library",
+    "en": "RSS / Atom feed detected",
+    "fr": "Flux RSS / Atom détecté"
+  },
+  {
+    "key": "Re-analyze",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Re-analyze",
+    "fr": "Réanalyser"
+  },
+  {
+    "key": "Read the PDF: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Read the PDF: %@",
+    "fr": "Lire le PDF : %@"
+  },
+  {
+    "key": "Reading the PDF and asking Gemini… (up to a minute)",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Reading the PDF and asking Gemini… (up to a minute)",
+    "fr": "Lecture du PDF et interrogation de Gemini… (jusqu’à une minute)"
+  },
+  {
+    "key": "Reading the PDF and its scanned pages… (up to a minute)",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "Reading the PDF and its scanned pages… (up to a minute)",
+    "fr": "Lecture du PDF et de ses pages scannées… (jusqu’à une minute)"
+  },
+  {
+    "key": "Ready",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Ready",
+    "fr": "Prêt"
+  },
+  {
+    "key": "Recording the audio…",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Recording the audio…",
+    "fr": "Enregistrement de l’audio…"
+  },
+  {
+    "key": "Refresh",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Refresh",
+    "fr": "Actualiser"
+  },
+  {
+    "key": "Remove",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Remove",
+    "fr": "Retirer"
+  },
+  {
+    "key": "Remove from this iPhone",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Remove from this iPhone",
+    "fr": "Retirer de cet iPhone"
+  },
+  {
+    "key": "Rename",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Rename",
+    "fr": "Renommer"
+  },
+  {
+    "key": "Reset to default",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Reset to default",
+    "fr": "Rétablir la valeur par défaut"
+  },
+  {
+    "key": "Retry",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Retry",
+    "fr": "Réessayer"
+  },
+  {
+    "key": "Retry analysis",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Retry analysis",
+    "fr": "Relancer l’analyse"
+  },
+  {
+    "key": "Retry and maybe pay twice?",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Retry and maybe pay twice?",
+    "fr": "Réessayer, au risque de payer deux fois ?"
+  },
+  {
+    "key": "Retry anyway",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Retry anyway",
+    "fr": "Réessayer quand même"
+  },
+  {
+    "key": "Save",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Save",
+    "fr": "Enregistrer"
+  },
+  {
+    "key": "Save YouTube videos and get an AI summary, the main insights and the conclusion of each one.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Save YouTube videos and get an AI summary, the main insights and the conclusion of each one.",
+    "fr": "Enregistrez des vidéos YouTube et obtenez pour chacune un résumé IA, les idées principales et la conclusion."
+  },
+  {
+    "key": "Saved on this iPhone",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Saved on this iPhone",
+    "fr": "Enregistré sur cet iPhone"
+  },
+  {
+    "key": "Saved settings. Save to see your changes here.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Saved settings. Save to see your changes here.",
+    "fr": "Réglages enregistrés. Enregistrez pour voir vos modifications ici."
+  },
+  {
+    "key": "Saved ✓",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Saved ✓",
+    "fr": "Enregistré ✓"
+  },
+  {
+    "key": "Saved, but analysis failed: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Saved, but analysis failed: %@",
+    "fr": "Enregistré, mais l’analyse a échoué : %@"
+  },
+  {
+    "key": "Saving and analysing the video (transcript + Gemini)… this takes about 10 seconds.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Saving and analysing the video (transcript + Gemini)… this takes about 10 seconds.",
+    "fr": "Enregistrement et analyse de la vidéo (transcription + Gemini)… cela prend environ 10 secondes."
+  },
+  {
+    "key": "Saving…",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Saving…",
+    "fr": "Enregistrement…"
+  },
+  {
+    "key": "Scanned PDF (page images, no text layer).",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Scanned PDF (page images, no text layer).",
+    "fr": "PDF scanné (images de pages, sans texte)."
+  },
+  {
+    "key": "Scanned PDF without a summary: summarise it first in the Links tab.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Scanned PDF without a summary: summarise it first in the Links tab.",
+    "fr": "PDF scanné sans résumé : résumez-le d’abord dans l’onglet Liens."
+  },
+  {
+    "key": "Script of about %lld words, read at about %lld words a minute.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Script of about %lld words, read at about %lld words a minute.",
+    "fr": "Script d’environ %lld mots, lu à environ %lld mots par minute."
+  },
+  {
+    "key": "Script of about %lld words.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Script of about %lld words.",
+    "fr": "Script d’environ %lld mots."
+  },
+  {
+    "key": "Search library",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Search library",
+    "fr": "Rechercher dans la bibliothèque"
+  },
+  {
+    "key": "Search title, PDF, project…",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Search title, PDF, project…",
+    "fr": "Rechercher titre, PDF, projet…"
+  },
+  {
+    "key": "Search voices",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Search voices",
+    "fr": "Rechercher une voix"
+  },
+  {
+    "key": "Section title, e.g. Key quotes",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Section title, e.g. Key quotes",
+    "fr": "Titre de la section, ex. Citations clés"
+  },
+  {
+    "key": "Send",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Send",
+    "fr": "Envoyer"
+  },
+  {
+    "key": "Sending the PDF…",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Sending the PDF…",
+    "fr": "Envoi du PDF…"
+  },
+  {
+    "key": "Sent to Fish Audio in [brackets] before the text.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Sent to Fish Audio in [brackets] before the text.",
+    "fr": "Envoyée à Fish Audio entre [crochets] avant le texte."
+  },
+  {
+    "key": "Sent to Gemini as the speaking style.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Sent to Gemini as the speaking style.",
+    "fr": "Envoyée à Gemini comme style de diction."
+  },
+  {
+    "key": "Sent with each piece of the script. The script itself replaces the text placeholder.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Sent with each piece of the script. The script itself replaces the text placeholder.",
+    "fr": "Envoyé avec chaque morceau du script. Le script lui-même remplace l’emplacement du texte."
+  },
+  {
+    "key": "Server",
+    "platform": "ios",
+    "screen": "about",
+    "en": "Server",
+    "fr": "Serveur"
+  },
+  {
+    "key": "Server: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Server: %@",
+    "fr": "Serveur : %@"
+  },
+  {
+    "key": "Share or save",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Share or save",
+    "fr": "Partager ou enregistrer"
+  },
+  {
+    "key": "Share or save to Files",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Share or save to Files",
+    "fr": "Partager ou enregistrer dans Fichiers"
+  },
+  {
+    "key": "Shared budget left this month: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Shared budget left this month: %@",
+    "fr": "Budget commun restant ce mois-ci : %@"
+  },
+  {
+    "key": "Shared budget left this month: %@ of %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Shared budget left this month: %@ of %@",
+    "fr": "Budget commun restant ce mois-ci : %@ sur %@"
+  },
+  {
+    "key": "Shared video",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Shared video",
+    "fr": "Vidéo partagée"
+  },
+  {
+    "key": "Shorter than asked: %@ of %@ (%@)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Shorter than asked: %@ of %@ (%@)",
+    "fr": "Plus court que demandé : %@ sur %@ (%@)"
+  },
+  {
+    "key": "Sign in once with your Google account in the app, then share the video again.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Sign in once with your Google account in the app, then share the video again.",
+    "fr": "Connectez-vous une fois avec votre compte Google dans l’app, puis partagez à nouveau la vidéo."
+  },
+  {
+    "key": "Sign in with Google",
+    "platform": "ios",
+    "screen": "auth",
+    "en": "Sign in with Google",
+    "fr": "Se connecter avec Google"
+  },
+  {
+    "key": "Sign in with your Google account to see your library. New here? Signing in creates your account.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Sign in with your Google account to see your library. New here? Signing in creates your account.",
+    "fr": "Connectez-vous avec votre compte Google pour voir votre bibliothèque. Nouveau ? La connexion crée votre compte."
+  },
+  {
+    "key": "Sign out",
+    "platform": "ios",
+    "screen": "navigation",
+    "en": "Sign out",
+    "fr": "Se déconnecter"
+  },
+  {
+    "key": "Sign out of Brief4you?",
+    "platform": "ios",
+    "screen": "profile",
+    "en": "Sign out of Brief4you?",
+    "fr": "Se déconnecter de Brief4you ?"
+  },
+  {
+    "key": "Sign-in failed: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Sign-in failed: %@",
+    "fr": "Échec de la connexion : %@"
+  },
+  {
+    "key": "Sign-in failed: no code received. Please try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Sign-in failed: no code received. Please try again.",
+    "fr": "Échec de la connexion : aucun code reçu. Veuillez réessayer."
+  },
+  {
+    "key": "Sign-in failed: the answer didn't match the request. Please try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Sign-in failed: the answer didn't match the request. Please try again.",
+    "fr": "Échec de la connexion : la réponse ne correspond pas à la demande. Veuillez réessayer."
+  },
+  {
+    "key": "Smallest card width in the gallery",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Smallest card width in the gallery",
+    "fr": "Largeur minimale des cartes dans la galerie"
+  },
+  {
+    "key": "Spanish (South America)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Spanish (South America)",
+    "fr": "Espagnol (Amérique du Sud)"
+  },
+  {
+    "key": "Spanish (Spain)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Spanish (Spain)",
+    "fr": "Espagnol (Espagne)"
+  },
+  {
+    "key": "Speed: %@×",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Speed: %@×",
+    "fr": "Vitesse : %@×"
+  },
+  {
+    "key": "Spoken in English, the language of your profile.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Spoken in English, the language of your profile.",
+    "fr": "En anglais, la langue de votre profil."
+  },
+  {
+    "key": "Spoken in French, the language of your profile.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Spoken in French, the language of your profile.",
+    "fr": "En français, la langue de votre profil."
+  },
+  {
+    "key": "Stop the sample",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Stop the sample",
+    "fr": "Arrêter l’extrait"
+  },
+  {
+    "key": "Summary failed",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Summary failed",
+    "fr": "Échec de la synthèse"
+  },
+  {
+    "key": "Summary failed: can't be used",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Summary failed: can't be used",
+    "fr": "Échec du résumé : inutilisable"
+  },
+  {
+    "key": "Swedish",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Swedish",
+    "fr": "Suédois"
+  },
+  {
+    "key": "Text kept from the first %lld of %lld pages.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Text kept from the first %lld of %lld pages.",
+    "fr": "Texte conservé pour les %lld premières pages sur %lld."
+  },
+  {
+    "key": "The YouTube player couldn't be loaded. Check your connection and try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The YouTube player couldn't be loaded. Check your connection and try again.",
+    "fr": "Impossible de charger le lecteur YouTube. Vérifiez votre connexion et réessayez."
+  },
+  {
+    "key": "The analyses were long, so each one was shortened before writing this summary.",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "The analyses were long, so each one was shortened before writing this summary.",
+    "fr": "Les analyses étaient longues : chacune a été raccourcie avant la rédaction de ce résumé."
+  },
+  {
+    "key": "The analysis came back empty.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "The analysis came back empty.",
+    "fr": "L’analyse est revenue vide."
+  },
+  {
+    "key": "The chapter service isn't available right now. Try again in a moment.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The chapter service isn't available right now. Try again in a moment.",
+    "fr": "Le service de chapitres n’est pas disponible pour le moment. Réessayez dans un instant."
+  },
+  {
+    "key": "The chapters couldn't be made.",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "The chapters couldn't be made.",
+    "fr": "Impossible de créer les chapitres."
+  },
+  {
+    "key": "The last update failed: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The last update failed: %@",
+    "fr": "La dernière mise à jour a échoué : %@"
+  },
+  {
+    "key": "The owner of this video doesn't allow it to be played in other apps.",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "The owner of this video doesn't allow it to be played in other apps.",
+    "fr": "Le propriétaire de cette vidéo n’autorise pas sa lecture dans d’autres apps."
+  },
+  {
+    "key": "The owner of this video doesn't allow it to be played in other apps. Open it in YouTube.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The owner of this video doesn't allow it to be played in other apps. Open it in YouTube.",
+    "fr": "Le propriétaire de cette vidéo n’autorise pas sa lecture dans d’autres apps. Ouvrez-la dans YouTube."
+  },
+  {
+    "key": "The podcast may come out shorter than asked.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The podcast may come out shorter than asked.",
+    "fr": "Le podcast risque d’être plus court que demandé."
+  },
+  {
+    "key": "The price of this voice service is unknown.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The price of this voice service is unknown.",
+    "fr": "Le tarif de ce service de voix est inconnu."
+  },
+  {
+    "key": "The script came out shorter than planned.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The script came out shorter than planned.",
+    "fr": "Le script est plus court que prévu."
+  },
+  {
+    "key": "The server address in Config.swift isn't valid. It should look like https://my-app.onrender.com",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server address in Config.swift isn't valid. It should look like https://my-app.onrender.com",
+    "fr": "L’adresse du serveur dans Config.swift n’est pas valide. Elle doit ressembler à https://my-app.onrender.com"
+  },
+  {
+    "key": "The server address must start with https:// (see Config.swift).",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server address must start with https:// (see Config.swift).",
+    "fr": "L’adresse du serveur doit commencer par https:// (voir Config.swift)."
+  },
+  {
+    "key": "The server can't make this podcast right now.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server can't make this podcast right now.",
+    "fr": "Le serveur ne peut pas créer ce podcast pour l’instant."
+  },
+  {
+    "key": "The server couldn't download this PDF. Check the address and try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server couldn't download this PDF. Check the address and try again.",
+    "fr": "Le serveur n’a pas pu télécharger ce PDF. Vérifiez l’adresse et réessayez."
+  },
+  {
+    "key": "The server couldn't store the PDF. Nothing was saved. Try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server couldn't store the PDF. Nothing was saved. Try again.",
+    "fr": "Le serveur n’a pas pu stocker le PDF. Rien n’a été enregistré. Réessayez."
+  },
+  {
+    "key": "The server didn't answer within %lld seconds. It may still be waking up. Try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server didn't answer within %lld seconds. It may still be waking up. Try again.",
+    "fr": "Le serveur n’a pas répondu en %lld secondes. Il est peut-être encore en train de se réveiller. Réessayez."
+  },
+  {
+    "key": "The server didn't give an estimate.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server didn't give an estimate.",
+    "fr": "Le serveur n’a pas donné d’estimation."
+  },
+  {
+    "key": "The server downloads the PDF and keeps its own copy.",
+    "platform": "ios",
+    "screen": "library",
+    "en": "The server downloads the PDF and keeps its own copy.",
+    "fr": "Le serveur télécharge le PDF et en garde sa propre copie."
+  },
+  {
+    "key": "The server is downloading the PDF…",
+    "platform": "ios",
+    "screen": "library",
+    "en": "The server is downloading the PDF…",
+    "fr": "Le serveur télécharge le PDF…"
+  },
+  {
+    "key": "The server may take up to a minute to wake up.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "The server may take up to a minute to wake up.",
+    "fr": "Le serveur peut mettre jusqu’à une minute à se réveiller."
+  },
+  {
+    "key": "The server returned an error (%lld). Try again in a moment.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server returned an error (%lld). Try again in a moment.",
+    "fr": "Le serveur a renvoyé une erreur (%lld). Réessayez dans un instant."
+  },
+  {
+    "key": "The server says this isn't a valid URL.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server says this isn't a valid URL.",
+    "fr": "Le serveur indique que cette URL n’est pas valide."
+  },
+  {
+    "key": "The server sent chapters this app can't read.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The server sent chapters this app can't read.",
+    "fr": "Le serveur a envoyé des chapitres que l’app ne sait pas lire."
+  },
+  {
+    "key": "The ticked videos don't have enough material for this length: the podcast will probably be shorter.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The ticked videos don't have enough material for this length: the podcast will probably be shorter.",
+    "fr": "Les vidéos cochées n’ont pas assez de matière pour cette durée : le podcast sera probablement plus court."
+  },
+  {
+    "key": "The upload failed. Try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The upload failed. Try again.",
+    "fr": "L’envoi a échoué. Réessayez."
+  },
+  {
+    "key": "The videos and documents stay in your library. Only the project and its summary are deleted.",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "The videos and documents stay in your library. Only the project and its summary are deleted.",
+    "fr": "Les vidéos et documents restent dans votre bibliothèque. Seuls le projet et son résumé sont supprimés."
+  },
+  {
+    "key": "The videos don't have enough material for this length.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The videos don't have enough material for this length.",
+    "fr": "Les vidéos n’ont pas assez de matière pour cette durée."
+  },
+  {
+    "key": "The view everyone sees first, and the size of the pictures. Each person can still choose another view for themselves.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "The view everyone sees first, and the size of the pictures. Each person can still choose another view for themselves.",
+    "fr": "L’affichage que chacun voit en premier, et la taille des images. Chaque personne peut toujours choisir un autre affichage pour elle-même."
+  },
+  {
+    "key": "The voice and the direction sent with the script to the voice service, for each language. New podcasts use them; podcasts already made keep theirs.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "The voice and the direction sent with the script to the voice service, for each language. New podcasts use them; podcasts already made keep theirs.",
+    "fr": "La voix et la consigne envoyées avec le script au service de voix, pour chaque langue. Les nouveaux podcasts les utilisent ; les podcasts déjà créés gardent les leurs."
+  },
+  {
+    "key": "The voice spoke faster than planned.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The voice spoke faster than planned.",
+    "fr": "La voix a parlé plus vite que prévu."
+  },
+  {
+    "key": "The voice spoke slower than planned.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "The voice spoke slower than planned.",
+    "fr": "La voix a parlé plus lentement que prévu."
+  },
+  {
+    "key": "Thinking…",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "Thinking…",
+    "fr": "Réflexion…"
+  },
+  {
+    "key": "This PDF can't be shown on this iPhone.",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "This PDF can't be shown on this iPhone.",
+    "fr": "Ce PDF ne peut pas être affiché sur cet iPhone."
+  },
+  {
+    "key": "This PDF has no pages.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This PDF has no pages.",
+    "fr": "Ce PDF n’a aucune page."
+  },
+  {
+    "key": "This PDF is damaged or invalid.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This PDF is damaged or invalid.",
+    "fr": "Ce PDF est endommagé ou invalide."
+  },
+  {
+    "key": "This PDF is long: Gemini read a shortened version of every page.",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "This PDF is long: Gemini read a shortened version of every page.",
+    "fr": "Ce PDF est long : Gemini a lu une version raccourcie de chaque page."
+  },
+  {
+    "key": "This PDF is protected by a password, so it can't be read. Remove the password and try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This PDF is protected by a password, so it can't be read. Remove the password and try again.",
+    "fr": "Ce PDF est protégé par un mot de passe et ne peut pas être lu. Retirez le mot de passe et réessayez."
+  },
+  {
+    "key": "This PDF is too complex to read.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This PDF is too complex to read.",
+    "fr": "Ce PDF est trop complexe à lire."
+  },
+  {
+    "key": "This PDF is too large for the server.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This PDF is too large for the server.",
+    "fr": "Ce PDF est trop volumineux pour le serveur."
+  },
+  {
+    "key": "This address can't be used. Use a public https:// address.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This address can't be used. Use a public https:// address.",
+    "fr": "Cette adresse ne peut pas être utilisée. Utilisez une adresse publique en https://."
+  },
+  {
+    "key": "This address redirects too many times.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This address redirects too many times.",
+    "fr": "Cette adresse redirige trop de fois."
+  },
+  {
+    "key": "This isn't a PDF file.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This isn't a PDF file.",
+    "fr": "Ce n’est pas un fichier PDF."
+  },
+  {
+    "key": "This link or project no longer exists. Refresh and try again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This link or project no longer exists. Refresh and try again.",
+    "fr": "Ce lien ou ce projet n’existe plus. Actualisez et réessayez."
+  },
+  {
+    "key": "This server can't import PDFs yet.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This server can't import PDFs yet.",
+    "fr": "Ce serveur ne peut pas encore importer de PDF."
+  },
+  {
+    "key": "This summary leaves out %lld scanned pages: the PDF is too large for Gemini to read its page images, so only its text was used.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This summary leaves out %lld scanned pages: the PDF is too large for Gemini to read its page images, so only its text was used.",
+    "fr": "Ce résumé laisse de côté %lld pages scannées : le PDF est trop volumineux pour que Gemini lise les images de ses pages, seul son texte a donc été utilisé."
+  },
+  {
+    "key": "This summary leaves out 1 scanned page: the PDF is too large for Gemini to read its page images, so only its text was used.",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "This summary leaves out 1 scanned page: the PDF is too large for Gemini to read its page images, so only its text was used.",
+    "fr": "Ce résumé laisse de côté 1 page scannée : le PDF est trop volumineux pour que Gemini lise les images de ses pages, seul son texte a donc été utilisé."
+  },
+  {
+    "key": "This usually takes 5–15 seconds.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "This usually takes 5–15 seconds.",
+    "fr": "Cela prend en général 5 à 15 secondes."
+  },
+  {
+    "key": "This video can't be found: it was removed or made private.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This video can't be found: it was removed or made private.",
+    "fr": "Cette vidéo est introuvable : elle a été supprimée ou rendue privée."
+  },
+  {
+    "key": "This video can't be played here. Open it in YouTube.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This video can't be played here. Open it in YouTube.",
+    "fr": "Cette vidéo ne peut pas être lue ici. Ouvrez-la dans YouTube."
+  },
+  {
+    "key": "This video has no chapters.",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "This video has no chapters.",
+    "fr": "Cette vidéo n’a pas de chapitres."
+  },
+  {
+    "key": "This video is already saved: here is its analysis.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "This video is already saved: here is its analysis.",
+    "fr": "Cette vidéo est déjà enregistrée : voici son analyse."
+  },
+  {
+    "key": "Thumbnail width in the list",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Thumbnail width in the list",
+    "fr": "Largeur des miniatures dans la liste"
+  },
+  {
+    "key": "Thumbnails",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Thumbnails",
+    "fr": "Miniatures"
+  },
+  {
+    "key": "Tick all",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Tick all",
+    "fr": "Tout cocher"
+  },
+  {
+    "key": "Tick at least one video or document.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Tick at least one video or document.",
+    "fr": "Cochez au moins une vidéo ou un document."
+  },
+  {
+    "key": "Tick at least one video.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Tick at least one video.",
+    "fr": "Cochez au moins une vidéo."
+  },
+  {
+    "key": "Title (optional)",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Title (optional)",
+    "fr": "Titre (facultatif)"
+  },
+  {
+    "key": "Too long: %lld characters, at most %lld.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Too long: %lld characters, at most %lld.",
+    "fr": "Trop long : %lld caractères, au maximum %lld."
+  },
+  {
+    "key": "Turn YouTube videos, articles, PDFs, and feeds into concise AI briefs and ready-to-listen podcasts.",
+    "platform": "ios",
+    "screen": "about",
+    "en": "Turn YouTube videos, articles, PDFs, and feeds into concise AI briefs and ready-to-listen podcasts.",
+    "fr": "Transformez vos vidéos YouTube, articles, PDF et flux en résumés IA clairs et en podcasts prêts à écouter."
+  },
+  {
+    "key": "Two hosts",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Two hosts",
+    "fr": "Deux animateurs"
+  },
+  {
+    "key": "Undo changes",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Undo changes",
+    "fr": "Annuler les modifications"
+  },
+  {
+    "key": "Untick all",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Untick all",
+    "fr": "Tout décocher"
+  },
+  {
+    "key": "Up to date",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Up to date",
+    "fr": "À jour"
+  },
+  {
+    "key": "Update summary",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Update summary",
+    "fr": "Mettre à jour la synthèse"
+  },
+  {
+    "key": "Updating podcast list…",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Updating podcast list…",
+    "fr": "Mise à jour de la liste de podcasts…"
+  },
+  {
+    "key": "Used for the app, the share sheet and the AI analysis of new videos.",
+    "platform": "ios",
+    "screen": "profile",
+    "en": "Used for the app, the share sheet and the AI analysis of new videos.",
+    "fr": "Utilisée pour l’app, le menu de partage et l’analyse IA des nouvelles vidéos."
+  },
+  {
+    "key": "Using the default instruction.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Using the default instruction.",
+    "fr": "Instruction par défaut."
+  },
+  {
+    "key": "Using the default settings.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Using the default settings.",
+    "fr": "Réglages par défaut."
+  },
+  {
+    "key": "Version %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Version %@",
+    "fr": "Version %@"
+  },
+  {
+    "key": "Version %@ (build %@)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Version %@ (build %@)",
+    "fr": "Version %@ (build %@)"
+  },
+  {
+    "key": "Version not available (older server)",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Version not available (older server)",
+    "fr": "Version non disponible (serveur plus ancien)"
+  },
+  {
+    "key": "Very long text: only its beginning was kept.",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Very long text: only its beginning was kept.",
+    "fr": "Texte très long : seul son début a été conservé."
+  },
+  {
+    "key": "Video",
+    "platform": "ios",
+    "screen": "reader",
+    "en": "Video",
+    "fr": "Vidéo"
+  },
+  {
+    "key": "Video chapters",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "Video chapters",
+    "fr": "Chapitres des vidéos"
+  },
+  {
+    "key": "Videos",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Videos",
+    "fr": "Vidéos"
+  },
+  {
+    "key": "Videos and documents",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Videos and documents",
+    "fr": "Vidéos et documents"
+  },
+  {
+    "key": "Videos that already have an analysis in your language are free.",
+    "platform": "ios",
+    "screen": "profile",
+    "en": "Videos that already have an analysis in your language are free.",
+    "fr": "Les vidéos déjà analysées dans votre langue ne sont pas décomptées."
+  },
+  {
+    "key": "Videos, documents or their analyses changed since this summary was written. Update it to include them.",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "Videos, documents or their analyses changed since this summary was written. Update it to include them.",
+    "fr": "Des vidéos, des documents ou leurs analyses ont changé depuis la rédaction de ce résumé. Mettez-le à jour pour les inclure."
+  },
+  {
+    "key": "View",
+    "platform": "ios",
+    "screen": "general",
+    "en": "View",
+    "fr": "Affichage"
+  },
+  {
+    "key": "Voice for %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Voice for %@",
+    "fr": "Voix : %@"
+  },
+  {
+    "key": "Voice service",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Voice service",
+    "fr": "Service de voix"
+  },
+  {
+    "key": "Voice: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Voice: %@",
+    "fr": "Voix : %@"
+  },
+  {
+    "key": "Voices",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Voices",
+    "fr": "Voix"
+  },
+  {
+    "key": "Voices: %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Voices: %@",
+    "fr": "Voix : %@"
+  },
+  {
+    "key": "Waiting to start (number %lld in line)…",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Waiting to start (number %lld in line)…",
+    "fr": "En attente (n° %lld dans la file)…"
+  },
+  {
+    "key": "Waiting to start…",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Waiting to start…",
+    "fr": "En attente…"
+  },
+  {
+    "key": "Webpage link detected",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Webpage link detected",
+    "fr": "Page web détectée"
+  },
+  {
+    "key": "What is sent to %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "What is sent to %@",
+    "fr": "Ce qui est envoyé à %@"
+  },
+  {
+    "key": "When a creator has not added chapters to a video, Gemini follows this instruction to write them from the transcript. Chapters already made are kept.",
+    "platform": "ios",
+    "screen": "admin",
+    "en": "When a creator has not added chapters to a video, Gemini follows this instruction to write them from the transcript. Chapters already made are kept.",
+    "fr": "Quand le créateur n’a pas ajouté de chapitres à une vidéo, Gemini suit cette instruction pour les rédiger à partir de la transcription. Les chapitres déjà créés sont conservés."
+  },
+  {
+    "key": "When more new RSS posts arrive than fit in one episode, AI picks the best stories from their headlines. High-priority feeds are favored over Normal and Low feeds during selection. When only a few posts arrive, all of them are included.",
+    "platform": "ios",
+    "screen": "rss",
+    "en": "When more new RSS posts arrive than fit in one episode, AI picks the best stories from their headlines. High-priority feeds are favored over Normal and Low feeds during selection. When only a few posts arrive, all of them are included.",
+    "fr": "Lorsque plus de nouveaux articles RSS arrivent qu’un épisode ne peut en contenir, l’IA sélectionne les meilleurs sujets d’après leurs titres. Les flux en priorité Haute sont privilégiés par rapport aux flux Normale et Basse. S’il y a peu d’articles, ils sont tous inclus."
+  },
+  {
+    "key": "Will be added to your podcasts to be created.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "Will be added to your podcasts to be created.",
+    "fr": "Sera ajouté à vos podcasts à créer."
+  },
+  {
+    "key": "Writing the project summary… this can take up to 30 seconds.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Writing the project summary… this can take up to 30 seconds.",
+    "fr": "Rédaction de la synthèse du projet… cela peut prendre jusqu’à 30 secondes."
+  },
+  {
+    "key": "Writing the script…",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Writing the script…",
+    "fr": "Écriture du script…"
+  },
+  {
+    "key": "You",
+    "platform": "ios",
+    "screen": "chat",
+    "en": "You",
+    "fr": "Vous"
+  },
+  {
+    "key": "You aren't allowed to do this.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "You aren't allowed to do this.",
+    "fr": "Vous n’avez pas l’autorisation de faire cela."
+  },
+  {
+    "key": "You can leave the app: the podcast is made on the server.",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "You can leave the app: the podcast is made on the server.",
+    "fr": "Vous pouvez quitter l’app : le podcast est créé sur le serveur."
+  },
+  {
+    "key": "You can pick projects now: add them once the video is saved.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "You can pick projects now: add them once the video is saved.",
+    "fr": "Vous pouvez déjà choisir des projets : ajoutez-les une fois la vidéo enregistrée."
+  },
+  {
+    "key": "You can select projects, add to podcasts to be created, and tap Done without waiting.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "You can select projects, add to podcasts to be created, and tap Done without waiting.",
+    "fr": "Vous pouvez choisir des projets, ajouter aux podcasts à créer et appuyer sur OK sans attendre."
+  },
+  {
+    "key": "You had already imported this PDF: here it is.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "You had already imported this PDF: here it is.",
+    "fr": "Vous aviez déjà importé ce PDF : le voici."
+  },
+  {
+    "key": "You have no projects yet. Create one to group videos and get a combined summary.",
+    "platform": "ios",
+    "screen": "share_extension",
+    "en": "You have no projects yet. Create one to group videos and get a combined summary.",
+    "fr": "Vous n’avez pas encore de projet. Créez-en un pour regrouper des vidéos et obtenir une synthèse commune."
+  },
+  {
+    "key": "You've reached today's limit of new chapters. Try again tomorrow.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "You've reached today's limit of new chapters. Try again tomorrow.",
+    "fr": "Vous avez atteint la limite de nouveaux chapitres pour aujourd’hui. Réessayez demain."
+  },
+  {
+    "key": "YouTube channel RSS feed detected",
+    "platform": "ios",
+    "screen": "library",
+    "en": "YouTube channel RSS feed detected",
+    "fr": "Chaîne YouTube (flux RSS) détectée"
+  },
+  {
+    "key": "YouTube video detected",
+    "platform": "ios",
+    "screen": "library",
+    "en": "YouTube video detected",
+    "fr": "Vidéo YouTube détectée"
+  },
+  {
+    "key": "Your PDFs are private: they are kept in your own storage and only you can open them. After the import, Gemini writes a summary, as for a video.",
+    "platform": "ios",
+    "screen": "library",
+    "en": "Your PDFs are private: they are kept in your own storage and only you can open them. After the import, Gemini writes a summary, as for a video.",
+    "fr": "Vos PDF sont privés : ils sont conservés dans votre propre stockage et vous seul pouvez les ouvrir. Après l’import, Gemini rédige un résumé, comme pour une vidéo."
+  },
+  {
+    "key": "Your podcasts",
+    "platform": "ios",
+    "screen": "podcasts",
+    "en": "Your podcasts",
+    "fr": "Vos podcasts"
+  },
+  {
+    "key": "Your session has expired. Please sign in again in Brief4you.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Your session has expired. Please sign in again in Brief4you.",
+    "fr": "Votre session a expiré. Reconnectez-vous dans Brief4you."
+  },
+  {
+    "key": "Your session has expired. Please sign in again.",
+    "platform": "ios",
+    "screen": "general",
+    "en": "Your session has expired. Please sign in again.",
+    "fr": "Votre session a expiré. Veuillez vous reconnecter."
+  },
+  {
+    "key": "from %lld sources",
+    "platform": "ios",
+    "screen": "general",
+    "en": "from %lld sources",
+    "fr": "à partir de %lld sources"
+  },
+  {
+    "key": "from 1 source",
+    "platform": "ios",
+    "screen": "projects",
+    "en": "from 1 source",
+    "fr": "à partir d’1 source"
+  },
+  {
+    "key": "https://…",
+    "platform": "ios",
+    "screen": "general",
+    "en": "https://…",
+    "fr": "https://…"
+  },
+  {
+    "key": "https://…/document.pdf",
+    "platform": "ios",
+    "screen": "library",
+    "en": "https://…/document.pdf",
+    "fr": "https://…/document.pdf"
+  },
+  {
+    "key": "page images read",
+    "platform": "ios",
+    "screen": "analysis",
+    "en": "page images read",
+    "fr": "images des pages lues"
+  },
+  {
+    "key": "revision %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "revision %@",
+    "fr": "révision %@"
+  },
+  {
+    "key": "revision unknown",
+    "platform": "ios",
+    "screen": "general",
+    "en": "revision unknown",
+    "fr": "révision inconnue"
+  },
+  {
+    "key": "speed %@×",
+    "platform": "ios",
+    "screen": "general",
+    "en": "speed %@×",
+    "fr": "vitesse %@×"
+  },
+  {
+    "key": "uncommitted changes",
+    "platform": "ios",
+    "screen": "general",
+    "en": "uncommitted changes",
+    "fr": "modifications non validées"
+  },
+  {
+    "key": "unknown",
+    "platform": "ios",
+    "screen": "general",
+    "en": "unknown",
+    "fr": "inconnue"
+  },
+  {
+    "key": "unknown error",
+    "platform": "ios",
+    "screen": "general",
+    "en": "unknown error",
+    "fr": "erreur inconnue"
+  },
+  {
+    "key": "⏰ %@",
+    "platform": "ios",
+    "screen": "general",
+    "en": "⏰ %@",
+    "fr": ""
+  }
+]

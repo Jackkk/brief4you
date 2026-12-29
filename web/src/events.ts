@@ -1,8 +1,8 @@
 import { apiUrl, tokenStore } from "./api";
 
-export type SyncDomain = "links" | "projects" | "rss" | "podcasts" | "queue" | "messages" | "me";
+export type SyncDomain = "links" | "projects" | "rss" | "podcasts" | "queue" | "messages" | "me" | "texts";
 
-const VALID_DOMAINS = new Set<SyncDomain>(["links", "projects", "rss", "podcasts", "queue", "messages", "me"]);
+const VALID_DOMAINS = new Set<SyncDomain>(["links", "projects", "rss", "podcasts", "queue", "messages", "me", "texts"]);
 const BACKOFF_MS = [1000, 2000, 5000, 10000, 30000];
 const COALESCE_MS = 250;
 const ACTIVITY_THROTTLE_MS = 10_000;

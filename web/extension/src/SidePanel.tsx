@@ -18,7 +18,7 @@ interface TabInfo {
 
 /** The side panel: follows the tab shown in this window and adapts (signed out, video, PDF, other page). */
 export default function SidePanel() {
-  const { t, lang, setLang } = useI18n();
+  const { t, lang, setLang, refreshTexts } = useI18n();
   const [signedIn, setSignedIn] = useState(isSignedIn());
   const [me, setMe] = useState<Me | null>(null);
   const [tab, setTab] = useState<TabInfo | null>(null);
@@ -123,6 +123,8 @@ export default function SidePanel() {
             setMe(u);
             setLang(u.language);
           }).catch(() => undefined);
+        } else if (d === "texts") {
+          void refreshTexts();
         }
       }
     };

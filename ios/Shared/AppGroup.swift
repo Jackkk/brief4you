@@ -66,10 +66,87 @@ nonisolated enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     )
 }
 
+/// Thread-safe cache of server-edited UI text overrides shared via AppGroup UserDefaults.
+/// Falls back seamlessly to bundled Localizable.xcstrings strings when no override exists.
+nonisolated enum TextOverrides {
+    private static let cacheKey = "ui_texts_overrides_cache_v1"
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var memory: [String: [String: String]]?
+    nonisolated(unsafe) private static var cachedETag: String?
+
+    private struct CachePayload: Codable {
+        let version: Int
+        let etag: String?
+        let overrides: [String: [String: String]]
+    }
+
+    private struct ServerResponse: Decodable {
+        let version: Int
+        let overrides: [String: [String: String]]
+    }
+
+    private static func loadLocked() -> [String: [String: String]] {
+        if let memory { return memory }
+        if let data = AppGroup.defaults.data(forKey: cacheKey),
+           let decoded = try? JSONDecoder().decode(CachePayload.self, from: data) {
+            memory = decoded.overrides
+            cachedETag = decoded.etag
+            return decoded.overrides
+        }
+        memory = [:]
+        return [:]
+    }
+
+    static func override(for key: String, lang: String) -> String? {
+        lock.withLock {
+            loadLocked()[lang]?[key]
+        }
+    }
+
+    /// Revalidates cached iOS text overrides against GET /api/texts?platform=ios using ETag.
+    /// Returns true if the overrides changed.
+    @discardableResult
+    static func refresh(baseURL: URL) async -> Bool {
+        var components = URLComponents(url: baseURL.appendingPathComponent("api/texts"), resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "platform", value: "ios")]
+        guard let url = components?.url else { return false }
+
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        let etag = lock.withLock { cachedETag }
+        if let etag {
+            request.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return false }
+            if http.statusCode == 304 { return false }
+            guard (200...299).contains(http.statusCode) else { return false }
+            let server = try JSONDecoder().decode(ServerResponse.self, from: data)
+            let newETag = http.value(forHTTPHeaderField: "ETag")
+            let payload = CachePayload(version: server.version, etag: newETag, overrides: server.overrides)
+            if let encoded = try? JSONEncoder().encode(payload) {
+                AppGroup.defaults.set(encoded, forKey: cacheKey)
+            }
+            lock.withLock {
+                memory = server.overrides
+                cachedETag = newETag
+            }
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
 /// Translates a text of the app into the language chosen in the profile.
-/// The English text is the key; French translations live in Localizable.xcstrings.
+/// Checks server-edited overrides first; falls back to Localizable.xcstrings.
 nonisolated func L(_ key: String.LocalizationValue) -> String {
     let language = AppLanguage.current
+    let rawKey = String(describing: key)
+    if let overridden = TextOverrides.override(for: rawKey, lang: language.rawValue), !overridden.isEmpty {
+        return overridden
+    }
     return String(localized: key, bundle: AppLanguage.bundles[language] ?? .main, locale: language.locale)
 }
 

@@ -604,3 +604,53 @@ export interface ChatModelsConfig {
   models: Record<PlanTier, string>;
   default_model: string;
 }
+
+export type TextPlatform = "shared" | "web" | "extension" | "ios" | "android";
+
+export interface UiTextItem {
+  key: string;
+  platform: TextPlatform;
+  screen: string;
+  max_length: number | null;
+  values: Record<string, string>;
+  defaults: Record<string, string>;
+  modified: Record<string, boolean>;
+  history_counts: Record<string, number>;
+  placeholders: string[];
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+export interface UiTextListResponse {
+  version: number;
+  languages: string[];
+  platforms: TextPlatform[];
+  items: UiTextItem[];
+}
+
+export interface UiTextChangeInput {
+  key: string;
+  platform: string;
+  lang: string;
+  value: string;
+}
+
+export interface UiTextPlaceholderWarning {
+  key: string;
+  platform: string;
+  lang: string;
+  missing: string[];
+}
+
+export interface UiTextSaveResponse {
+  updated: number;
+  version: number;
+  warnings: UiTextPlaceholderWarning[];
+}
+
+export interface UiTextHistoryItem {
+  id: number;
+  value: string;
+  changed_at: string;
+  changed_by: string | null;
+}

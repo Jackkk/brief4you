@@ -27,6 +27,8 @@ from . import (
     scheduler,
     share_routes,
     stats_routes,
+    text_routes,
+    text_service,
 )
 from .models import DEFAULT_PROMPTS, Prompt
 from .podcast_messages import ApiError
@@ -52,6 +54,8 @@ async def lifespan(_app: FastAPI):
         with SessionLocal() as db:
             db.add_all(Prompt(position=i, **p) for i, p in enumerate(DEFAULT_PROMPTS, start=1))
             db.commit()
+    with SessionLocal() as db:
+        text_service.seed_if_missing(db)
     podcast_worker.recover()  # jobs cut by a restart become "interrupted"; queued ones start again
     podcast_worker.start()
     scheduler.start()
@@ -118,6 +122,8 @@ app.include_router(player_routes.router)
 app.include_router(player_routes.admin_router)
 app.include_router(admin_routes.router)
 app.include_router(admin_routes.owner_router)
+app.include_router(text_routes.public_router)
+app.include_router(text_routes.admin_router)
 app.include_router(share_routes.router)
 app.include_router(stats_routes.router)
 app.include_router(share_routes.public_router)

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .analysis import attach_web_analyses
-from .auth import get_current_user
+from .auth import current_user as get_current_user
 from .database import get_db
 from .models import Link, Podcast, User
 

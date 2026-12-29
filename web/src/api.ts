@@ -2,7 +2,8 @@ import type {
   AdminDashboard, AdminUser, ChatHistory, ChatModelsConfig, DashboardPeriod, MessagesResponse, OwnerSettings, PodcastSchedule, PricingConfig,
   RssDiscoveredFeed, RssFeed, RssPolicies, RssPostDetail, RssPostHeader, UserMessage, VersionInfo,
   AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastLanguage, PodcastOptions, PodcastPrompt, PodcastProvider,
-  PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse, VoiceEntry,
+  PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse,
+  UiTextChangeInput, UiTextHistoryItem, UiTextListResponse, UiTextSaveResponse, VoiceEntry,
   VoiceOption,
 } from "./types";
 import type { Language } from "./i18n";
@@ -456,4 +457,22 @@ export const chatApi = {
       body: JSON.stringify({ message }),
     }),
   clear: (linkId: number) => request<void>(`/api/links/${linkId}/chat`, { method: "DELETE" }),
+};
+
+export const textsApi = {
+  listAdmin: () => request<UiTextListResponse>("/api/admin/texts"),
+  saveAdmin: (changes: UiTextChangeInput[]) =>
+    request<UiTextSaveResponse>("/api/admin/texts", {
+      method: "PUT",
+      body: JSON.stringify({ changes }),
+    }),
+  history: (key: string, platform: string, lang: string) => {
+    const q = new URLSearchParams({ key, platform, lang });
+    return request<{ items: UiTextHistoryItem[] }>(`/api/admin/texts/history?${q.toString()}`);
+  },
+  reset: (key: string, platform: string, lang: string) =>
+    request<{ updated: number; version: number; value?: string }>("/api/admin/texts/reset", {
+      method: "POST",
+      body: JSON.stringify({ key, platform, lang }),
+    }),
 };

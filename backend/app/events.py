@@ -21,7 +21,7 @@ from fastapi.responses import StreamingResponse
 from .auth import TOKEN_PREFIX, _user_from_app_token, unauthorized
 from .database import SessionLocal
 
-VALID_DOMAINS = frozenset({"links", "projects", "rss", "podcasts", "queue", "messages", "me"})
+VALID_DOMAINS = frozenset({"links", "projects", "rss", "podcasts", "queue", "messages", "me", "texts"})
 HEARTBEAT_SECONDS = 25.0
 MAX_QUEUED_EVENTS = 64
 
@@ -67,6 +67,26 @@ def notify(user_id: int, *domains: str) -> None:
 
 def notify_many(user_id: int, domains: Iterable[str]) -> None:
     notify(user_id, *domains)
+
+
+def notify_all(*domains: str) -> None:
+    """Broadcast a global domain-change hint (e.g. 'texts') to all connected SSE clients."""
+    if not domains:
+        return
+    clean = sorted({d for d in domains if d in VALID_DOMAINS})
+    if not clean:
+        return
+    with _lock:
+        targets = [sub for subs in _subscribers.values() for sub in subs]
+    if not targets:
+        return
+    payload = json.dumps({"domains": clean}, separators=(",", ":"))
+    for loop, q in targets:
+        if not loop.is_closed():
+            try:
+                loop.call_soon_threadsafe(_enqueue, q, payload)
+            except RuntimeError:
+                pass
 
 
 async def subscribe(user_id: int, is_disconnected=None) -> AsyncIterator[str]:

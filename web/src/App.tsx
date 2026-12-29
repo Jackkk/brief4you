@@ -49,7 +49,7 @@ const startPage = PAGES.find((p) => p === rawStartPage) ?? "links";
 const startLink = Number(startParams.get("link")) || null;
 
 function LinksApp() {
-  const { t, lang, setLang } = useI18n();
+  const { t, lang, setLang, refreshTexts } = useI18n();
   const [token, setToken] = useState<string | null>(tokenStore.get());
   const [checking, setChecking] = useState(!tokenStore.get());
   const [authMessage, setAuthMessage] = useState<string | null>(null);
@@ -71,6 +71,7 @@ function LinksApp() {
   const [queueIds, setQueueIds] = useState<number[]>([]);
   const [rssRefreshKey, setRssRefreshKey] = useState(0);
   const [podcastRefreshKey, setPodcastRefreshKey] = useState(0);
+  const [textsRefreshKey, setTextsRefreshKey] = useState(0);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; message: string; retry?: () => void }[]>([]);
@@ -266,10 +267,13 @@ function LinksApp() {
               setMe(user);
             }),
           );
+        } else if (domain === "texts") {
+          setTextsRefreshKey((k) => k + 1);
+          void refreshTexts();
         }
       }
     },
-    [signedOut],
+    [signedOut, refreshTexts],
   );
 
   // Live SSE subscription: instant cross-device updates while tab is visible & active,
@@ -803,7 +807,7 @@ function LinksApp() {
           </ol>
         </section>
       ) : page === "admin" && me?.is_admin ? (
-        <AdminPage me={me} onError={handleError} onMeChanged={loadMe} />
+        <AdminPage me={me} onError={handleError} onMeChanged={loadMe} textsRefreshKey={textsRefreshKey} />
       ) : page === "profile" && me ? (
         <ProfilePage
           me={me}

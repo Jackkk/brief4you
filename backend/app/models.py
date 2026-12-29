@@ -753,3 +753,35 @@ class LinkChatMessage(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class UiText(Base):
+    """Editable UI text element organized by platform and screen, stored per language."""
+
+    __tablename__ = "ui_texts"
+    __table_args__ = (UniqueConstraint("key", "platform", "lang", name="uq_ui_texts_key_platform_lang"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    platform: Mapped[str] = mapped_column(String(30), nullable=False, index=True)  # shared | web | extension | ios | android
+    screen: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    lang: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    default_value: Mapped[str] = mapped_column(Text, nullable=False)
+    max_length: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_by: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+
+
+class UiTextHistory(Base):
+    """Previous values of an edited UI text field (pruned to the latest 20 per key/platform/lang)."""
+
+    __tablename__ = "ui_text_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    text_key: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    platform: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    lang: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    changed_by: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
