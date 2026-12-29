@@ -6,11 +6,14 @@ import UIKit
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let library: LibraryModel
 
     @State private var isAddingSource = false
     @State private var rssNotice: String?
     @State private var hasClipboardURL = false
+    @State private var bannerShimmer: CGFloat = -1.2
+    @State private var bannerGlow = false
     @AppStorage("brief4you.dismissedClipboardChangeCount") private var dismissedClipboardChangeCount: Int = -1
 
     var body: some View {
@@ -20,6 +23,7 @@ struct LibraryView: View {
 
         if hasClipboardURL && !library.isAdding {
             clipboardBanner
+                .transition(.move(edge: .top).combined(with: .opacity))
         }
 
         if library.isAdding {
@@ -112,22 +116,23 @@ struct LibraryView: View {
         Task { @MainActor in
             let detected = await Self.detectClipboardWebURL()
             if dismissedClipboardChangeCount != UIPasteboard.general.changeCount {
-                hasClipboardURL = detected
+                let wasVisible = hasClipboardURL
+                if reduceMotion {
+                    hasClipboardURL = detected
+                } else {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+                        hasClipboardURL = detected
+                    }
+                }
+                if detected && !wasVisible {
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                }
             }
         }
     }
 
     private nonisolated static func detectClipboardWebURL() async -> Bool {
-        await withCheckedContinuation { continuation in
-            UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { result in
-                switch result {
-                case .success(let patterns):
-                    continuation.resume(returning: patterns.contains(.probableWebURL))
-                case .failure:
-                    continuation.resume(returning: false)
-                }
-            }
-        }
+        (try? await UIPasteboard.general.detectedPatterns(for: [\.probableWebURL]).contains(\.probableWebURL)) ?? false
     }
 
     private var clipboardBanner: some View {
@@ -182,7 +187,42 @@ struct LibraryView: View {
         .padding(.trailing, 8)
         .padding(.vertical, 8)
         .background(Theme.violetBackground, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.violetBorder))
+        .overlay {
+            if !reduceMotion {
+                GeometryReader { geo in
+                    LinearGradient(
+                        colors: [.clear, .white.opacity(0.45), Theme.violetBorder.opacity(0.55), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: geo.size.width * 0.45)
+                    .offset(x: geo.size.width * bannerShimmer)
+                    .allowsHitTesting(false)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(bannerGlow ? Theme.accent.opacity(0.7) : Theme.violetBorder, lineWidth: bannerGlow ? 1.5 : 1)
+        )
+        .shadow(color: Theme.accent.opacity(bannerGlow ? 0.16 : 0.04), radius: bannerGlow ? 10 : 3, y: 2)
+        .onAppear {
+            guard !reduceMotion else { return }
+            bannerShimmer = -0.6
+            withAnimation(.easeInOut(duration: 0.85).delay(0.18)) {
+                bannerShimmer = 1.25
+            }
+            withAnimation(.easeInOut(duration: 0.55)) {
+                bannerGlow = true
+            }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_100_000_000)
+                withAnimation(.easeOut(duration: 0.6)) {
+                    bannerGlow = false
+                }
+            }
+        }
         .accessibilityIdentifier("clipboardLinkBanner")
     }
 
