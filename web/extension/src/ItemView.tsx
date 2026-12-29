@@ -6,6 +6,7 @@ import ChapterPanel from "../../src/components/ChapterPanel";
 import LinkAnalysis from "../../src/components/LinkAnalysis";
 import ProjectPicker from "../../src/components/ProjectPicker";
 import { PodcastBuilder } from "../../src/components/PodcastPage";
+import { ArtisanProgress, SparkBurst, useAnalysisSteps } from "../../src/components/MicroDelight";
 import {
   analyse as analyseItem,
   canonicalUrlKey,
@@ -97,6 +98,7 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
   pendingQueueRef.current = pendingQueue;
 
   const kind = detectKind(url, link);
+  const artisanSteps = useAnalysisSteps(kind === "pdf" ? "pdf" : kind === "page" ? "web" : "video");
 
   // Silent SSE refresh of the currently viewed item (preserves pending project/queue picks).
   useEffect(() => {
@@ -445,9 +447,10 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         </button>
 
         {processing && (
-          <p className="ext-toast ext-toast-processing" role="status">
-            <span className="spinner" aria-hidden /> {processingMessage(kind, lang)}
-          </p>
+          <div className="ext-toast ext-toast-processing" role="status" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+            <ArtisanProgress steps={artisanSteps} size={36} compact />
+            <span className="small-text">{processingMessage(kind, lang)}</span>
+          </div>
         )}
 
         {failure && <p className="error small-text" role="alert">{failure}</p>}
@@ -474,8 +477,11 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
   return (
     <>
       <div className="ext-status-bar" role="status">
-        <span className="ext-saved-pill">
-          <span aria-hidden="true">✓</span> {phase === "check" ? t("extSaved") : (lang === "fr" ? "Enregistré" : "Saved")}
+        <span className="spark-anchor">
+          <span className={phase === "check" ? "ext-saved-pill brief-ready-shimmer" : "ext-saved-pill"}>
+            <span aria-hidden="true">✓</span> {phase === "check" ? t("extSaved") : (lang === "fr" ? "Enregistré" : "Saved")}
+          </span>
+          <SparkBurst active={phase === "check"} tier="subtle" />
         </span>
         <a className="ext-open-web" href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">
           {openLabel} ↗
@@ -515,9 +521,10 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
       )}
 
       {processing && (
-        <p className="ext-toast ext-toast-processing" role="status">
-          <span className="spinner" aria-hidden /> {processingMessage(kind, lang)}
-        </p>
+        <div className="ext-toast ext-toast-processing" role="status" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+          <ArtisanProgress steps={artisanSteps} size={36} compact />
+          <span className="small-text">{processingMessage(kind, lang)}</span>
+        </div>
       )}
 
       <Actions

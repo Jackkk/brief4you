@@ -17,6 +17,7 @@ import {
 } from "../types";
 
 import PodcastScheduleCard from "./PodcastScheduleCard";
+import { SparkBurst, VioletArtisan, type ArtisanWork } from "./MicroDelight";
 
 interface Props {
   projects: Project[];
@@ -750,9 +751,27 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
     new Date(p.created_at).toLocaleDateString(lang),
   ];
   const active = ACTIVE.has(p.status);
+  const prevStatus = useRef(p.status);
+  const [celebrate, setCelebrate] = useState(false);
+
+  useEffect(() => {
+    if (ACTIVE.has(prevStatus.current) && p.status === "done") {
+      setCelebrate(true);
+    }
+    prevStatus.current = p.status;
+  }, [p.status]);
+
+  const artisanWork: ArtisanWork =
+    p.status === "queued"
+      ? "digging"
+      : p.stage === "script"
+        ? "writing"
+        : p.stage === "assembling"
+          ? "assembling"
+          : "recording";
 
   return (
-    <li className="link-item podcast-item" aria-busy={active}>
+    <li className={celebrate ? "link-item podcast-item brief-ready-shimmer" : "link-item podcast-item"} aria-busy={active}>
       <div className="link-main">
         <div className="link-info">
           <div className="prompt-title">{p.title ?? t("podcastUntitled")}</div>
@@ -766,30 +785,38 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
             </div>
           )}
         </div>
-        <StatusBadge podcast={p} t={t} />
+        <span className="spark-anchor">
+          <StatusBadge podcast={p} t={t} />
+          <SparkBurst active={celebrate} tier="celebration" onDone={() => setCelebrate(false)} />
+        </span>
       </div>
 
       {active && (
         <div className="podcast-progress">
-          <div
-            className="progress"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={p.progress.percent}
-            aria-label={t("podcastProgress")}
-          >
-            <span style={{ width: `${Math.max(p.progress.percent, 3)}%` }} />
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <VioletArtisan work={artisanWork} size={40} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                className="progress"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={p.progress.percent}
+                aria-label={t("podcastProgress")}
+              >
+                <span style={{ width: `${Math.max(p.progress.percent, 3)}%` }} />
+              </div>
+              <span className="muted small-text" style={{ display: "block", marginTop: 4 }}>
+                {p.status === "queued"
+                  ? t("stageQueued", { position: p.queue_position ?? 1 })
+                  : p.stage === "script"
+                    ? t("stageScript")
+                    : p.stage === "assembling"
+                      ? t("stageAssembling")
+                      : t("stageAudio", { done: p.progress.completed_chunks, total: p.progress.total_chunks ?? "?" })}
+              </span>
+            </div>
           </div>
-          <span className="muted small-text">
-            {p.status === "queued"
-              ? t("stageQueued", { position: p.queue_position ?? 1 })
-              : p.stage === "script"
-                ? t("stageScript")
-                : p.stage === "assembling"
-                  ? t("stageAssembling")
-                  : t("stageAudio", { done: p.progress.completed_chunks, total: p.progress.total_chunks ?? "?" })}
-          </span>
         </div>
       )}
 

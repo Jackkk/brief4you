@@ -16,6 +16,7 @@ struct ProjectSummaryCard: View {
     let canGenerate: Bool
     let errorMessage: String?
     let onGenerate: () -> Void
+    @State private var celebrate = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -51,12 +52,7 @@ struct ProjectSummaryCard: View {
             }
 
             if isGenerating {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(L("Writing the project summary… this can take up to 30 seconds."))
-                }
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
+                ArtisanProgressView(steps: ArtisanStep.projectSummary, size: 44)
             } else if let content {
                 MarkdownText(content)
                 if inputTruncated {
@@ -80,6 +76,15 @@ struct ProjectSummaryCard: View {
             }
         }
         .card()
+        .overlay(alignment: .topTrailing) {
+            SparkBurstView(isActive: $celebrate, tier: .celebration)
+                .offset(x: -28, y: 20)
+        }
+        .onChange(of: isGenerating) { wasGenerating, nowGenerating in
+            if wasGenerating && !nowGenerating && content != nil && errorMessage == nil {
+                celebrate = true
+            }
+        }
     }
 
     private func refreshLine(_ date: Date) -> String {

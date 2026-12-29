@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import { shareApi } from "../api";
 import type { Link } from "../types";
 import { useI18n } from "../i18n";
 import ChatPanel, { ChatIcon } from "./ChatPanel";
+import { ArtisanProgress, SparkBurst, useAnalysisSteps } from "./MicroDelight";
 import PdfNotes from "./PdfNotes";
 
 const BriefIcon = ({ size = 13 }: { size?: number }) => (
@@ -128,6 +129,17 @@ export function AnalysisBody({
   const [chatOpen, setChatOpen] = useState(false);
   const isPdf = link.source_type === "pdf";
   const isWeb = link.source_type === "web";
+  const steps = useAnalysisSteps(isPdf ? "pdf" : isWeb ? "web" : "video");
+  const prevAnalyzing = useRef(analyzing);
+  const [justFinished, setJustFinished] = useState(false);
+
+  useEffect(() => {
+    if (prevAnalyzing.current && !analyzing && link.analysis_status === "done") {
+      setJustFinished(true);
+    }
+    prevAnalyzing.current = analyzing;
+  }, [analyzing, link.analysis_status]);
+
   const label =
     link.analysis_status === "none" ? t("analyze") : link.analysis_status === "error" ? t("retry") : t("reanalyze");
   const button = (isAdmin || isPdf || isWeb || link.analysis_status !== "done") && (
@@ -138,14 +150,19 @@ export function AnalysisBody({
 
   if (analyzing) {
     return (
-      <p className="muted analysis-loading">
-        <span className="spinner" aria-hidden /> {isPdf ? t("pdfAnalysingWait") : t("analysingWait")}
-      </p>
+      <div className="analysis-loading">
+        <ArtisanProgress steps={steps} size={42} />
+      </div>
     );
   }
 
   return (
-    <>
+    <div className={justFinished ? "brief-ready-shimmer" : undefined}>
+      {justFinished && (
+        <span className="spark-anchor" style={{ position: "absolute", right: 20, top: 8 }}>
+          <SparkBurst active tier="subtle" onDone={() => setJustFinished(false)} />
+        </span>
+      )}
       {link.analysis_status === "error" && (
         <div className="analysis-row">
           <span className="status-label status-error">{t("analysisFailed")}</span>
@@ -189,7 +206,7 @@ export function AnalysisBody({
           </div>
         )
       )}
-    </>
+    </div>
   );
 }
 
@@ -202,6 +219,16 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
   const [chatOpen, setChatOpen] = useState(false);
   const isPdf = link.source_type === "pdf";
   const isWeb = link.source_type === "web";
+  const steps = useAnalysisSteps(isPdf ? "pdf" : isWeb ? "web" : "video");
+  const prevAnalyzing = useRef(analyzing);
+  const [justFinished, setJustFinished] = useState(false);
+
+  useEffect(() => {
+    if (prevAnalyzing.current && !analyzing && link.analysis_status === "done") {
+      setJustFinished(true);
+    }
+    prevAnalyzing.current = analyzing;
+  }, [analyzing, link.analysis_status]);
 
   const closeLabel = lang === "fr" ? `${t("analysisTitle")} — fermer` : `${t("analysisTitle")} — close`;
   const openLabel = t("analysisTitle");
@@ -217,9 +244,9 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
   if (analyzing) {
     return (
       <div className="analysis">
-        <p className="muted analysis-loading">
-          <span className="spinner" aria-hidden /> {isPdf ? t("pdfAnalysingWait") : t("analysingWait")}
-        </p>
+        <div className="analysis-loading">
+          <ArtisanProgress steps={steps} size={40} compact={compact} />
+        </div>
         {extraAction && <div className="analysis-action-bar">{extraAction}</div>}
       </div>
     );
@@ -228,10 +255,17 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
   if (compact && onOpenModal) {
     if (link.analysis) {
       return (
-        <button type="button" className="summary-trigger" onClick={onOpenModal}>
-          <BriefIcon size={13} />
-          <span>{t("analysisTitle")}</span>
-        </button>
+        <span className="spark-anchor">
+          <button
+            type="button"
+            className={justFinished ? "summary-trigger brief-ready-shimmer" : "summary-trigger"}
+            onClick={onOpenModal}
+          >
+            <BriefIcon size={13} />
+            <span>{t("analysisTitle")}</span>
+          </button>
+          <SparkBurst active={justFinished} tier="subtle" onDone={() => setJustFinished(false)} />
+        </span>
       );
     }
     if (link.analysis_status === "error") {

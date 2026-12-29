@@ -635,6 +635,7 @@ private struct PodcastRow: View {
 
     @State private var confirmDelete = false
     @State private var showMore = false
+    @State private var celebrate = false
 
     private var player: PodcastPlayer { model.player }
     private var isCurrent: Bool { player.track?.id == podcast.id }
@@ -646,6 +647,14 @@ private struct PodcastRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             playButton
+                .overlay {
+                    SparkBurstView(isActive: $celebrate, tier: .celebration)
+                }
+                .onChange(of: podcast.status) { oldStatus, newStatus in
+                    if oldStatus != .ready && newStatus == .ready && oldStatus != .failed {
+                        celebrate = true
+                    }
+                }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     if isCurrent {
@@ -775,20 +784,32 @@ private struct PodcastRow: View {
     private var statusLine: some View {
         switch podcast.status {
         case .queued, .writing, .recording, .assembling:
-            VStack(alignment: .leading, spacing: 4) {
-                Text(PodcastText.status(podcast))
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Theme.accent)
-                if let progress = podcast.progress {
-                    ProgressView(value: progress)
-                } else {
-                    ProgressView(value: nil as Double?)
-                        .progressViewStyle(.linear)
+            let work: ArtisanWork = {
+                switch podcast.status {
+                case .queued: return .digging
+                case .writing: return .writing
+                case .recording: return .recording
+                case .assembling: return .assembling
+                default: return .digging
                 }
-                Text(L("You can leave the app: the podcast is made on the server."))
-                    .font(.caption2)
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+            }()
+            HStack(spacing: 10) {
+                VioletArtisanView(work: work, size: 40)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(PodcastText.status(podcast))
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Theme.accent)
+                    if let progress = podcast.progress {
+                        ProgressView(value: progress)
+                    } else {
+                        ProgressView(value: nil as Double?)
+                            .progressViewStyle(.linear)
+                    }
+                    Text(L("You can leave the app: the podcast is made on the server."))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .accessibilityIdentifier("podcastWorking")
         case .failed:

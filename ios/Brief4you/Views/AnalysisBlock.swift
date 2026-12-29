@@ -11,6 +11,7 @@ struct AnalysisBlock: View {
     @Binding var isExpanded: Bool
     let onAnalyze: () -> Void
     @State private var showChat = false
+    @State private var justFinished = false
 
     static func isAnalyzable(_ link: SavedLink) -> Bool {
         if link.analysisStatus != .none || link.isPDF { return true }
@@ -31,19 +32,26 @@ struct AnalysisBlock: View {
                 DashedLine()
                 content
             }
+            .overlay(alignment: .topTrailing) {
+                SparkBurstView(isActive: $justFinished, tier: .subtle)
+                    .offset(x: -18, y: 18)
+            }
+            .onChange(of: isAnalyzing) { wasAnalyzing, nowAnalyzing in
+                if wasAnalyzing && !nowAnalyzing && link.analysisStatus == .done {
+                    justFinished = true
+                }
+            }
         }
     }
 
     @ViewBuilder
     private var content: some View {
         if isAnalyzing {
-            HStack(spacing: 8) {
-                ProgressView()
-                Text(analyzingText)
-            }
+            ArtisanProgressView(
+                steps: ArtisanStep.analysis(isPDF: link.document != nil, isYouTube: (link.url ?? "").isYouTubeURL),
+                size: 40
+            )
             .accessibilityIdentifier("analyzingProgress")
-            .font(.subheadline)
-            .foregroundStyle(Theme.muted)
         } else {
             if link.analysisStatus == .error {
                 errorRow
@@ -171,6 +179,7 @@ struct AnalysisInlineControl: View {
     @Binding var isExpanded: Bool
     let onAnalyze: () -> Void
     @State private var showChat = false
+    @State private var justFinished = false
 
     var body: some View {
         if AnalysisBlock.isAnalyzable(link) {

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Markdown from "react-markdown";
 import { projectsApi, rssFeedsApi } from "../api";
 import { useI18n } from "../i18n";
 import PdfImport from "./PdfImport";
 import type { Link, LinkInput, Project, RssFeed } from "../types";
 import LinkList from "./LinkList";
+import { ArtisanProgress, SparkBurst, useProjectSummarySteps } from "./MicroDelight";
 import { RssFeedSection } from "./RssComponents";
 
 interface Props {
@@ -149,8 +150,18 @@ function ProjectDetail({
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState(project.name);
   const [summarizing, setSummarizing] = useState(false);
+  const [summaryBurst, setSummaryBurst] = useState(false);
+  const prevSummarizing = useRef(false);
+  const summarySteps = useProjectSummarySteps();
   const [toAdd, setToAdd] = useState<number[]>([]);
   const [summarisingPdf, setSummarisingPdf] = useState(false);
+
+  useEffect(() => {
+    if (prevSummarizing.current && !summarizing && project.summary_status === "done") {
+      setSummaryBurst(true);
+    }
+    prevSummarizing.current = summarizing;
+  }, [summarizing, project.summary_status]);
 
   const loadItems = useCallback(async () => {
     try {
@@ -280,9 +291,12 @@ function ProjectDetail({
         </div>
       )}
 
-      <section className="card project-summary" aria-busy={summarizing}>
+      <section className={summaryBurst ? "card project-summary brief-ready-shimmer" : "card project-summary"} aria-busy={summarizing}>
         <div className="analysis-row">
-          <h3 className="summary-heading">{t("summaryTitle")}</h3>
+          <span className="spark-anchor">
+            <h3 className="summary-heading">{t("summaryTitle")}</h3>
+            <SparkBurst active={summaryBurst} tier="celebration" onDone={() => setSummaryBurst(false)} />
+          </span>
           {summary && project.summary_outdated && <span className="badge badge-warn">{t("summaryOutdated")}</span>}
           {summary && (
             <span className="muted small-text">
@@ -298,9 +312,9 @@ function ProjectDetail({
           </button>
         </div>
         {summarizing && (
-          <p className="muted analysis-loading">
-            <span className="spinner" aria-hidden /> {t("generatingSummary")}
-          </p>
+          <div className="analysis-loading">
+            <ArtisanProgress steps={summarySteps} size={46} />
+          </div>
         )}
         {project.summary_status === "error" && (
           <p className="analysis-row">

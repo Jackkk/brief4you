@@ -9,16 +9,11 @@ struct SignInView: View {
         ScrollView {
             VStack(spacing: 24) {
                 VStack(spacing: 12) {
-                    HStack(spacing: 10) {
-                        Image("BrandMark")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 30, height: 30)
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
-                        Text(verbatim: "Brief4you")
-                            .font(.title2.bold())
-                            .foregroundStyle(Theme.text)
-                    }
+                    Image("BrandWordmark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: 36)
+                        .accessibilityLabel("Brief4you")
 
                     Text(L("Understand more. Your way."))
                         .font(.largeTitle.bold())

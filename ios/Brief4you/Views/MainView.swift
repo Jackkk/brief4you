@@ -101,14 +101,11 @@ struct MainView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image("BrandMark")
+            Image("BrandWordmark")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 24, height: 24)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-            Text(verbatim: "Brief4you")
-                .font(.title2.bold())
-                .foregroundStyle(Theme.text)
+                .frame(height: 28)
+                .accessibilityLabel("Brief4you")
             Spacer()
             profileButton
         }
