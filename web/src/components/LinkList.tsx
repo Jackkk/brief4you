@@ -25,6 +25,7 @@ interface Props {
   toolbarStart?: ReactNode;
   feedCount?: number;
   feedsPanel?: ReactNode;
+  filterStripEnd?: ReactNode;
   onChanged?: () => Promise<void> | void;
   onProjectCreated?: (project: Project) => void;
 }
@@ -574,6 +575,7 @@ export default function LinkList(props: Props) {
               </>
             )}
           </div>
+          {props.filterStripEnd}
         </div>
 
         {selectMode && (

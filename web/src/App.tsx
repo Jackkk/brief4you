@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, authApi, linksApi, messagesApi, podcastQueueApi, projectsApi, rssFeedsApi, tokenStore } from "./api";
+import { ApiError, authApi, linksApi, messagesApi, podcastQueueApi, podcastsApi, projectsApi, rssFeedsApi, tokenStore } from "./api";
 import { connectEvents, type SyncDomain } from "./events";
 import { getNeonJwt, neonSignOut } from "./auth";
 import { useI18n, type Language } from "./i18n";
-import type { Link, LinkInput, Me, Project, RssFeed, UserMessage } from "./types";
+import type { Link, LinkInput, Me, Podcast, Project, RssFeed, UserMessage } from "./types";
 import { isYouTubeUrl } from "./types";
 import AddSource from "./components/AddSource";
 import { AboutModal } from "./components/AboutModal";
@@ -19,6 +19,7 @@ import { RssFeedSection } from "./components/RssComponents";
 import RssStreamPage from "./components/RssStreamPage";
 import SharedBriefPage from "./components/SharedBriefPage";
 import SignIn from "./components/SignIn";
+import TimeReclaimedBadge from "./components/TimeReclaimedBadge";
 
 export default function App() {
   // Page opened by the iPhone app to sign in (see components/MobileLogin.tsx).
@@ -56,6 +57,7 @@ function LinksApp() {
   const [links, setLinks] = useState<Link[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [rssFeeds, setRssFeeds] = useState<RssFeed[]>([]);
+  const [podcasts, setPodcasts] = useState<Podcast[]>([]);
   const [messages, setMessages] = useState<UserMessage[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [openScheduleFromMsg, setOpenScheduleFromMsg] = useState(false);
@@ -183,18 +185,20 @@ function LinksApp() {
     setLoading(true);
     setError(null);
     try {
-      const [allLinks, allProjects, queue, allFeeds, inbox] = await Promise.all([
+      const [allLinks, allProjects, queue, allFeeds, inbox, allPodcasts] = await Promise.all([
         linksApi.list(),
         projectsApi.list(),
         podcastQueueApi.get().catch(() => null), // an older server has no podcast list
         rssFeedsApi.list().catch(() => []),
         messagesApi.list().catch(() => ({ unread_count: 0, messages: [] })),
+        podcastsApi.list().catch(() => [] as Podcast[]),
       ]);
       setLinks(allLinks);
       setProjects(allProjects);
       setRssFeeds(allFeeds);
       setMessages(inbox.messages);
       setUnreadCount(inbox.unread_count);
+      setPodcasts(allPodcasts);
       if (queue) setQueueIds(queue.link_ids);
     } catch (err) {
       handleError(err);
@@ -248,6 +252,7 @@ function LinksApp() {
           );
         } else if (domain === "podcasts") {
           setPodcastRefreshKey((k) => k + 1);
+          runOnce("podcasts", () => podcastsApi.list().then(setPodcasts));
         } else if (domain === "messages") {
           runOnce("messages", () =>
             messagesApi.list().then((inbox) => {
@@ -840,6 +845,7 @@ function LinksApp() {
               onChanged={load}
               onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
               feedCount={rssFeeds.length}
+              filterStripEnd={<TimeReclaimedBadge links={links} podcasts={podcasts} />}
               feedsPanel={
                 <div className="feeds-panel-wrap">
                   <RssFeedSection

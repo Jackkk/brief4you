@@ -7,6 +7,7 @@ import LinkAnalysis from "../../src/components/LinkAnalysis";
 import ProjectPicker from "../../src/components/ProjectPicker";
 import { PodcastBuilder } from "../../src/components/PodcastPage";
 import { ArtisanProgress, SparkBurst, useAnalysisSteps } from "../../src/components/MicroDelight";
+import { estimateBriefReadSeconds, formatDurationCompact } from "../../src/timeReclaimed";
 import {
   analyse as analyseItem,
   canonicalUrlKey,
@@ -496,7 +497,19 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
 
       <div className="ext-meta-row">
         {link.duration_seconds ? (
-          <span className="ext-time-chip">{fmtDur(link.duration_seconds)}</span>
+          <>
+            <span className="ext-time-chip">{fmtDur(link.duration_seconds)}</span>
+            {link.duration_seconds >= 240 && (
+              <span className="ext-contrast-chip">
+                {formatDurationCompact(link.duration_seconds)} →{" "}
+                {link.analysis
+                  ? `${formatDurationCompact(estimateBriefReadSeconds(link))} ${lang === "fr" ? "résumé" : "brief"}`
+                  : lang === "fr"
+                    ? "~2m résumé"
+                    : "~2m brief"}
+              </span>
+            )}
+          </>
         ) : null}
         <span className="ext-source-tag">
           {link.source_type === "pdf" ? "PDF" : link.video_id ? "YOUTUBE" : "ARTICLE"}

@@ -186,6 +186,9 @@ struct LinkCollection<ToolbarStart: View>: View {
             HStack(spacing: 8) {
                 toolbarStart()
                 Spacer(minLength: 4)
+                if project == nil {
+                    TimeReclaimedBadge(links: links, podcasts: model.podcasts.podcasts)
+                }
                 searchButton
                 viewIconSwitcher
             }

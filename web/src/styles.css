@@ -3678,3 +3678,206 @@ button.secondary.queue-on { background: #f3eeff; border-color: var(--accent); co
   }
   .spark-burst { display: none; }
 }
+
+/* ==========================================================================
+   Time Reclaimed Badge & Breakdown Modal
+   ========================================================================== */
+
+.time-reclaimed-anchor {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.time-reclaimed-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--violet-border, #ddd6fe);
+  background: var(--violet-soft, #f3eeff);
+  color: var(--accent-ink, #3b1385);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 140ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.time-reclaimed-pill:hover {
+  background: #e8deff;
+  border-color: #c4b5fd;
+}
+
+.time-reclaimed-pill:active {
+  transform: scale(0.97);
+}
+
+.time-reclaimed-pill.pulse {
+  animation: reclaimed-tick 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes reclaimed-tick {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.07); background: #e8deff; border-color: #7c4dff; }
+  100% { transform: scale(1); }
+}
+
+.time-reclaimed-modal {
+  width: min(440px, 100%);
+  padding: 24px;
+}
+
+.time-reclaimed-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: var(--bg-subtle, #efeff4);
+}
+
+.time-reclaimed-switch button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary, #3f4451);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 5px 14px;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.time-reclaimed-switch button.active {
+  background: var(--accent, #5722b8);
+  color: #ffffff;
+}
+
+.time-reclaimed-hero {
+  margin: 18px 0 16px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--violet-soft, #f3eeff);
+  border: 1px solid var(--violet-border, #ddd6fe);
+  text-align: center;
+}
+
+.time-reclaimed-value {
+  font-size: 2.3rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--accent, #5722b8);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-reclaimed-sub {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--accent-ink, #3b1385);
+}
+
+.time-reclaimed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.time-reclaimed-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border-default, #e4e6ec);
+  background: var(--bg-surface, #ffffff);
+}
+
+.time-reclaimed-stat .stat-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #646b7a);
+}
+
+.time-reclaimed-stat .stat-value {
+  font-size: 1rem;
+  color: var(--text-primary, #111318);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-reclaimed-stat .stat-meta {
+  font-size: 0.76rem;
+  color: var(--text-muted, #646b7a);
+}
+
+.time-reclaimed-milestone {
+  margin-top: 14px;
+}
+
+.milestone-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #3f4451);
+  margin-bottom: 6px;
+}
+
+.milestone-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-subtle, #efeff4);
+  overflow: hidden;
+}
+
+.milestone-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5722b8 0%, #7c4dff 100%);
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.time-reclaimed-note {
+  margin: 14px 0 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--text-muted, #646b7a);
+}
+
+.ext-contrast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--violet-soft, #f3eeff);
+  border: 1px solid var(--violet-border, #ddd6fe);
+  color: var(--accent-ink, #3b1385);
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-color-scheme: dark) {
+  .time-reclaimed-pill,
+  .ext-contrast-chip {
+    background: rgba(124, 77, 255, 0.18);
+    border-color: rgba(167, 139, 250, 0.36);
+    color: #e9d5ff;
+  }
+  .time-reclaimed-hero {
+    background: rgba(124, 77, 255, 0.14);
+    border-color: rgba(167, 139, 250, 0.3);
+  }
+  .time-reclaimed-value { color: #c4b5fd; }
+  .time-reclaimed-sub { color: #ddd6fe; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .time-reclaimed-pill.pulse { animation: none !important; }
+}
