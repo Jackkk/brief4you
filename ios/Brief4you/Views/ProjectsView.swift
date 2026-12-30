@@ -247,6 +247,29 @@ private struct ProjectDetailView: View {
             Text(ProjectText.counts(project, links: library.links))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
+            HStack(spacing: 6) {
+                let currentLang = project.language ?? model.language.rawValue
+                let langChoices = Array(NSOrderedSet(array: (model.me?.preferredLanguages ?? ["en", "fr"]) + [currentLang])) as? [String] ?? ["en", "fr"]
+                ForEach(langChoices, id: \.self) { code in
+                    let isActive = code == currentLang
+                    Button {
+                        guard !isActive else { return }
+                        Task {
+                            _ = try? await LinksAPI.updateProjectLanguage(id: project.id, name: project.name, language: code)
+                            await projects.load(model, silent: true)
+                        }
+                    } label: {
+                        Text(verbatim: "\(code == "fr" ? "🇫🇷" : code == "en" ? "🇺🇸" : "🌐") \(code.uppercased())")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(isActive ? .white : Theme.text)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(isActive ? Theme.violet : Theme.background, in: Capsule())
+                            .overlay(Capsule().stroke(isActive ? Theme.violet : Theme.border))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
             HStack(spacing: 8) {
                 Button(L("Rename")) {
                     newName = project.name

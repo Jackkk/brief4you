@@ -96,11 +96,13 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
     struct Analysis: Decodable, Sendable {
         let model: String?
         let generatedAt: Date?
+        let language: String?
         let sections: [Section]
 
         enum CodingKeys: String, CodingKey {
             case model
             case generatedAt = "generated_at"
+            case language
             case sections
         }
 
@@ -108,6 +110,7 @@ nonisolated struct SavedLink: Decodable, Sendable, Identifiable {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             model = try? container.decodeIfPresent(String.self, forKey: .model)
             generatedAt = ServerDate.parse(try? container.decodeIfPresent(String.self, forKey: .generatedAt))
+            language = try? container.decodeIfPresent(String.self, forKey: .language)
             sections = (try? container.decodeIfPresent([Section].self, forKey: .sections)) ?? []
         }
     }
@@ -239,6 +242,7 @@ nonisolated enum SourceText {
 nonisolated struct Project: Decodable, Sendable, Identifiable {
     let id: String
     var name: String
+    var language: String?
     let createdAt: Date?
     let linkCount: Int
     /// Links with a saved video analysis: the inputs of the combined summary.
@@ -278,7 +282,7 @@ nonisolated struct Project: Decodable, Sendable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, summary
+        case id, name, language, summary
         case createdAt = "created_at"
         case linkCount = "link_count"
         case analysedLinkCount = "analysed_link_count"
@@ -291,6 +295,7 @@ nonisolated struct Project: Decodable, Sendable, Identifiable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = ServerID.single(container, .id) ?? UUID().uuidString
         name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? ""
+        language = try? container.decodeIfPresent(String.self, forKey: .language)
         createdAt = ServerDate.parse(try? container.decodeIfPresent(String.self, forKey: .createdAt))
         linkCount = (try? container.decodeIfPresent(Int.self, forKey: .linkCount)) ?? 0
         analysedLinkCount = (try? container.decodeIfPresent(Int.self, forKey: .analysedLinkCount)) ?? 0
@@ -686,6 +691,7 @@ nonisolated struct Me: Decodable, Sendable, Equatable {
     let name: String?
     let image: String?
     let language: AppLanguage
+    let preferredLanguages: [String]
     let isAdmin: Bool
     let role: String
     let isOwner: Bool
@@ -704,6 +710,7 @@ nonisolated struct Me: Decodable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id, email, name, image, language, role
+        case preferredLanguages = "preferred_languages"
         case isAdmin = "is_admin"
         case isOwner = "is_owner"
         case canSeeCosts = "can_see_costs"
@@ -724,6 +731,12 @@ nonisolated struct Me: Decodable, Sendable, Equatable {
         image = try? container.decodeIfPresent(String.self, forKey: .image)
         let code = (try? container.decodeIfPresent(String.self, forKey: .language)) ?? nil
         language = code.flatMap(AppLanguage.init(rawValue:)) ?? .english
+        let decodedPrefs = (try? container.decodeIfPresent([String].self, forKey: .preferredLanguages)) ?? nil
+        if let decodedPrefs, !decodedPrefs.isEmpty {
+            preferredLanguages = decodedPrefs
+        } else {
+            preferredLanguages = language == .french ? ["fr", "en"] : ["en", "fr"]
+        }
         isAdmin = (try? container.decodeIfPresent(Bool.self, forKey: .isAdmin)) ?? false
         isOwner = (try? container.decodeIfPresent(Bool.self, forKey: .isOwner)) ?? false
         role = (try? container.decodeIfPresent(String.self, forKey: .role)) ?? (isOwner ? "owner" : (isAdmin ? "admin" : "user"))

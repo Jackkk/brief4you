@@ -123,6 +123,11 @@ nonisolated enum LinksAPI {
         return try? JSONDecoder().decode(SavedLink.self, from: data)
     }
 
+    /// Translates an existing brief into `language` (returns cached brief instantly when available).
+    static func translateLink(id: String, language: String) async throws -> SavedLink {
+        try decode(await send("POST", "/api/links/\(escaped(id))/translate", body: ["language": language]))
+    }
+
     /// Removes the link from your library only.
     static func deleteLink(id: String) async throws {
         _ = try await send("DELETE", "/api/links/\(escaped(id))")
@@ -162,6 +167,10 @@ nonisolated enum LinksAPI {
 
     static func renameProject(id: String, name: String) async throws -> Project {
         try decode(await send("PUT", "/api/projects/\(escaped(id))", body: ["name": name]))
+    }
+
+    static func updateProjectLanguage(id: String, name: String, language: String) async throws -> Project {
+        try decode(await send("PUT", "/api/projects/\(escaped(id))", body: ["name": name, "language": language]))
     }
 
     /// Deletes the project only: its videos stay in the library.

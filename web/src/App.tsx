@@ -794,6 +794,7 @@ function LinksApp() {
           projects={projects}
           library={links}
           isAdmin={!!me?.is_admin}
+          preferredLanguages={me?.preferred_languages}
           queueIds={queueIds}
           onToggleQueue={toggleQueue}
           onSetProjects={optimisticSetProjects}
@@ -908,6 +909,7 @@ function LinksApp() {
               links={links}
               openId={openId}
               isAdmin={!!me?.is_admin}
+              preferredLanguages={me?.preferred_languages}
               projects={projects}
               onSetProjects={optimisticSetProjects}
               onUpdate={optimisticUpdateLink}

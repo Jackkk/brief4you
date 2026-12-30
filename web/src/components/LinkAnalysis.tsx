@@ -49,6 +49,102 @@ interface Props {
   onOpenModal?: () => void;
   /** Optional extra pill button rendered in the action badge row (e.g. "Remove from project"). */
   extraAction?: ReactNode;
+  /** User's preferred languages for flag buttons. */
+  preferredLanguages?: string[];
+  /** When inside a project, lazily translate to this language when the brief is opened. */
+  targetLanguage?: string;
+}
+
+/** Shared brief translation state used by both inline `LinkAnalysis` and modal `AnalysisBody`. */
+function useBriefTranslation(
+  link: Link,
+  options: { open: boolean; preferredLanguages?: string[]; targetLanguage?: string },
+) {
+  const { lang } = useI18n();
+  const [translatedLink, setTranslatedLink] = useState<Link | null>(null);
+  const [translatingLang, setTranslatingLang] = useState<string | null>(null);
+  const [translateError, setTranslateError] = useState<string | null>(null);
+  const autoAttemptedRef = useRef<string | null>(null);
+
+  const activeLink = translatedLink && translatedLink.id === link.id ? translatedLink : link;
+  const activeLang = activeLink.analysis?.language || activeLink.language || lang;
+
+  const flagCodes = Array.from(
+    new Set([
+      ...(options.preferredLanguages && options.preferredLanguages.length > 0
+        ? options.preferredLanguages
+        : DEFAULT_BRIEF_LANGUAGES),
+      ...(options.targetLanguage ? [options.targetLanguage] : []),
+      activeLang,
+    ]),
+  );
+
+  const switchBriefLanguage = async (target: string) => {
+    if (target === activeLang || translatingLang || !link.analysis) return;
+    setTranslatingLang(target);
+    setTranslateError(null);
+    try {
+      const updated = await linksApi.translate(link.id, target);
+      setTranslatedLink(updated);
+    } catch (err) {
+      setTranslateError(
+        err instanceof Error ? err.message : lang === "fr" ? "Traduction échouée." : "Translation failed.",
+      );
+    } finally {
+      setTranslatingLang(null);
+    }
+  };
+
+  // Lazy translation: when a brief is opened inside a project whose language differs, translate on demand.
+  useEffect(() => {
+    const target = options.targetLanguage;
+    if (!options.open || !target || !link.analysis || translatingLang) return;
+    if (activeLang === target) return;
+    const key = `${link.id}:${target}`;
+    if (autoAttemptedRef.current === key) return;
+    autoAttemptedRef.current = key;
+    void switchBriefLanguage(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options.open, options.targetLanguage, link.id, activeLang, link.analysis]);
+
+  const translateSteps = [
+    {
+      work: "writing" as const,
+      label:
+        lang === "fr"
+          ? `Traduction du brief (${translatingLang ? languageMeta(translatingLang).label : ""})…`
+          : `Translating brief (${translatingLang ? languageMeta(translatingLang).label : ""})…`,
+      durationMs: 2200,
+    },
+    {
+      work: "carving" as const,
+      label: lang === "fr" ? "Mise en forme et mise en cache…" : "Polishing & caching…",
+      durationMs: 4000,
+    },
+  ];
+
+  const flagButtons = (
+    <span className="lang-switch" role="group" aria-label={lang === "fr" ? "Langue du brief" : "Brief language"}>
+      {flagCodes.map((code) => {
+        const meta = languageMeta(code);
+        return (
+          <button
+            key={code}
+            type="button"
+            className={code === activeLang ? "tab active small" : "tab small"}
+            aria-pressed={code === activeLang}
+            title={meta.label}
+            disabled={!!translatingLang}
+            onClick={() => void switchBriefLanguage(code)}
+          >
+            {meta.flag} {meta.shortLabel}
+          </button>
+        );
+      })}
+    </span>
+  );
+
+  return { activeLink, activeLang, translatingLang, translateError, translateSteps, flagButtons };
 }
 
 function buildMarkdown(link: Link): string {
@@ -121,53 +217,28 @@ export function AnalysisBody({
   analyzing,
   onReanalyze,
   isAdmin,
+  preferredLanguages,
+  targetLanguage,
 }: {
   link: Link;
   analyzing: boolean;
   onReanalyze: () => void;
   isAdmin: boolean;
+  preferredLanguages?: string[];
+  targetLanguage?: string;
 }) {
   const { t, lang } = useI18n();
   const [chatOpen, setChatOpen] = useState(false);
   const [cardSeed, setCardSeed] = useState<{ title: string; text: string } | null>(null);
-  const [translatedLink, setTranslatedLink] = useState<Link | null>(null);
-  const [translatingLang, setTranslatingLang] = useState<string | null>(null);
-  const [translateError, setTranslateError] = useState<string | null>(null);
-  const activeLink = translatedLink && translatedLink.id === link.id ? translatedLink : link;
-  const activeLang = activeLink.analysis?.language || activeLink.language || lang;
+  const { activeLink, activeLang, translatingLang, translateError, translateSteps, flagButtons } = useBriefTranslation(
+    link,
+    { open: true, preferredLanguages, targetLanguage },
+  );
   const isPdf = activeLink.source_type === "pdf";
   const isWeb = activeLink.source_type === "web";
   const steps = useAnalysisSteps(isPdf ? "pdf" : isWeb ? "web" : "video");
-  const translateSteps = [
-    {
-      work: "writing" as const,
-      label: lang === "fr"
-        ? `Traduction du brief (${translatingLang ? languageMeta(translatingLang).label : ""})…`
-        : `Translating brief (${translatingLang ? languageMeta(translatingLang).label : ""})…`,
-      durationMs: 2200,
-    },
-    {
-      work: "carving" as const,
-      label: lang === "fr" ? "Mise en forme et mise en cache…" : "Polishing & caching…",
-      durationMs: 4000,
-    },
-  ];
   const prevAnalyzing = useRef(analyzing);
   const [justFinished, setJustFinished] = useState(false);
-
-  const switchBriefLanguage = async (target: string) => {
-    if (target === activeLang || translatingLang) return;
-    setTranslatingLang(target);
-    setTranslateError(null);
-    try {
-      const updated = await linksApi.translate(link.id, target);
-      setTranslatedLink(updated);
-    } catch (err) {
-      setTranslateError(err instanceof Error ? err.message : lang === "fr" ? "Traduction échouée." : "Translation failed.");
-    } finally {
-      setTranslatingLang(null);
-    }
-  };
 
   useEffect(() => {
     if (prevAnalyzing.current && !analyzing && link.analysis_status === "done") {
@@ -219,23 +290,7 @@ export function AnalysisBody({
         <>
           <div className="analysis-meta-row">
             <span className="summary-utils">
-              <span className="lang-switch" role="group" aria-label={lang === "fr" ? "Langue du brief" : "Brief language"}>
-                {Array.from(new Set([...DEFAULT_BRIEF_LANGUAGES, activeLang])).map((code) => {
-                  const meta = languageMeta(code);
-                  return (
-                    <button
-                      key={code}
-                      type="button"
-                      className={code === activeLang ? "tab active small" : "tab small"}
-                      aria-pressed={code === activeLang}
-                      title={meta.label}
-                      onClick={() => void switchBriefLanguage(code)}
-                    >
-                      {meta.flag} {meta.shortLabel}
-                    </button>
-                  );
-                })}
-              </span>
+              {flagButtons}
               <button
                 type="button"
                 className={chatOpen ? "chat-toggle-btn active" : "chat-toggle-btn"}
@@ -296,13 +351,28 @@ export function AnalysisBody({
 /**
  * Calm, unobtrusive summary disclosure for YouTube, PDF, and Web article links.
  */
-export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze, isAdmin, compact, onOpenModal, extraAction }: Props) {
+export default function LinkAnalysis({
+  link,
+  analyzing,
+  defaultOpen,
+  onReanalyze,
+  isAdmin,
+  compact,
+  onOpenModal,
+  extraAction,
+  preferredLanguages,
+  targetLanguage,
+}: Props) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
   const [chatOpen, setChatOpen] = useState(false);
   const [cardSeed, setCardSeed] = useState<{ title: string; text: string } | null>(null);
-  const isPdf = link.source_type === "pdf";
-  const isWeb = link.source_type === "web";
+  const { activeLink, activeLang, translatingLang, translateError, translateSteps, flagButtons } = useBriefTranslation(
+    link,
+    { open, preferredLanguages, targetLanguage },
+  );
+  const isPdf = activeLink.source_type === "pdf";
+  const isWeb = activeLink.source_type === "web";
   const steps = useAnalysisSteps(isPdf ? "pdf" : isWeb ? "web" : "video");
   const prevAnalyzing = useRef(analyzing);
   const [justFinished, setJustFinished] = useState(false);
@@ -373,7 +443,8 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
 
   const notes = isPdf && link.document && <PdfNotes doc={link.document} analysed={!!link.analysis} />;
 
-  if (!link.analysis) {
+  const analysis = activeLink.analysis;
+  if (!analysis) {
     return (
       <>
         {errorRow || (
@@ -388,8 +459,6 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
       </>
     );
   }
-
-  const { analysis } = link;
 
   const scrollItemToTop = () => {
     window.requestAnimationFrame(() => {
@@ -440,35 +509,48 @@ export default function LinkAnalysis({ link, analyzing, defaultOpen, onReanalyze
         </div>
         {open && (
           <div className="analysis-body">
-            <div className="analysis-inline-utils">
-              <SummaryUtilityButtons link={link} />
-              {!errorRow && button}
-            </div>
-            {analysis.sections.map((section) => (
-              <section key={section.prompt_id} className="analysis-section">
-                <div className="analysis-section-head">
-                  <h3>{localizeSectionTitle(section.title, lang)}</h3>
-                  <button
-                    type="button"
-                    className="insight-trigger-btn"
-                    data-tip={lang === "fr" ? "Créer une carte image pour X, LinkedIn ou WhatsApp" : "Create a shareable card for X, LinkedIn, or WhatsApp"}
-                    onClick={() => setCardSeed({ title: localizeSectionTitle(section.title, lang), text: section.content })}
-                  >
-                    {lang === "fr" ? "Carte" : "Share card"}
-                  </button>
+            {translatingLang ? (
+              <div className="analysis-loading">
+                <ArtisanProgress steps={translateSteps} size={40} />
+              </div>
+            ) : (
+              <>
+                <div className="analysis-inline-utils">
+                  {flagButtons}
+                  <SummaryUtilityButtons link={activeLink} />
+                  {!errorRow && button}
                 </div>
-                <div className="markdown">
-                  <Markdown>{section.content}</Markdown>
-                </div>
-              </section>
-            ))}
-            {cardSeed && (
-              <InsightCardModal
-                link={link}
-                initialSectionTitle={cardSeed.title}
-                initialText={cardSeed.text}
-                onClose={() => setCardSeed(null)}
-              />
+                {translateError && <p className="error">{translateError}</p>}
+                {analysis.sections.map((section) => {
+                  const displayTitle = localizeSectionTitle(section.title, activeLang === "fr" ? "fr" : "en");
+                  return (
+                    <section key={section.prompt_id} className="analysis-section">
+                      <div className="analysis-section-head">
+                        <h3>{displayTitle}</h3>
+                        <button
+                          type="button"
+                          className="insight-trigger-btn"
+                          data-tip={lang === "fr" ? "Créer une carte image pour X, LinkedIn ou WhatsApp" : "Create a shareable card for X, LinkedIn, or WhatsApp"}
+                          onClick={() => setCardSeed({ title: displayTitle, text: section.content })}
+                        >
+                          {lang === "fr" ? "Carte" : "Share card"}
+                        </button>
+                      </div>
+                      <div className="markdown">
+                        <Markdown>{section.content}</Markdown>
+                      </div>
+                    </section>
+                  );
+                })}
+                {cardSeed && (
+                  <InsightCardModal
+                    link={activeLink}
+                    initialSectionTitle={cardSeed.title}
+                    initialText={cardSeed.text}
+                    onClose={() => setCardSeed(null)}
+                  />
+                )}
+              </>
             )}
             <div className="analysis-bottom-bar">
               <button

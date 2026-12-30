@@ -24,12 +24,13 @@ interface Props {
   onChanged: () => Promise<unknown>;
   onReanalyze: (id: number) => Promise<boolean>;
   onError: (err: unknown) => void;
+  preferredLanguages?: string[];
 }
 
 /** List of the user's projects, or one project (its summary and its videos). */
 export default function ProjectsPage({
   projects, library, isAdmin, queueIds, onToggleQueue, onSetProjects, onUpdate, onDelete, onProjectCreated, onProjectUpdated,
-  onChanged, onReanalyze, onError,
+  onChanged, onReanalyze, onError, preferredLanguages,
 }: Props) {
   const { t } = useI18n();
   const [openId, setOpenId] = useState<number | null>(null);
@@ -55,6 +56,7 @@ export default function ProjectsPage({
         onChanged={onChanged}
         onReanalyze={onReanalyze}
         onError={onError}
+        preferredLanguages={preferredLanguages}
       />
     );
   }
@@ -142,11 +144,12 @@ interface DetailProps {
   onChanged: () => Promise<unknown>;
   onReanalyze: (id: number) => Promise<boolean>;
   onError: (err: unknown) => void;
+  preferredLanguages?: string[];
 }
 
 function ProjectDetail({
   project, projects, library, isAdmin, queueIds, onToggleQueue, onSetProjects, onUpdate, onDelete, onProjectCreated, onProjectUpdated,
-  onBack, onChanged, onReanalyze, onError,
+  onBack, onChanged, onReanalyze, onError, preferredLanguages,
 }: DetailProps) {
   const { t, lang } = useI18n();
   const [items, setItems] = useState<Link[] | null>(null);
@@ -414,6 +417,8 @@ function ProjectDetail({
           openId={null}
           isAdmin={isAdmin}
           projects={projects}
+          preferredLanguages={preferredLanguages}
+          targetLanguage={project.language}
           emptyText={t("projectEmpty")}
           queueIds={queueIds}
           onToggleQueue={onToggleQueue}

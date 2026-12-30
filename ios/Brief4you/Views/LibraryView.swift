@@ -627,7 +627,9 @@ struct LinkRow: View {
                     isAnalyzing: library.analyzingIDs.contains(link.id),
                     canForceAnalysis: model.isAdmin || link.isPDF,
                     isExpanded: library.expandedIDs.contains(link.id),
-                    onAnalyze: { Task { await library.analyze(link, model) } }
+                    onAnalyze: { Task { await library.analyze(link, model) } },
+                    targetLanguage: project?.language,
+                    preferredLanguages: model.me?.preferredLanguages ?? []
                 )
             } else {
                 // Gallery card: project tags on the left, compact icon actions on the right, analysis block below.
@@ -650,7 +652,9 @@ struct LinkRow: View {
                     // The owner of a PDF can ask for a new summary at any time (pdf-api-contract §4).
                     canForceAnalysis: model.isAdmin || link.isPDF,
                     isExpanded: isExpandedBinding,
-                    onAnalyze: { Task { await library.analyze(link, model) } }
+                    onAnalyze: { Task { await library.analyze(link, model) } },
+                    targetLanguage: project?.language,
+                    preferredLanguages: model.me?.preferredLanguages ?? []
                 )
             }
         }

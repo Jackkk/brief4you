@@ -10,6 +10,8 @@ struct AnalysisBlock: View {
     let canForceAnalysis: Bool
     @Binding var isExpanded: Bool
     let onAnalyze: () -> Void
+    var targetLanguage: String? = nil
+    var preferredLanguages: [String] = []
     @State private var showChat = false
     @State private var justFinished = false
 
@@ -157,7 +159,9 @@ struct AnalysisBlock: View {
                     isAnalyzing: isAnalyzing,
                     canForceAnalysis: canForceAnalysis,
                     showMetaLine: false,
-                    onAnalyze: onAnalyze
+                    onAnalyze: onAnalyze,
+                    targetLanguage: targetLanguage,
+                    preferredLanguages: preferredLanguages
                 )
                 .padding(.top, 6)
             }
@@ -291,6 +295,8 @@ struct AnalysisCompactFooter: View {
     let canForceAnalysis: Bool
     let isExpanded: Bool
     let onAnalyze: () -> Void
+    var targetLanguage: String? = nil
+    var preferredLanguages: [String] = []
 
     private var hasCoverageNotes: Bool {
         guard link.analysis != nil, let doc = link.document else { return false }
@@ -324,7 +330,9 @@ struct AnalysisCompactFooter: View {
                         isAnalyzing: isAnalyzing,
                         canForceAnalysis: canForceAnalysis,
                         showMetaLine: true,
-                        onAnalyze: onAnalyze
+                        onAnalyze: onAnalyze,
+                        targetLanguage: targetLanguage,
+                        preferredLanguages: preferredLanguages
                     )
                 }
             }
@@ -370,16 +378,86 @@ private struct AnalysisExpandedContent: View {
     let canForceAnalysis: Bool
     let showMetaLine: Bool
     let onAnalyze: () -> Void
+    var targetLanguage: String? = nil
+    var preferredLanguages: [String] = []
 
     @State private var copiedMarkdown = false
     @State private var isSharing = false
     @State private var shareFeedback: String?
     @State private var shareError: String?
+    @State private var translatedAnalysis: SavedLink.Analysis?
+    @State private var translatingLang: String?
+    @State private var translateError: String?
+    @State private var didAutoTranslate = false
+
+    private var activeAnalysis: SavedLink.Analysis {
+        translatedAnalysis ?? analysis
+    }
+
+    private var activeLang: String {
+        activeAnalysis.language ?? link.language ?? AppLanguage.current.rawValue
+    }
+
+    private var flagLanguages: [String] {
+        var list = preferredLanguages.isEmpty ? ["en", "fr"] : preferredLanguages
+        if let targetLanguage, !list.contains(targetLanguage) {
+            list.append(targetLanguage)
+        }
+        if !list.contains(activeLang) {
+            list.append(activeLang)
+        }
+        return list
+    }
+
+    static func flag(for code: String) -> String {
+        let low = code.lowercased()
+        switch low {
+        case "fr", "fr-fr": return "🇫🇷"
+        case "fr-ca": return "🇨🇦"
+        case "en", "en-us": return "🇺🇸"
+        case "en-gb": return "🇬🇧"
+        case "es", "es-es": return "🇪🇸"
+        case "es-la", "es-mx": return "🇲🇽"
+        case "de": return "🇩🇪"
+        case "it": return "🇮🇹"
+        case "pt": return "🇵🇹"
+        case "pt-br": return "🇧🇷"
+        case "nl": return "🇳🇱"
+        case "nl-be": return "🇧🇪"
+        case "sv": return "🇸🇪"
+        case "pl": return "🇵🇱"
+        case "ja": return "🇯🇵"
+        case "zh": return "🇨🇳"
+        case "ko": return "🇰🇷"
+        default: return "🌐"
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(flagLanguages, id: \.self) { code in
+                    let isActive = code == activeLang
+                    Button {
+                        guard !isActive, translatingLang == nil else { return }
+                        Task { await translate(to: code) }
+                    } label: {
+                        Text(verbatim: "\(Self.flag(for: code)) \(code.uppercased())")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(isActive ? .white : Theme.text)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(isActive ? Theme.violet : Theme.background, in: Capsule())
+                            .overlay(Capsule().stroke(isActive ? Theme.violet : Theme.border))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(translatingLang != nil)
+                }
+                Spacer(minLength: 0)
+            }
+
             if showMetaLine {
-                let metaText = AnalysisBlock.meta(analysis, link: link)
+                let metaText = AnalysisBlock.meta(activeAnalysis, link: link)
                 if !metaText.isEmpty {
                     Text(metaText)
                         .font(.caption2)
@@ -387,38 +465,56 @@ private struct AnalysisExpandedContent: View {
                 }
             }
 
-            ForEach(Array(analysis.sections.enumerated()), id: \.offset) { index, section in
-                if index > 0 {
-                    Divider().overlay(Theme.border)
+            if let translatingLang {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(verbatim: AppLanguage.current == .french
+                        ? "Traduction du brief (\(translatingLang.uppercased()))…"
+                        : "Translating brief (\(translatingLang.uppercased()))…")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .center, spacing: 8) {
-                        Text(section.title)
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(Theme.text)
-                        Spacer(minLength: 4)
-                        Button {
-                            cardSeed = CardSeed(title: section.title, text: section.content)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "square.and.arrow.up")
-                                    .font(.caption2.weight(.bold))
-                                Text(verbatim: AppLanguage.current == .french ? "Carte" : "Share card")
-                                    .font(.caption2.weight(.bold))
-                            }
-                            .foregroundStyle(Theme.accentInk)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Theme.violetBackground, in: Capsule())
-                            .overlay(Capsule().stroke(Theme.violetBorder))
-                        }
-                        .buttonStyle(.plain)
+                .padding(.vertical, 6)
+            } else {
+                if let translateError {
+                    Text(translateError)
+                        .font(.caption)
+                        .foregroundStyle(Theme.danger)
+                }
+
+                ForEach(Array(activeAnalysis.sections.enumerated()), id: \.offset) { index, section in
+                    if index > 0 {
+                        Divider().overlay(Theme.border)
                     }
-                    MarkdownText(section.content)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .center, spacing: 8) {
+                            Text(section.title)
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(Theme.text)
+                            Spacer(minLength: 4)
+                            Button {
+                                cardSeed = CardSeed(title: section.title, text: section.content)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "square.and.arrow.up")
+                                        .font(.caption2.weight(.bold))
+                                    Text(verbatim: AppLanguage.current == .french ? "Carte" : "Share card")
+                                        .font(.caption2.weight(.bold))
+                                }
+                                .foregroundStyle(Theme.accentInk)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Theme.violetBackground, in: Capsule())
+                                .overlay(Capsule().stroke(Theme.violetBorder))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        MarkdownText(section.content)
+                    }
                 }
-            }
-            .sheet(item: $cardSeed) { seed in
-                InsightCardSheet(link: link, initialSectionTitle: seed.title, initialText: seed.text)
+                .sheet(item: $cardSeed) { seed in
+                    InsightCardSheet(link: link, initialSectionTitle: seed.title, initialText: seed.text)
+                }
             }
 
             HStack(spacing: 8) {
@@ -479,6 +575,28 @@ private struct AnalysisExpandedContent: View {
                     .foregroundStyle(Theme.danger)
             }
         }
+        .task(id: "\(link.id)-\(targetLanguage ?? "")") {
+            guard !didAutoTranslate,
+                  let target = targetLanguage,
+                  target != activeLang,
+                  translatingLang == nil else { return }
+            didAutoTranslate = true
+            await translate(to: target)
+        }
+    }
+
+    private func translate(to target: String) async {
+        translatingLang = target
+        translateError = nil
+        defer { translatingLang = nil }
+        do {
+            let updated = try await LinksAPI.translateLink(id: link.id, language: target)
+            if let translated = updated.analysis {
+                translatedAnalysis = translated
+            }
+        } catch {
+            translateError = LinksAPI.message(for: error)
+        }
     }
 
     private func copyMarkdown() {
@@ -487,7 +605,7 @@ private struct AnalysisExpandedContent: View {
         if let url = link.url, !url.isEmpty {
             lines.append("\n\(url)")
         }
-        for section in analysis.sections {
+        for section in activeAnalysis.sections {
             lines.append("\n## \(section.title)\n\n\(section.content)")
         }
         UIPasteboard.general.string = lines.joined(separator: "\n")

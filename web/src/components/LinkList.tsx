@@ -28,6 +28,8 @@ interface Props {
   filterStripEnd?: ReactNode;
   onChanged?: () => Promise<void> | void;
   onProjectCreated?: (project: Project) => void;
+  preferredLanguages?: string[];
+  targetLanguage?: string;
 }
 
 const formatSize = (bytes: number) =>
@@ -222,7 +224,7 @@ function Thumbnail({ link, onPlay, label }: { link: Link; onPlay?: () => void; l
 }
 
 export default function LinkList(props: Props) {
-  const { links, openId, onUpdate, onDelete, onReanalyze, isAdmin, projects, onSetProjects, onRemoveFromProject } = props;
+  const { links, openId, onUpdate, onDelete, onReanalyze, isAdmin, projects, onSetProjects, onRemoveFromProject, preferredLanguages, targetLanguage } = props;
   const { t, lang } = useI18n();
   const formatDate = (iso: string) => new Date(iso).toLocaleDateString(lang, { year: "numeric", month: "short", day: "numeric" });
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -888,6 +890,8 @@ export default function LinkList(props: Props) {
                         isAdmin={isAdmin}
                         defaultOpen={false}
                         compact
+                        preferredLanguages={preferredLanguages}
+                        targetLanguage={targetLanguage}
                         onOpenModal={() => setSummaryModalId(link.id)}
                         onReanalyze={() => void reanalyze(link.id)}
                       />
@@ -978,6 +982,8 @@ export default function LinkList(props: Props) {
                       analyzing={analyzingIds.has(link.id)}
                       isAdmin={isAdmin}
                       defaultOpen={openId === link.id}
+                      preferredLanguages={preferredLanguages}
+                      targetLanguage={targetLanguage}
                       onReanalyze={() => void reanalyze(link.id)}
                       extraAction={
                         onRemoveFromProject ? (
@@ -1062,6 +1068,8 @@ export default function LinkList(props: Props) {
                 link={summaryLink}
                 analyzing={analyzingIds.has(summaryLink.id)}
                 isAdmin={isAdmin}
+                preferredLanguages={preferredLanguages}
+                targetLanguage={targetLanguage}
                 onReanalyze={() => void reanalyze(summaryLink.id)}
               />
             </div>
