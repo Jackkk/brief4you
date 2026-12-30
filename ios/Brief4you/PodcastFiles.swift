@@ -45,6 +45,44 @@ nonisolated enum PodcastFiles {
         index = updated
     }
 
+    struct DownloadedFile: Identifiable, Sendable {
+        let id: String
+        let fileName: String
+        let url: URL
+        let sizeBytes: Int64
+    }
+
+    /// All podcast MP3s currently saved on this iPhone, sorted largest first.
+    static func allDownloaded() -> [DownloadedFile] {
+        var result: [DownloadedFile] = []
+        let fm = FileManager.default
+        for (id, name) in index {
+            let url = folder.appending(path: name)
+            let path = url.path(percentEncoded: false)
+            guard fm.fileExists(atPath: path) else { continue }
+            let attrs = try? fm.attributesOfItem(atPath: path)
+            let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
+            result.append(DownloadedFile(id: id, fileName: name, url: url, sizeBytes: size))
+        }
+        return result.sorted { $0.sizeBytes > $1.sizeBytes }
+    }
+
+    static func totalSizeBytes() -> Int64 {
+        allDownloaded().reduce(0) { $0 + $1.sizeBytes }
+    }
+
+    /// Deletes every downloaded MP3 from this iPhone (podcasts remain safe on the server).
+    static func deleteAll() {
+        for item in allDownloaded() {
+            try? FileManager.default.removeItem(at: item.url)
+        }
+        index = [:]
+    }
+
+    static func formattedSize(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
     /// Forgets the files of podcasts that no longer exist on the server.
     static func keepOnly(_ ids: Set<String>) {
         for id in index.keys where !ids.contains(id) {

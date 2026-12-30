@@ -33,6 +33,7 @@ final class AppModel {
     private var pendingVideoLinkID: String?
     private var pendingAddURL: String?
     private var pendingPlayLatest = false
+    private var pendingPlayPodcastID: String?
     /// Live SSE client while the app is active in the foreground.
     @ObservationIgnored private let eventStream = EventStream()
     @ObservationIgnored private var lastForegroundSync: Date = .distantPast
@@ -81,7 +82,9 @@ final class AppModel {
             return
         }
 
-        if host == "play-latest" {
+        if host == "play-latest" || host == "play" {
+            let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            pendingPlayPodcastID = components?.queryItems?.first(where: { $0.name == "id" })?.value
             pendingPlayLatest = true
             if phase == .signedIn {
                 Task { await playLatestPodcastIfNeeded() }
@@ -120,13 +123,46 @@ final class AppModel {
 
     private func playLatestPodcastIfNeeded() async {
         guard pendingPlayLatest, phase == .signedIn else { return }
+        let targetID = pendingPlayPodcastID
         pendingPlayLatest = false
+        pendingPlayPodcastID = nil
         page = .podcast
-        if !podcasts.hasLoaded {
+
+        // Fast path: if the widget's podcast is already downloaded locally on this iPhone,
+        // start playing immediately (0 ms network wait) before refreshing metadata in the background.
+        if let targetID, let file = PodcastFiles.localURL(for: targetID) {
+            if player.track?.id == targetID {
+                if !player.isPlaying { player.togglePlayPause() }
+            } else {
+                let snapshot = WidgetSnapshot.load()
+                let title = podcasts.podcasts.first(where: { $0.id == targetID })?.title
+                    ?? snapshot?.latestPodcastTitle
+                    ?? L("Podcast")
+                let track = PodcastPlayer.Track(
+                    id: targetID,
+                    title: title,
+                    subtitle: L("Private Podcast"),
+                    fileURL: file
+                )
+                player.play(track)
+            }
+            if !podcasts.hasLoaded {
+                Task { await podcasts.load(self, silent: true) }
+            }
+            return
+        }
+
+        if !podcasts.hasLoaded || (targetID != nil && !podcasts.podcasts.contains(where: { $0.id == targetID })) {
             await podcasts.load(self, silent: true)
         }
-        if let latest = podcasts.podcasts.first(where: { $0.status == .ready }) {
-            podcasts.play(latest, player: player, self)
+        let target = targetID.flatMap { id in podcasts.podcasts.first(where: { $0.id == id && $0.status == .ready }) }
+            ?? podcasts.podcasts.first(where: { $0.status == .ready })
+        if let target {
+            if player.track?.id == target.id {
+                if !player.isPlaying { player.togglePlayPause() }
+            } else {
+                podcasts.play(target, player: player, self)
+            }
         }
     }
 

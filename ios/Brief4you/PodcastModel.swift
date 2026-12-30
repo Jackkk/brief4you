@@ -357,7 +357,7 @@ final class PodcastModel {
         }
     }
 
-    private func refreshSaved() {
+    func refreshSaved() {
         savedIDs = Set(podcasts.map(\.id).filter { PodcastFiles.localURL(for: $0) != nil })
     }
 

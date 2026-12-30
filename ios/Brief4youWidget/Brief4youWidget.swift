@@ -24,7 +24,9 @@ enum WidgetThemeOption: String, AppEnum {
 
 struct Brief4youWidgetIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "Brief4you Widget" }
-    static var description: IntentDescription { "Show time reclaimed, latest podcast, and quick actions." }
+    static var description: IntentDescription {
+        "Choose a theme. Buttons: ▶ Play podcast · + Brief copied link · Library · Podcasts."
+    }
 
     @Parameter(title: "Theme", default: .auto)
     var theme: WidgetThemeOption
@@ -143,19 +145,27 @@ private struct BrandBMark: View {
     var size: CGFloat = 46
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28)
-                .fill(Color(red: 0.34, green: 0.13, blue: 0.72))
-                .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.28)
-                        .stroke(Color.white.opacity(0.22), lineWidth: 1)
-                )
-            Image(systemName: "play.fill")
-                .font(.system(size: size * 0.34, weight: .black))
-                .foregroundStyle(.white)
-                .offset(x: size * 0.03)
+        Group {
+            if let url = Bundle.main.url(forResource: "BrandMark", withExtension: "png"),
+               let uiImage = UIImage(contentsOfFile: url.path) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Color(red: 0.34, green: 0.13, blue: 0.72)
+                    Text(verbatim: "B")
+                        .font(.system(size: size * 0.56, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                }
+            }
         }
         .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.26))
+        .overlay(
+            RoundedRectangle(cornerRadius: size * 0.26)
+                .stroke(Color.white.opacity(0.22), lineWidth: 1)
+        )
     }
 }
 
@@ -256,8 +266,15 @@ struct Brief4youWidgetView: View {
             }
 
             // Bottom Tesla-style 4-button segmented rail
+            let playURL: String = {
+                if let id = s.latestPodcastID, !id.isEmpty,
+                   let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+                    return "brief4you://play?id=\(encoded)"
+                }
+                return "brief4you://play-latest"
+            }()
             HStack(spacing: 0) {
-                railButton(icon: "play.fill", url: "brief4you://play-latest", label: "Play latest podcast")
+                railButton(icon: "play.fill", url: playURL, label: "Play latest podcast")
                 railDivider
                 railButton(icon: "plus", url: "brief4you://add", label: "Brief copied link")
                 railDivider
@@ -317,8 +334,15 @@ struct Brief4youWidgetView: View {
                 }
             }
 
+            let smallPlayURL: String = {
+                if let id = s.latestPodcastID, !id.isEmpty,
+                   let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+                    return "brief4you://play?id=\(encoded)"
+                }
+                return "brief4you://play-latest"
+            }()
             HStack(spacing: 0) {
-                railButton(icon: "play.fill", url: "brief4you://play-latest", label: "Play latest podcast")
+                railButton(icon: "play.fill", url: smallPlayURL, label: "Play latest podcast")
                 railDivider
                 railButton(icon: "plus", url: "brief4you://add", label: "Brief copied link")
             }
@@ -359,7 +383,7 @@ struct Brief4youWidget: Widget {
             Brief4youWidgetView(entry: entry)
         }
         .configurationDisplayName("Brief4you")
-        .description("Time reclaimed, latest podcast, and quick actions.")
+        .description("Time reclaimed & latest podcast. Buttons: ▶ Play · + Brief link · Library · Podcasts.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

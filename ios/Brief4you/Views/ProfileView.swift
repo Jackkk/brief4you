@@ -10,6 +10,8 @@ struct ProfileView: View {
     @State private var confirmDeleteAccount = false
     @State private var isDeletingAccount = false
     @State private var copiedShortcutURL = false
+    @State private var showStorageManager = false
+    @State private var localStorageBytes: Int64 = 0
 
     var body: some View {
         if let error {
@@ -60,9 +62,45 @@ struct ProfileView: View {
             Button(L("Cancel"), role: .cancel) {}
         }
 
+        storageCard
         quickSaveShortcutCard
 
         VersionCard()
+            .onAppear { localStorageBytes = PodcastFiles.totalSizeBytes() }
+            .sheet(isPresented: $showStorageManager, onDismiss: {
+                localStorageBytes = PodcastFiles.totalSizeBytes()
+            }) {
+                PodcastStorageView()
+            }
+    }
+
+    private var storageCard: some View {
+        let isFrench = AppLanguage.current == .french
+        return Button {
+            showStorageManager = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "internaldrive")
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: isFrench ? "Stockage des podcasts" : "Podcast storage")
+                        .font(.headline)
+                        .foregroundStyle(Theme.text)
+                    Text(verbatim: isFrench
+                         ? "\(PodcastFiles.formattedSize(localStorageBytes)) sur cet iPhone · gérer ou libérer de l’espace"
+                         : "\(PodcastFiles.formattedSize(localStorageBytes)) on this iPhone · manage or free up space")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .card()
+        }
+        .buttonStyle(.plain)
     }
 
     private var quickSaveShortcutCard: some View {
