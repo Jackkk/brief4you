@@ -32,6 +32,7 @@ final class AppModel {
     /// Pending video ID when opened via `linksapp://video/<id>` before sign-in finishes loading.
     private var pendingVideoLinkID: String?
     private var pendingAddURL: String?
+    private var pendingPlayLatest = false
     /// Live SSE client while the app is active in the foreground.
     @ObservationIgnored private let eventStream = EventStream()
     @ObservationIgnored private var lastForegroundSync: Date = .distantPast
@@ -50,6 +51,7 @@ final class AppModel {
         await rss.refreshMessages()
         await openPendingVideoIfNeeded()
         await addPendingURLIfNeeded()
+        await playLatestPodcastIfNeeded()
     }
 
     /// Handles deep links from the Share Extension (e.g., `linksapp://video/<linkID>`).
@@ -65,6 +67,24 @@ final class AppModel {
             pendingVideoLinkID = linkID
             if phase == .signedIn {
                 Task { await openPendingVideoIfNeeded() }
+            }
+            return
+        }
+
+        if host == "open" || host == "library" {
+            page = .links
+            return
+        }
+
+        if host == "podcasts" {
+            page = .podcast
+            return
+        }
+
+        if host == "play-latest" {
+            pendingPlayLatest = true
+            if phase == .signedIn {
+                Task { await playLatestPodcastIfNeeded() }
             }
             return
         }
@@ -96,6 +116,18 @@ final class AppModel {
         pendingAddURL = nil
         page = .links
         _ = await library.add(url: urlString, title: "", self)
+    }
+
+    private func playLatestPodcastIfNeeded() async {
+        guard pendingPlayLatest, phase == .signedIn else { return }
+        pendingPlayLatest = false
+        page = .podcast
+        if !podcasts.hasLoaded {
+            await podcasts.load(self, silent: true)
+        }
+        if let latest = podcasts.podcasts.first(where: { $0.status == .ready }) {
+            podcasts.play(latest, player: player, self)
+        }
     }
 
     private func openPendingVideoIfNeeded() async {

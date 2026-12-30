@@ -208,3 +208,38 @@ extension Date {
         formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLanguage.current.locale))
     }
 }
+
+/// Compact, offline-first snapshot shared between the main Brief4you app and the Home Screen widget.
+nonisolated struct WidgetSnapshot: Codable, Sendable {
+    var timeReclaimedSeconds: Int
+    var milestoneProgress: Double
+    var nextMilestoneHours: Int?
+    var latestPodcastTitle: String?
+    var latestPodcastDurationSeconds: Int?
+    var latestPodcastID: String?
+    var briefsTodayCount: Int
+    var updatedAt: Date
+
+    private static let key = "brief4you_widget_snapshot_v1"
+
+    static func save(_ snapshot: WidgetSnapshot) {
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        AppGroup.defaults.set(data, forKey: key)
+    }
+
+    static func load() -> WidgetSnapshot? {
+        guard let data = AppGroup.defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
+    }
+
+    static let placeholder = WidgetSnapshot(
+        timeReclaimedSeconds: 14 * 3600 + 47 * 60,
+        milestoneProgress: 0.59,
+        nextMilestoneHours: 25,
+        latestPodcastTitle: "Morning AI Brief",
+        latestPodcastDurationSeconds: 8 * 60 + 12,
+        latestPodcastID: nil,
+        briefsTodayCount: 3,
+        updatedAt: Date()
+    )
+}

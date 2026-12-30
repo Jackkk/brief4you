@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		6DF46BC412291CB28B30090A /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 2FA770A93DAD106743092FFA /* ShareExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000001 /* Brief4youWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* Brief4youWidget.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -17,6 +18,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 6923230DA547CBDE286C123D;
 			remoteInfo = ShareExtension;
+		};
+		A10000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4365070D7B853CCB64332FF8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000004;
+			remoteInfo = Brief4youWidget;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -28,6 +36,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				6DF46BC412291CB28B30090A /* ShareExtension.appex in Embed Foundation Extensions */,
+				A10000000000000000000001 /* Brief4youWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -36,6 +45,7 @@
 
 /* Begin PBXFileReference section */
 		2FA770A93DAD106743092FFA /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000002 /* Brief4youWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Brief4youWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		CBC764824CBEF109D13758E6 /* Brief4you.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Brief4you.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -53,6 +63,13 @@
 				Info.plist,
 			);
 			target = 6923230DA547CBDE286C123D /* ShareExtension */;
+		};
+		A10000000000000000000005 /* Exceptions for "Brief4youWidget" folder in "Brief4youWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A10000000000000000000004 /* Brief4youWidget */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -78,6 +95,14 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		A10000000000000000000006 /* Brief4youWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000005 /* Exceptions for "Brief4youWidget" folder in "Brief4youWidget" target */,
+			);
+			path = Brief4youWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXGroup section */
@@ -86,6 +111,7 @@
 			children = (
 				5A1E0C0A0000000000000001 /* Brief4you */,
 				5A1E0C0A0000000000000002 /* ShareExtension */,
+				A10000000000000000000006 /* Brief4youWidget */,
 				5A1E0C0A0000000000000003 /* Shared */,
 				9D830FFA66EA5D22C569136E /* Products */,
 			);
@@ -96,6 +122,7 @@
 			children = (
 				CBC764824CBEF109D13758E6 /* Brief4you.app */,
 				2FA770A93DAD106743092FFA /* ShareExtension.appex */,
+				A10000000000000000000002 /* Brief4youWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -115,6 +142,7 @@
 			);
 			dependencies = (
 				30953E7C185024A3D0D81598 /* PBXTargetDependency */,
+				A10000000000000000000007 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5A1E0C0A0000000000000001 /* Brief4you */,
@@ -149,6 +177,28 @@
 			productReference = 2FA770A93DAD106743092FFA /* ShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A10000000000000000000004 /* Brief4youWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000008 /* Build configuration list for PBXNativeTarget "Brief4youWidget" */;
+			buildPhases = (
+				A10000000000000000000009 /* Sources */,
+				A1000000000000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000006 /* Brief4youWidget */,
+				5A1E0C0A0000000000000003 /* Shared */,
+			);
+			name = Brief4youWidget;
+			packageProductDependencies = (
+			);
+			productName = Brief4youWidget;
+			productReference = A10000000000000000000002 /* Brief4youWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -162,6 +212,9 @@
 						ProvisioningStyle = Automatic;
 					};
 					6923230DA547CBDE286C123D = {
+						ProvisioningStyle = Automatic;
+					};
+					A10000000000000000000004 = {
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -183,6 +236,7 @@
 			targets = (
 				434A42C2F6458D0AF67DE930 /* Brief4you */,
 				6923230DA547CBDE286C123D /* ShareExtension */,
+				A10000000000000000000004 /* Brief4youWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -196,6 +250,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		3712C4FB4F122A6DCB93D9D3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000000000A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -219,6 +280,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -226,6 +294,11 @@
 			isa = PBXTargetDependency;
 			target = 6923230DA547CBDE286C123D /* ShareExtension */;
 			targetProxy = 99CC4F2CDCBF6B17BF54B123 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000004 /* Brief4youWidget */;
+			targetProxy = A10000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -269,6 +342,50 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		A1000000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Brief4youWidget/Brief4youWidget.entitlements;
+				DEVELOPMENT_TEAM = 4D8NA827SW;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Brief4youWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Brief4you;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.brief4you.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1000000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Brief4youWidget/Brief4youWidget.entitlements;
+				DEVELOPMENT_TEAM = 4D8NA827SW;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Brief4youWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Brief4you;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.brief4you.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
 		};
 		A989876A7DDFE57C4DEA939B /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -459,6 +576,15 @@
 			buildConfigurations = (
 				9C6E86CF2713DAEF865E4E7D /* Debug */,
 				8CA115570758F7047321A1D2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A10000000000000000000008 /* Build configuration list for PBXNativeTarget "Brief4youWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000000B /* Debug */,
+				A1000000000000000000000C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

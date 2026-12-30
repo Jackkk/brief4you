@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 enum TimeReclaimedWindow: String, CaseIterable, Identifiable {
     case month, all
@@ -207,6 +208,26 @@ struct TimeReclaimedBadge: View {
             .task(id: "\(links.count)-\(podcasts.count)") {
                 if let stats = try? await LinksAPI.timeReclaimed() {
                     serverStats = stats
+                    let latestPod = podcasts.first(where: { $0.status == .ready })
+                    let cal = Calendar(identifier: .gregorian)
+                    let briefsToday = links.filter { l in
+                        guard let created = l.createdAt else { return false }
+                        return cal.isDateInToday(created)
+                    }.count
+                    let active = stats.month.totalSavedSeconds >= 300 ? stats.month : stats.all
+                    WidgetSnapshot.save(
+                        WidgetSnapshot(
+                            timeReclaimedSeconds: active.totalSavedSeconds,
+                            milestoneProgress: active.milestoneProgress,
+                            nextMilestoneHours: active.nextMilestoneHours,
+                            latestPodcastTitle: latestPod?.title,
+                            latestPodcastDurationSeconds: latestPod?.audio?.durationSeconds.map { Int($0.rounded()) },
+                            latestPodcastID: latestPod?.id,
+                            briefsTodayCount: briefsToday,
+                            updatedAt: Date()
+                        )
+                    )
+                    WidgetCenter.shared.reloadAllTimelines()
                 }
             }
             .onChange(of: allSummary.reachedMilestoneHours) { _, newMilestone in
