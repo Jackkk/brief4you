@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import admin_settings, perf, usage
-from .auth import require_admin, require_owner
+from .auth import invalidate_user, require_admin, require_owner
 from .config import get_podcast_monthly_budget_usd
 from .database import get_db
 from .models import User
@@ -94,6 +94,7 @@ def update_user_role(user_id: str, payload: RoleUpdateIn, db: Session = Depends(
     # Store "demoted" when demoting an email listed in ADMIN_EMAILS so the env list does not re-promote them.
     target.role = "admin" if payload.role == "admin" else "demoted"
     db.commit()
+    invalidate_user(target.id)
     db.refresh(target)
     return _user_row(target)
 

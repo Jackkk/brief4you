@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .analysis import (analyses_today, attach_web_analyses, daily_limit, ensure_analysis, ensure_web_analysis,
                        has_done_analysis, resolve_link_analyses, resolve_link_analysis, translate_link_analysis)
 from . import chapters, documents, events, video_meta
-from .auth import current_user, require_admin
+from .auth import current_user, invalidate_user, require_admin
 from .auth_routes import me_out
 from .database import SessionLocal, get_db
 from . import projects as proj
@@ -48,6 +48,7 @@ def update_me(payload: MeUpdate, user: User = Depends(current_user), db: Session
     if payload.complete_onboarding:
         user.onboarding_completed_at = utcnow()
     db.commit()
+    invalidate_user(user.id)
     events.notify(user.id, "me", "projects")
     return me_out(db, user)
 

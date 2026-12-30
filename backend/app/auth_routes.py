@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from . import admin_settings
 from .analysis import analyses_today, daily_limit
-from .auth import TOKEN_PREFIX, as_utc, bearer, current_user, hash_secret, issue_token, neon_user
+from .auth import (TOKEN_PREFIX, as_utc, bearer, current_user, hash_secret, invalidate_token,
+                   invalidate_user, issue_token, neon_user)
 from .config import get_mobile_redirect_uris, get_neon_auth_url
 from .database import get_db
 from .models import ApiToken, MobileAuthCode, User, utcnow
@@ -106,8 +107,10 @@ def logout(
 ):
     """Revokes the app token used for this request."""
     if credentials is not None and credentials.credentials.startswith(TOKEN_PREFIX):
-        db.execute(delete(ApiToken).where(ApiToken.token_hash == hash_secret(credentials.credentials)))
+        thash = hash_secret(credentials.credentials)
+        db.execute(delete(ApiToken).where(ApiToken.token_hash == thash))
         db.commit()
+        invalidate_token(thash)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -133,6 +136,7 @@ def delete_my_account(
     )
 
     uid = user.id
+    invalidate_user(uid)
     # Remove private podcast RSS token if present.
     db.execute(delete(AppMeta).where(AppMeta.key == f"rss_token:{uid}"))
     # Delete user-owned rows (explicitly for SQLite compatibility and non-FK user_id tables).

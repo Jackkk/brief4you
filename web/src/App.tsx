@@ -11,6 +11,7 @@ import AdminPage from "./components/AdminPage";
 import LegalPage, { LegalFooter } from "./components/LegalPage";
 import LinkList from "./components/LinkList";
 import MessagesPage from "./components/MessagesPage";
+import { ArtisanProgress, useLibraryLoadingSteps } from "./components/MicroDelight";
 import OnboardingModal from "./components/OnboardingModal";
 import MobileLogin from "./components/MobileLogin";
 import PodcastPage from "./components/PodcastPage";
@@ -49,20 +50,51 @@ const rawStartPage = startParams.get("page") === "prompts" ? "admin" : startPara
 const startPage = PAGES.find((p) => p === rawStartPage) ?? "links";
 const startLink = Number(startParams.get("link")) || null;
 
+const CACHE_LINKS_KEY = "brief4you.cache.links.v1";
+const CACHE_PROJECTS_KEY = "brief4you.cache.projects.v1";
+
+function readCache<T>(key: string, fallback: T): T {
+  try {
+    if (!tokenStore.get()) return fallback;
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeCache<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+function clearDataCache(): void {
+  try {
+    localStorage.removeItem(CACHE_LINKS_KEY);
+    localStorage.removeItem(CACHE_PROJECTS_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 function LinksApp() {
   const { t, lang, setLang, refreshTexts } = useI18n();
   const [token, setToken] = useState<string | null>(tokenStore.get());
   const [checking, setChecking] = useState(!tokenStore.get());
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [me, setMe] = useState<Me | null>(null);
-  const [links, setLinks] = useState<Link[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [links, setLinks] = useState<Link[]>(() => readCache<Link[]>(CACHE_LINKS_KEY, []));
+  const [projects, setProjects] = useState<Project[]>(() => readCache<Project[]>(CACHE_PROJECTS_KEY, []));
   const [rssFeeds, setRssFeeds] = useState<RssFeed[]>([]);
   const [podcasts, setPodcasts] = useState<Podcast[]>([]);
   const [messages, setMessages] = useState<UserMessage[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [openScheduleFromMsg, setOpenScheduleFromMsg] = useState(false);
   const [loading, setLoading] = useState(false);
+  const libraryLoadingSteps = useLibraryLoadingSteps();
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<Page>(startPage);
   const [analyzingNew, setAnalyzingNew] = useState<string | null>(null);
@@ -114,6 +146,7 @@ function LinksApp() {
 
   const signedOut = useCallback((message: string | null) => {
     tokenStore.clear();
+    clearDataCache();
     setToken(null);
     setMe(null);
     setLinks([]);
@@ -191,6 +224,7 @@ function LinksApp() {
       .list()
       .then((allLinks) => {
         setLinks(allLinks);
+        writeCache(CACHE_LINKS_KEY, allLinks);
       })
       .catch(handleError)
       .finally(() => {
@@ -198,7 +232,13 @@ function LinksApp() {
       });
 
     const secondaryTasks = [
-      projectsApi.list().then(setProjects).catch(handleError),
+      projectsApi
+        .list()
+        .then((allProjects) => {
+          setProjects(allProjects);
+          writeCache(CACHE_PROJECTS_KEY, allProjects);
+        })
+        .catch(handleError),
       podcastQueueApi
         .get()
         .then((queue) => {
@@ -245,9 +285,19 @@ function LinksApp() {
 
       for (const domain of domains) {
         if (domain === "links") {
-          runOnce("links", () => linksApi.list().then(setLinks));
+          runOnce("links", () =>
+            linksApi.list().then((allLinks) => {
+              setLinks(allLinks);
+              writeCache(CACHE_LINKS_KEY, allLinks);
+            }),
+          );
         } else if (domain === "projects") {
-          runOnce("projects", () => projectsApi.list().then(setProjects));
+          runOnce("projects", () =>
+            projectsApi.list().then((allProjects) => {
+              setProjects(allProjects);
+              writeCache(CACHE_PROJECTS_KEY, allProjects);
+            }),
+          );
         } else if (domain === "rss") {
           runOnce("rss", () =>
             rssFeedsApi.list().then((allFeeds) => {
@@ -505,9 +555,9 @@ function LinksApp() {
     if (checking) {
       return (
         <main className="container">
-          <p className="muted analysis-loading">
-            <span className="spinner" aria-hidden /> {t("signingIn")}
-          </p>
+          <div className="analysis-loading" style={{ padding: "48px 0", justifyContent: "center" }}>
+            <ArtisanProgress steps={libraryLoadingSteps} size={52} />
+          </div>
         </main>
       );
     }
@@ -850,7 +900,9 @@ function LinksApp() {
             </p>
           )}
           {loading && links.length === 0 ? (
-            <p className="muted">{t("loadingSlow")}</p>
+            <div className="analysis-loading" style={{ padding: "40px 0", justifyContent: "center" }}>
+              <ArtisanProgress steps={libraryLoadingSteps} size={52} />
+            </div>
           ) : (
             <LinkList
               links={links}

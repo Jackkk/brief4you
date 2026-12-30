@@ -71,7 +71,11 @@ def fake_neon_keys(monkeypatch):
 
 @pytest.fixture()
 def client(fake_neon_keys):
+    from app import stats_routes
+
     Base.metadata.drop_all(bind=engine)
+    auth.clear_token_cache()
+    stats_routes.clear_stats_cache()
     with TestClient(app) as c:  # runs startup -> create tables
         c.headers.update(login(c))
         yield c

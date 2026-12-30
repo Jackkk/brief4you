@@ -189,8 +189,8 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A10000000000000000000006 /* Brief4youWidget */,
 				5A1E0C0A0000000000000003 /* Shared */,
+				A10000000000000000000006 /* Brief4youWidget */,
 			);
 			name = Brief4youWidget;
 			packageProductDependencies = (
@@ -580,20 +580,20 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		A10000000000000000000008 /* Build configuration list for PBXNativeTarget "Brief4youWidget" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				A1000000000000000000000B /* Debug */,
-				A1000000000000000000000C /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
-		};
 		89E7C27131ADA52A89F86C8E /* Build configuration list for PBXNativeTarget "Brief4you" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F0EA7B804418E679A254F4FF /* Debug */,
 				C12014CEE2890C5EEEEBFF73 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A10000000000000000000008 /* Build configuration list for PBXNativeTarget "Brief4youWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000000B /* Debug */,
+				A1000000000000000000000C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

@@ -7,6 +7,8 @@ Only a SHA-256 hash of each app token is stored, so a database leak doesn't leak
 """
 import hashlib
 import secrets
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Optional
@@ -16,7 +18,7 @@ import jwt
 from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, make_transient_to_detached
 
 from .config import get_api_key, get_legacy_owner_email, get_neon_auth_url
 from .database import get_db
@@ -25,6 +27,36 @@ from .users import is_admin, is_owner, upsert_user
 
 TOKEN_PREFIX = "lk_"
 TOKEN_LIFETIME = timedelta(days=365)
+TOKEN_CACHE_TTL_SECONDS = 60.0
+
+_token_cache_lock = threading.Lock()
+# token_hash -> (monotonic_expire_at, token_expires_at, user_snapshot_dict)
+_token_cache: dict[str, tuple[float, datetime, dict]] = {}
+_USER_SNAPSHOT_FIELDS = (
+    "id", "email", "email_verified", "name", "image", "language",
+    "preferred_languages", "platforms", "onboarding_completed_at", "role", "created_at",
+)
+
+
+def _snapshot_user(user: User) -> dict:
+    return {field: getattr(user, field) for field in _USER_SNAPSHOT_FIELDS}
+
+
+def invalidate_token(token_hash: str) -> None:
+    with _token_cache_lock:
+        _token_cache.pop(token_hash, None)
+
+
+def invalidate_user(user_id: str) -> None:
+    with _token_cache_lock:
+        stale = [h for h, (_exp, _texp, snap) in _token_cache.items() if snap.get("id") == user_id]
+        for h in stale:
+            _token_cache.pop(h, None)
+
+
+def clear_token_cache() -> None:
+    with _token_cache_lock:
+        _token_cache.clear()
 
 bearer = HTTPBearer(auto_error=False)
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
@@ -115,8 +147,21 @@ def issue_token(db: Session, user: User, kind: str) -> tuple:
 
 
 def _user_from_app_token(db: Session, token: str) -> User:
-    row = db.scalar(select(ApiToken).where(ApiToken.token_hash == hash_secret(token)))
+    token_hash = hash_secret(token)
     now = utcnow()
+    mono = time.monotonic()
+
+    with _token_cache_lock:
+        cached = _token_cache.get(token_hash)
+    if cached is not None:
+        mono_exp, token_exp, snap = cached
+        if mono < mono_exp and as_utc(token_exp) > now:
+            detached = User(**snap)
+            make_transient_to_detached(detached)
+            return db.merge(detached, load=False)
+        invalidate_token(token_hash)
+
+    row = db.scalar(select(ApiToken).where(ApiToken.token_hash == token_hash))
     if row is None or as_utc(row.expires_at) <= now:
         raise unauthorized("Your session has expired. Please sign in again.")
     if now - as_utc(row.last_used_at) > timedelta(hours=1):  # don't write on every request
@@ -125,6 +170,10 @@ def _user_from_app_token(db: Session, token: str) -> User:
     user = db.get(User, row.user_id)
     if user is None:
         raise unauthorized()
+    with _token_cache_lock:
+        if len(_token_cache) >= 512:
+            _token_cache.clear()
+        _token_cache[token_hash] = (mono + TOKEN_CACHE_TTL_SECONDS, as_utc(row.expires_at), _snapshot_user(user))
     return user
 
 

@@ -46,7 +46,9 @@ export default function TimeReclaimedBadge({ links, podcasts }: Props) {
   const [serverStats, setServerStats] = useState<ServerTimeReclaimedResponse | null>(null);
 
   // Always prefer the canonical backend calculation so Web & iOS show the exact same number.
+  // Skip while both lists are still empty on initial mount so we don't fire twice during sign-in.
   useEffect(() => {
+    if (links.length === 0 && podcasts.length === 0) return;
     let cancelled = false;
     statsApi
       .timeReclaimed()

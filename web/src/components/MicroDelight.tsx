@@ -248,6 +248,22 @@ export function useProjectSummarySteps(): ProgressStep[] {
       ];
 }
 
+/** Helper producing localized steps for initial sign-in / library loading. */
+export function useLibraryLoadingSteps(): ProgressStep[] {
+  const { lang } = useI18n();
+  return lang === "fr"
+    ? [
+        { work: "digging", label: "Ouverture de votre bibliothèque…", durationMs: 2200 },
+        { work: "distilling", label: "Réveil du serveur et récupération de vos fiches…", durationMs: 4500 },
+        { work: "writing", label: "Mise en page de vos résumés…", durationMs: 30000 },
+      ]
+    : [
+        { work: "digging", label: "Opening your library…", durationMs: 2200 },
+        { work: "distilling", label: "Waking the server and fetching your briefs…", durationMs: 4500 },
+        { work: "writing", label: "Arranging your summaries…", durationMs: 30000 },
+      ];
+}
+
 const SUBTLE_PARTICLES = 10;
 const CELEBRATION_PARTICLES = 22;
 

@@ -1,7 +1,9 @@
 """Canonical Time Reclaimed stats computed once on the server so Web, iOS, and Chrome match exactly."""
 
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Set
+import threading
+import time
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -14,6 +16,18 @@ from .database import get_db
 from .models import Link, Podcast, User
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
+
+STATS_CACHE_TTL_SECONDS = 60.0
+_stats_cache_lock = threading.Lock()
+_stats_cache: Dict[str, Tuple[float, Any]] = {}
+
+
+def clear_stats_cache(user_id: Optional[str] = None) -> None:
+    with _stats_cache_lock:
+        if user_id is None:
+            _stats_cache.clear()
+        else:
+            _stats_cache.pop(user_id, None)
 
 READ_WPM = 220.0
 PDF_CHARS_PER_MIN = 1200.0
@@ -192,12 +206,22 @@ def get_time_reclaimed(
     db: Session = Depends(get_db),
 ):
     """Exact, deduplicated Time Reclaimed stats for the signed-in user (both this month and all time)."""
+    mono = time.monotonic()
+    with _stats_cache_lock:
+        cached = _stats_cache.get(user.id)
+    if cached is not None and mono < cached[0]:
+        return cached[1]
     links = list(db.scalars(select(Link).where(Link.user_id == user.id)))
     attach_web_analyses(db, links)
     podcasts = list(db.scalars(select(Podcast).where(Podcast.user_id == user.id)))
     now = datetime.now(timezone.utc)
-    return TimeReclaimedResponse(
+    result = TimeReclaimedResponse(
         month=_compute_window(links, podcasts, "month", now),
         all=_compute_window(links, podcasts, "all", now),
         computed_at=now,
     )
+    with _stats_cache_lock:
+        if len(_stats_cache) >= 512:
+            _stats_cache.clear()
+        _stats_cache[user.id] = (mono + STATS_CACHE_TTL_SECONDS, result)
+    return result
