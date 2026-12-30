@@ -11,7 +11,7 @@
 All three client surfaces talk to the same FastAPI HTTPS API. Clients never connect directly to PostgreSQL, object storage, Gemini, TranscriptAPI, or Fish Audio.
 
 - **Web app (`web/src`):** React + TypeScript + Vite, served by FastAPI from `web/dist`.
-- **Chrome extension (`web/extension`):** Manifest V3 side panel, service worker, and YouTube watch-page content script reusing `web/src/api.ts` and UI components. Built to `web/dist-extension` and packaged at `web/public/downloads/brief4you-chrome-extension.zip`.
+- **Chrome extension (`web/extension`):** Manifest V3 side panel, service worker, and YouTube watch-page content script (Shadow DOM brief card above recommended thumbnails with inline sign-in, Violet Artisan progress, and auto-expand on completion) reusing `web/src/api.ts` and UI components. Built to `web/dist-extension` and packaged at `web/public/downloads/brief4you-chrome-extension.zip`.
 - **iPhone app & Share Extension (`ios/`):** SwiftUI app (`Brief4you.xcodeproj`) with shared App Group Keychain token so the Share Extension saves URLs directly via the API.
 - **Android app (`android/`):** Planned Kotlin / Jetpack Compose client using the same API and SSE contract.
 

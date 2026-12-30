@@ -187,17 +187,22 @@ export const isProcessingChange = (changes: Record<string, unknown>, area: strin
 // ---------- Messages between the side panel, the service worker and the YouTube page ----------
 
 export type ExtMessage =
-  | { type: "brief4you:add"; url: string; projectIds?: number[]; inQueue?: boolean } // YouTube button or side panel → service worker
+  | { type: "brief4you:add"; url: string; projectIds?: number[]; inQueue?: boolean; openPanel?: boolean } // YouTube card or side panel → service worker
   | { type: "brief4you:pending-update"; url: string; projectIds: number[]; inQueue: boolean } // side panel → service worker
-  | { type: "brief4you:lookup"; url: string } // YouTube button → service worker (already saved?)
+  | { type: "brief4you:lookup"; url: string } // YouTube card → service worker (already saved? + brief payload)
+  | { type: "brief4you:sign-in" } // YouTube card → service worker (runs PKCE sign-in flow)
+  | { type: "brief4you:open-panel" } // YouTube card → service worker (opens Chrome side panel)
   | { type: "brief4you:seek"; seconds: number } // side panel → YouTube page
   | { type: "brief4you:time" } // side panel → YouTube page (current time of the video)
-  | { type: "brief4you:saved"; linkId: number; url: string }; // service worker → side panel (refresh)
+  | { type: "brief4you:saved"; linkId: number; url: string; link?: Link; webUrl?: string } // service worker → side panel & YouTube tab
+  | { type: "brief4you:auth-changed"; signedIn: boolean }; // service worker → YouTube tabs
 
 export interface AddReply {
   ok: boolean;
   saved?: boolean;
   linkId?: number;
+  link?: Link;
+  webUrl?: string;
   error?: string;
   signedOut?: boolean;
 }

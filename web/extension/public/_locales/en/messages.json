@@ -55,5 +55,50 @@
   },
   "buttonTooltip": {
     "message": "Save this video and get its summary, insights and chapters"
+  },
+  "cardConnect": {
+    "message": "Connect"
+  },
+  "cardConnecting": {
+    "message": "Connecting…"
+  },
+  "cardSignedOutHint": {
+    "message": "Sign in to brief YouTube videos right here."
+  },
+  "cardReady": {
+    "message": "Brief ready"
+  },
+  "cardAnalysisError": {
+    "message": "Saved, but the analysis failed."
+  },
+  "cardNoBrief": {
+    "message": "Saved to your library. Open Brief4you to view details."
+  },
+  "cardExpand": {
+    "message": "Show brief"
+  },
+  "cardCollapse": {
+    "message": "Hide brief"
+  },
+  "cardOpenWeb": {
+    "message": "Open in Brief4you"
+  },
+  "cardOpenPanel": {
+    "message": "Side panel"
+  },
+  "cardRetry": {
+    "message": "Retry"
+  },
+  "cardStep1": {
+    "message": "Reading transcript…"
+  },
+  "cardStep2": {
+    "message": "Distilling key insights…"
+  },
+  "cardStep3": {
+    "message": "Crafting your brief…"
+  },
+  "cardAuthError": {
+    "message": "Sign-in was cancelled or failed."
   }
 }

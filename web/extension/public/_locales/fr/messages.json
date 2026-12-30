@@ -55,5 +55,50 @@
   },
   "buttonTooltip": {
     "message": "Enregistrer cette vidéo et obtenir son résumé, ses idées clés et ses chapitres"
+  },
+  "cardConnect": {
+    "message": "Se connecter"
+  },
+  "cardConnecting": {
+    "message": "Connexion…"
+  },
+  "cardSignedOutHint": {
+    "message": "Connectez-vous pour résumer vos vidéos YouTube ici."
+  },
+  "cardReady": {
+    "message": "Brief prêt"
+  },
+  "cardAnalysisError": {
+    "message": "Enregistré, mais l'analyse a échoué."
+  },
+  "cardNoBrief": {
+    "message": "Enregistré dans votre bibliothèque. Ouvrez Brief4you pour voir les détails."
+  },
+  "cardExpand": {
+    "message": "Afficher le brief"
+  },
+  "cardCollapse": {
+    "message": "Masquer le brief"
+  },
+  "cardOpenWeb": {
+    "message": "Ouvrir dans Brief4you"
+  },
+  "cardOpenPanel": {
+    "message": "Panneau latéral"
+  },
+  "cardRetry": {
+    "message": "Réessayer"
+  },
+  "cardStep1": {
+    "message": "Lecture de la transcription…"
+  },
+  "cardStep2": {
+    "message": "Extraction des idées clés…"
+  },
+  "cardStep3": {
+    "message": "Rédaction de votre brief…"
+  },
+  "cardAuthError": {
+    "message": "La connexion a été annulée ou a échoué."
   }
 }
