@@ -1,7 +1,8 @@
-import { ApiError, documentsApi, linksApi, podcastQueueApi } from "../../src/api";
-import type { Link } from "../../src/types";
+import { ApiError, chaptersApi, documentsApi, linksApi, podcastQueueApi } from "../../src/api";
+import type { Chapters, Link } from "../../src/types";
 import { signIn } from "./auth";
 import {
+  analyse,
   analyseIfNeeded,
   canonicalUrlKey,
   clearPending,
@@ -55,6 +56,11 @@ async function broadcastToYouTube(message: ExtMessage) {
   }
 }
 
+async function fetchChaptersSafe(link: Link): Promise<Chapters | null> {
+  if (link.source_type !== "youtube" && !link.video_id) return null;
+  return chaptersApi.get(link.id).catch(() => null);
+}
+
 chrome.runtime.onMessage.addListener((message: ExtMessage, sender, reply: (r: AddReply) => void) => {
   if (message.type === "brief4you:add") {
     const tabId = sender.tab?.id;
@@ -63,6 +69,31 @@ chrome.runtime.onMessage.addListener((message: ExtMessage, sender, reply: (r: Ad
     }
     addFromAnywhere(message.url, tabId, message.projectIds, message.inQueue).then(reply);
     return true; // answers later
+  }
+  if (message.type === "brief4you:reanalyze") {
+    void (async () => {
+      await ready;
+      if (!isSignedIn()) return reply({ ok: false, signedOut: true, error: text("notifySignInText") });
+      try {
+        const updated = await analyse(message.linkId);
+        const chapters = await fetchChaptersSafe(updated);
+        const linkWebUrl = webAppUrl(`link=${updated.id}`);
+        const savedMessage: ExtMessage = {
+          type: "brief4you:saved",
+          linkId: updated.id,
+          url: message.url,
+          link: updated,
+          chapters,
+          webUrl: linkWebUrl,
+        };
+        void chrome.runtime.sendMessage(savedMessage).catch(() => undefined);
+        void broadcastToYouTube(savedMessage);
+        reply({ ok: true, saved: true, linkId: updated.id, link: updated, chapters, webUrl: linkWebUrl });
+      } catch (err) {
+        reply({ ok: false, error: errorText(err) });
+      }
+    })();
+    return true;
   }
   if (message.type === "brief4you:open-panel") {
     const tabId = sender.tab?.id;
@@ -95,11 +126,13 @@ chrome.runtime.onMessage.addListener((message: ExtMessage, sender, reply: (r: Ad
       await ready;
       if (!isSignedIn()) return reply({ ok: true, saved: false, signedOut: true });
       const link = await linksApi.lookup(message.url).catch(() => null);
+      const chapters = link ? await fetchChaptersSafe(link) : null;
       reply({
         ok: true,
         saved: !!link,
         linkId: link?.id,
         link: link ?? undefined,
+        chapters,
         webUrl: link ? webAppUrl(`link=${link.id}`) : undefined,
       });
     })();
@@ -162,16 +195,18 @@ async function addFromAnywhere(
         ? text("notifySavedWithError", name)
         : text("notifySavedText", name), finalLink.id);
       const linkWebUrl = webAppUrl(`link=${finalLink.id}`);
+      const chapters = await fetchChaptersSafe(finalLink);
       const savedMessage: ExtMessage = {
         type: "brief4you:saved",
         linkId: finalLink.id,
         url,
         link: finalLink,
+        chapters,
         webUrl: linkWebUrl,
       };
       void chrome.runtime.sendMessage(savedMessage).catch(() => undefined); // the side panel may be closed
       void broadcastToYouTube(savedMessage);
-      return { ok: true, saved: true, linkId: finalLink.id, link: finalLink, webUrl: linkWebUrl };
+      return { ok: true, saved: true, linkId: finalLink.id, link: finalLink, chapters, webUrl: linkWebUrl };
     } catch (err) {
       await clearPending(url);
       await badge(tabId, "!", "#cf222e");

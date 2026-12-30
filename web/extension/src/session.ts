@@ -1,5 +1,5 @@
 import { ApiError, configureApi, documentsApi, linksApi } from "../../src/api";
-import type { Link } from "../../src/types";
+import type { Chapters, Link } from "../../src/types";
 
 /** The Brief4you server (set VITE_EXTENSION_BACKEND when building to use another one). */
 export const BACKEND_URL = __BACKEND_URL__;
@@ -188,13 +188,14 @@ export const isProcessingChange = (changes: Record<string, unknown>, area: strin
 
 export type ExtMessage =
   | { type: "brief4you:add"; url: string; projectIds?: number[]; inQueue?: boolean; openPanel?: boolean } // YouTube card or side panel → service worker
+  | { type: "brief4you:reanalyze"; linkId: number; url: string } // YouTube card → service worker (retry analysis)
   | { type: "brief4you:pending-update"; url: string; projectIds: number[]; inQueue: boolean } // side panel → service worker
-  | { type: "brief4you:lookup"; url: string } // YouTube card → service worker (already saved? + brief payload)
+  | { type: "brief4you:lookup"; url: string } // YouTube card → service worker (already saved? + brief & chapters)
   | { type: "brief4you:sign-in" } // YouTube card → service worker (runs PKCE sign-in flow)
   | { type: "brief4you:open-panel" } // YouTube card → service worker (opens Chrome side panel)
   | { type: "brief4you:seek"; seconds: number } // side panel → YouTube page
   | { type: "brief4you:time" } // side panel → YouTube page (current time of the video)
-  | { type: "brief4you:saved"; linkId: number; url: string; link?: Link; webUrl?: string } // service worker → side panel & YouTube tab
+  | { type: "brief4you:saved"; linkId: number; url: string; link?: Link; chapters?: Chapters | null; webUrl?: string } // service worker → side panel & YouTube tab
   | { type: "brief4you:auth-changed"; signedIn: boolean }; // service worker → YouTube tabs
 
 export interface AddReply {
@@ -202,6 +203,7 @@ export interface AddReply {
   saved?: boolean;
   linkId?: number;
   link?: Link;
+  chapters?: Chapters | null;
   webUrl?: string;
   error?: string;
   signedOut?: boolean;

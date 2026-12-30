@@ -4,7 +4,7 @@
  * jump to a chapter). YouTube navigates without reloading, so it reacts to "yt-navigate-finish" and
  * observes DOM mutations. Never mounts more than one card.
  */
-import type { Link } from "../../src/types";
+import type { Chapters, Link } from "../../src/types";
 import type { AddReply, ExtMessage, TimeReply } from "./session";
 
 const HOST_ID = "brief4you-watch-card";
@@ -18,6 +18,7 @@ interface CardState {
   status: CardStatus;
   videoId: string | null;
   link: Link | null;
+  chapters: Chapters | null;
   webUrl: string | null;
   expanded: boolean;
   autoExpandOnFinish: boolean;
@@ -35,12 +36,22 @@ const state: CardState = {
   status: "loading",
   videoId: null,
   link: null,
+  chapters: null,
   webUrl: null,
   expanded: false,
   autoExpandOnFinish: false,
   error: null,
   stepIndex: 0,
 };
+
+function formatTime(totalSeconds: number): string {
+  const sec = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
 
 let stepTimer: number | null = null;
 let shadowRoot: ShadowRoot | null = null;
@@ -514,6 +525,56 @@ const CARD_STYLE = `
   color: var(--b4y-muted);
   margin: 0;
 }
+.status-pill.error {
+  background: var(--b4y-danger-bg);
+  color: var(--b4y-danger-text);
+}
+.status-pill.neutral {
+  background: var(--b4y-violet-soft);
+  color: var(--b4y-accent-ink);
+}
+.inline-error {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--b4y-danger-bg);
+  color: var(--b4y-danger-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.inline-error-actions {
+  margin-top: 8px;
+}
+.chapters-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.chapter-row {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--b4y-text);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 5px 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.chapter-row:hover {
+  background: var(--b4y-violet-soft);
+}
+.chapter-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--b4y-accent);
+  flex-shrink: 0;
+  min-width: 36px;
+}
 
 .footer {
   display: flex;
@@ -633,8 +694,47 @@ function handleMakeBrief() {
     }
     state.status = "ready";
     state.link = reply.link ?? state.link;
+    state.chapters = reply.chapters ?? state.chapters;
     state.webUrl = reply.webUrl ?? state.webUrl;
     state.expanded = state.autoExpandOnFinish;
+    state.autoExpandOnFinish = false;
+    render();
+  });
+}
+
+function handleReanalyze() {
+  const linkId = state.link?.id;
+  if (!linkId || state.status === "working") return;
+  state.status = "working";
+  state.error = null;
+  state.autoExpandOnFinish = true;
+  state.expanded = false;
+  startStepTimer();
+  render();
+
+  const requestVideoId = state.videoId;
+  const message: ExtMessage = { type: "brief4you:reanalyze", linkId, url: location.href };
+  chrome.runtime.sendMessage(message, (reply?: AddReply) => {
+    if (state.videoId !== requestVideoId) return;
+    stopWorking();
+    if (chrome.runtime.lastError || !reply) {
+      state.status = "ready";
+      state.expanded = true;
+      state.autoExpandOnFinish = false;
+      render();
+      return;
+    }
+    if (reply.signedOut) {
+      state.status = "signed-out";
+      state.error = null;
+      render();
+      return;
+    }
+    state.status = "ready";
+    if (reply.link) state.link = reply.link;
+    if (reply.chapters !== undefined) state.chapters = reply.chapters;
+    if (reply.webUrl) state.webUrl = reply.webUrl;
+    state.expanded = true;
     state.autoExpandOnFinish = false;
     render();
   });
@@ -679,6 +779,7 @@ function runLookup(videoId: string | null) {
     if (reply.signedOut) {
       state.status = "signed-out";
       state.link = null;
+      state.chapters = null;
       state.webUrl = null;
       state.expanded = false;
       render();
@@ -687,11 +788,13 @@ function runLookup(videoId: string | null) {
     if (reply.saved) {
       state.status = "ready";
       state.link = reply.link ?? null;
+      state.chapters = reply.chapters ?? null;
       state.webUrl = reply.webUrl ?? null;
       state.expanded = false; // keep collapsed on repeat visits until user expands
     } else {
       state.status = "idle";
       state.link = null;
+      state.chapters = null;
       state.webUrl = null;
       state.expanded = false;
     }
@@ -726,8 +829,17 @@ function render() {
 
   if (state.status === "ready") {
     const pill = document.createElement("span");
-    pill.className = "status-pill";
-    pill.textContent = text("cardReady");
+    const analysisStatus = state.link?.analysis_status;
+    if (analysisStatus === "error") {
+      pill.className = "status-pill error";
+      pill.textContent = text("cardStatusError");
+    } else if (analysisStatus === "done") {
+      pill.className = "status-pill";
+      pill.textContent = text("cardReady");
+    } else {
+      pill.className = "status-pill neutral";
+      pill.textContent = text("cardSaved");
+    }
     brand.append(pill);
   }
 
@@ -837,6 +949,8 @@ function render() {
     const content = document.createElement("div");
     content.className = "brief-content";
     const sections = state.link?.analysis?.sections ?? [];
+    const analysisStatus = state.link?.analysis_status;
+
     if (sections.length > 0) {
       for (const sec of sections) {
         const block = document.createElement("div");
@@ -848,12 +962,75 @@ function render() {
         renderMarkdown(block, sec.content);
         content.append(block);
       }
+    } else if (analysisStatus === "error") {
+      const block = document.createElement("div");
+      block.className = "section";
+      const heading = document.createElement("div");
+      heading.className = "section-title";
+      heading.textContent = text("cardSummaryTitle");
+      block.append(heading);
+
+      const errBox = document.createElement("div");
+      errBox.className = "inline-error";
+      const errMsg = document.createElement("div");
+      errMsg.textContent = state.link?.analysis_error || text("cardAnalysisError");
+      errBox.append(errMsg);
+
+      if (state.link?.id) {
+        const errActions = document.createElement("div");
+        errActions.className = "inline-error-actions";
+        const retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "btn btn-primary";
+        retryBtn.textContent = text("cardReanalyze");
+        retryBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          handleReanalyze();
+        });
+        errActions.append(retryBtn);
+        errBox.append(errActions);
+      }
+      block.append(errBox);
+      content.append(block);
     } else {
       const note = document.createElement("p");
       note.className = "empty-note";
-      note.textContent =
-        state.link?.analysis_status === "error" ? text("cardAnalysisError") : text("cardNoBrief");
+      note.textContent = text("cardNoBrief");
       content.append(note);
+    }
+
+    const chapterItems = state.chapters?.chapters ?? [];
+    if (chapterItems.length > 0) {
+      const block = document.createElement("div");
+      block.className = "section";
+      const heading = document.createElement("div");
+      heading.className = "section-title";
+      heading.textContent = text("cardChaptersTitle");
+      block.append(heading);
+
+      const list = document.createElement("div");
+      list.className = "chapters-list";
+      for (const ch of chapterItems) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "chapter-row";
+        row.addEventListener("click", () => {
+          const player = video();
+          if (player) {
+            player.currentTime = Math.max(0, ch.start_seconds);
+            void player.play().catch(() => undefined);
+          }
+        });
+        const stamp = document.createElement("span");
+        stamp.className = "chapter-time";
+        stamp.textContent = formatTime(ch.start_seconds);
+        const label = document.createElement("span");
+        label.textContent = ch.title;
+        row.append(stamp, label);
+        list.append(row);
+      }
+      block.append(list);
+      content.append(block);
     }
 
     const footer = document.createElement("div");
@@ -923,6 +1100,7 @@ function ensureCard() {
     stopWorking();
     state.videoId = videoId;
     state.link = null;
+    state.chapters = null;
     state.webUrl = null;
     state.expanded = false;
     state.autoExpandOnFinish = false;
@@ -969,6 +1147,7 @@ chrome.runtime.onMessage.addListener((message: ExtMessage, _sender, reply: (r: T
       stopWorking();
       state.status = "ready";
       state.link = message.link;
+      if (message.chapters !== undefined) state.chapters = message.chapters;
       state.webUrl = message.webUrl ?? state.webUrl;
       if (state.autoExpandOnFinish) {
         state.expanded = true;

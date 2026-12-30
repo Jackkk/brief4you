@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from google.genai import errors
 from sqlalchemy import text
 
-from app import transcript as transcript_module
+from app import gemini, transcript as transcript_module
 from app.database import Base, engine
 from app.errors import AnalysisError
 from app.main import app
@@ -113,6 +113,57 @@ def test_gemini_api_errors_have_clear_messages(client, fake_ai):
         link = create(client, url=YT).json()
         assert link["analysis_status"] == "error"
         assert expected in link["analysis_error"], link["analysis_error"]
+
+
+def test_gemini_retries_transient_errors_up_to_three_attempts(client, monkeypatch):
+    calls = []
+    sleeps = []
+
+    def flaky(request, **options):
+        calls.append(1)
+        if len(calls) < 3:
+            raise errors.ServerError(503, {"error": {"message": "overloaded"}})
+        return '{"sections": [{"prompt_id": 1, "content": "ok"}, {"prompt_id": 2, "content": "ok"}, {"prompt_id": 3, "content": "ok"}]}'
+
+    monkeypatch.setattr(gemini, "call_gemini", flaky)
+    monkeypatch.setattr(gemini, "_sleep", sleeps.append)
+
+    res = gemini._ask("hello")
+    assert '"sections"' in res
+    assert len(calls) == 3
+    assert sleeps == list(gemini.RETRY_BACKOFF_SECONDS)
+
+
+def test_gemini_stops_after_three_failed_transient_attempts(monkeypatch):
+    calls = []
+
+    def always_timeout(request, **options):
+        calls.append(1)
+        raise httpx.ReadTimeout("slow")
+
+    monkeypatch.setattr(gemini, "call_gemini", always_timeout)
+    monkeypatch.setattr(gemini, "_sleep", lambda _s: None)
+
+    with pytest.raises(AnalysisError) as exc_info:
+        gemini._ask("hello")
+    assert exc_info.value.code == "provider_timeout"
+    assert len(calls) == 3
+
+
+def test_gemini_does_not_retry_permanent_errors(monkeypatch):
+    calls = []
+
+    def bad_key(request, **options):
+        calls.append(1)
+        raise errors.ClientError(401, {"error": {"message": "API key invalid"}})
+
+    monkeypatch.setattr(gemini, "call_gemini", bad_key)
+    monkeypatch.setattr(gemini, "_sleep", lambda _s: None)
+
+    with pytest.raises(AnalysisError) as exc_info:
+        gemini._ask("hello")
+    assert exc_info.value.code == "provider_rejected"
+    assert len(calls) == 1
 
 
 def test_gemini_bad_or_incomplete_json(client, fake_ai):

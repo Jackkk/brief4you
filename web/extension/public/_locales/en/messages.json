@@ -68,6 +68,21 @@
   "cardReady": {
     "message": "Brief ready"
   },
+  "cardSaved": {
+    "message": "Saved"
+  },
+  "cardStatusError": {
+    "message": "Analysis failed"
+  },
+  "cardSummaryTitle": {
+    "message": "Summary"
+  },
+  "cardChaptersTitle": {
+    "message": "Chapters"
+  },
+  "cardReanalyze": {
+    "message": "Re-analyze"
+  },
   "cardAnalysisError": {
     "message": "Saved, but the analysis failed."
   },

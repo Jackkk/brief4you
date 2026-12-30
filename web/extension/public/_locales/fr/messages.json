@@ -68,6 +68,21 @@
   "cardReady": {
     "message": "Brief prêt"
   },
+  "cardSaved": {
+    "message": "Enregistré"
+  },
+  "cardStatusError": {
+    "message": "Analyse échouée"
+  },
+  "cardSummaryTitle": {
+    "message": "Résumé"
+  },
+  "cardChaptersTitle": {
+    "message": "Chapitres"
+  },
+  "cardReanalyze": {
+    "message": "Réanalyser"
+  },
   "cardAnalysisError": {
     "message": "Enregistré, mais l'analyse a échoué."
   },

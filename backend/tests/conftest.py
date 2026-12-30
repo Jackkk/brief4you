@@ -155,6 +155,7 @@ def fake_ai(monkeypatch):
     fake = FakeAI()
     monkeypatch.setattr(analysis, "fetch_transcript", fake.fetch_transcript)
     monkeypatch.setattr(gemini, "call_gemini", fake.call_gemini)
+    monkeypatch.setattr(gemini, "_sleep", lambda _seconds: None)
     monkeypatch.setattr(chapters, "fetch_video_metadata", fake.fetch_video_metadata)
     monkeypatch.setattr(video_meta, "fetch_oembed", fake.fetch_oembed)
     return fake

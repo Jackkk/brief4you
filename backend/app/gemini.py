@@ -1,7 +1,9 @@
 """Ask Gemini to answer every enabled prompt about a transcript or a PDF document, in a single call."""
 import json
+import logging
 import re
 import threading
+import time
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
@@ -12,7 +14,13 @@ from google.genai import errors, types
 from .config import get_gemini_api_key, get_gemini_model
 from .errors import AnalysisError
 
+logger = logging.getLogger(__name__)
 _last_usage = threading.local()
+
+MAX_ATTEMPTS = 3
+RETRY_BACKOFF_SECONDS = (1.0, 2.0)  # wait before attempt 2 and attempt 3
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+_sleep = time.sleep  # module-local alias so tests can stub retries without patching global time.sleep
 
 
 def pop_last_usage(fallback_in_chars: int = 0, fallback_out_chars: int = 0) -> Tuple[int, int]:
@@ -159,7 +167,7 @@ def call_gemini(request: str, system_instruction: str = SYSTEM_INSTRUCTION, sche
         api_key=get_gemini_api_key(),
         http_options=types.HttpOptions(
             timeout=timeout * 1000,  # milliseconds
-            retry_options=types.HttpRetryOptions(attempts=1),  # fail fast: the user can press Re-analyze
+            retry_options=types.HttpRetryOptions(attempts=1),  # retries are handled explicitly in _ask()
         ),
     )
     contents = [types.Part.from_bytes(data=pdf, mime_type="application/pdf"), request] if pdf else request
@@ -181,22 +189,42 @@ def call_gemini(request: str, system_instruction: str = SYSTEM_INSTRUCTION, sche
     return response.text or ""
 
 
+def _is_retryable_api_error(exc: errors.APIError) -> bool:
+    code = exc.code
+    return code in RETRYABLE_STATUS_CODES or bool(code and code >= 500)
+
+
 def _ask(request: str, **options) -> str:
-    """call_gemini with clear error messages. Raises AnalysisError."""
+    """call_gemini with up to MAX_ATTEMPTS tries on transient failures and clear error messages. Raises AnalysisError."""
     if not get_gemini_api_key():
         raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).",
                             code="provider_not_configured")
-    try:
-        return call_gemini(request, **options)
-    except errors.APIError as exc:
-        raise AnalysisError(_api_error_message(exc), code=_api_error_code(exc)) from None
-    except httpx.TimeoutException:
-        seconds = PDF_TIMEOUT_SECONDS if options.get("pdf") else TIMEOUT_SECONDS
-        raise AnalysisError(f"Google Gemini did not answer within {seconds} s. Try again.",
-                            code="provider_timeout") from None
-    except httpx.HTTPError as exc:
-        raise AnalysisError(f"Could not reach Google Gemini ({type(exc).__name__}).",
-                            code="provider_unavailable") from None
+    last_error: Optional[AnalysisError] = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return call_gemini(request, **options)
+        except errors.APIError as exc:
+            last_error = AnalysisError(_api_error_message(exc), code=_api_error_code(exc))
+            retryable = _is_retryable_api_error(exc)
+        except httpx.TimeoutException:
+            seconds = PDF_TIMEOUT_SECONDS if options.get("pdf") else TIMEOUT_SECONDS
+            last_error = AnalysisError(f"Google Gemini did not answer within {seconds} s. Try again.",
+                                       code="provider_timeout")
+            retryable = True
+        except httpx.HTTPError as exc:
+            last_error = AnalysisError(f"Could not reach Google Gemini ({type(exc).__name__}).",
+                                       code="provider_unavailable")
+            retryable = True
+
+        if not retryable or attempt >= MAX_ATTEMPTS:
+            raise last_error from None
+        delay = RETRY_BACKOFF_SECONDS[min(attempt - 1, len(RETRY_BACKOFF_SECONDS) - 1)]
+        logger.warning(
+            "Gemini call failed (attempt %d/%d, code=%s); retrying in %.1fs",
+            attempt, MAX_ATTEMPTS, last_error.code, delay,
+        )
+        _sleep(delay)
+    raise last_error or AnalysisError("Google Gemini is temporarily unavailable.", code="provider_unavailable")
 
 
 def generate_sections(
