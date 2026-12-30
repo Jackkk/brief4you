@@ -486,6 +486,11 @@ function LinksApp() {
     }
   };
 
+  const goToPage = useCallback((next: Page) => {
+    setError(null);
+    setPage(next);
+  }, []);
+
   if (!token) {
     if (checking) {
       return (
@@ -498,11 +503,6 @@ function LinksApp() {
     }
     return <SignIn message={authMessage} />;
   }
-
-  const goToPage = useCallback((next: Page) => {
-    setError(null);
-    setPage(next);
-  }, []);
 
   const tab = (name: typeof page, label: string) => (
     <button
