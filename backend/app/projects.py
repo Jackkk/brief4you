@@ -5,17 +5,43 @@ from typing import Callable, Iterable, List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer, selectinload
 
 from . import gemini, usage
 from .config import get_gemini_model
 from .errors import AnalysisError
-from .models import Link, Project, ProjectLink, ProjectSummary, User, utcnow
+from .models import Document, Link, Project, ProjectLink, ProjectSummary, User, VideoAnalysis, utcnow
+
+
+def lightweight_project_options():
+    """Loader options that skip fetching large analysis Markdown `sections` blobs when only metadata is needed."""
+    return (
+        selectinload(Project.project_links)
+        .selectinload(ProjectLink.link)
+        .selectinload(Link.shared_analysis)
+        .defer(VideoAnalysis.sections),
+        selectinload(Project.project_links)
+        .selectinload(ProjectLink.link)
+        .selectinload(Link.document)
+        .defer(Document.analysis_sections),
+    )
 
 
 def get_project_or_404(db: Session, user: User, project_id: int) -> Project:
     project = db.get(Project, project_id)
     if project is None or project.user_id != user.id:  # other users' projects look like they don't exist
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    return project
+
+
+def get_project_light_or_404(db: Session, user: User, project_id: int) -> Project:
+    """Like `get_project_or_404`, but defers heavy analysis `sections` JSON columns."""
+    project = db.scalar(
+        select(Project)
+        .options(*lightweight_project_options())
+        .where(Project.id == project_id, Project.user_id == user.id)
+    )
+    if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
     return project
 
@@ -42,8 +68,10 @@ def owned_links(db: Session, user: User, link_ids: Iterable[int]) -> List[Link]:
 
 
 def check_name_free(db: Session, user: User, name: str, except_id: Optional[int] = None) -> None:
-    for project in db.scalars(select(Project).where(Project.user_id == user.id)):
-        if project.id != except_id and project.name.casefold() == name.casefold():
+    target = name.casefold()
+    rows = db.execute(select(Project.id, Project.name).where(Project.user_id == user.id)).all()
+    for pid, pname in rows:
+        if pid != except_id and pname.casefold() == target:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                                 detail="You already have a project with this name")
 
@@ -109,13 +137,33 @@ def _links(project: Project) -> List[Link]:
     return sorted(links, key=lambda link: (link.created_at, link.id))
 
 
+def _link_analysis_meta(link: Link) -> Optional[tuple]:
+    """Return `(language, generated_at)` if `link` has an analysis, without touching deferred `sections` JSON."""
+    if link.analysis_override is not None:
+        return (link.analysis_override.get("language"), link.analysis_override.get("generated_at"))
+    if link.kind == "pdf":
+        doc = link.document
+        if doc is None or not doc.analysis_model:
+            return None
+        return (doc.analysis_language, doc.analysis_generated_at)
+    if not link.video_id:
+        row = link.web_analysis_row
+        if row is None or not row.model:
+            return None
+        return (row.language, row.generated_at)
+    row = link.shared_analysis
+    if row is None or not row.model:
+        return None
+    return (row.language, row.generated_at)
+
+
 def fingerprint(project: Project, language: str) -> str:
     """Changes whenever the summary's inputs change: items added/removed, an item's analysis regenerated,
     or another output language."""
     parts = [language]
     for link in _links(project):
-        analysis = link.analysis
-        version = f"{analysis['language']}@{analysis['generated_at'].isoformat()}" if analysis else "-"
+        meta = _link_analysis_meta(link)
+        version = f"{meta[0]}@{meta[1].isoformat()}" if meta and meta[1] else "-"
         parts.append(f"{link.id}:{link.video_id or ''}:{version}")
     return hashlib.sha256("|".join(parts).encode()).hexdigest()
 
@@ -137,7 +185,7 @@ def project_out(project: Project, language: str) -> dict:
         "created_at": project.created_at,
         "updated_at": project.updated_at,
         "link_count": len(links),
-        "analysed_link_count": sum(1 for link in links if link.analysis),
+        "analysed_link_count": sum(1 for link in links if _link_analysis_meta(link) is not None),
         "summary_status": row.status if row else "none",
         "summary_error": row.error if row else None,
         "summary_outdated": has_result and row.fingerprint != fingerprint(project, effective_lang),

@@ -658,3 +658,69 @@ export interface UiTextHistoryItem {
   changed_at: string;
   changed_by: string | null;
 }
+
+export interface AdminPerfDbProbe {
+  pings: number;
+  min_ms: number;
+  avg_ms: number;
+  max_ms: number;
+  counts_ms: number;
+  table_counts: Record<string, number>;
+}
+
+export interface AdminPerfEndpoint {
+  method: string;
+  route: string;
+  count: number;
+  avg_ms: number;
+  p50_ms: number;
+  p95_ms: number;
+  max_ms: number;
+  avg_sql_count: number;
+  max_sql_count: number;
+  avg_sql_ms: number;
+  avg_bytes: number;
+}
+
+export interface AdminPerfSlowRequest {
+  ts: string;
+  method: string;
+  route: string;
+  status: number;
+  total_ms: number;
+  sql_count: number;
+  sql_ms: number;
+  response_bytes: number;
+}
+
+export interface AdminPerformanceSnapshot {
+  process: {
+    uptime_seconds: number;
+    rss_mb: number;
+    python_version: string;
+    db_dialect: string;
+    db_pool: {
+      type?: string;
+      size?: number;
+      checked_in?: number;
+      checked_out?: number;
+      overflow?: number;
+    };
+    sse_subscribers: number;
+  };
+  db_probe: AdminPerfDbProbe;
+  summary: {
+    sample_count: number;
+    max_samples: number;
+    slow_threshold_ms: number;
+    slow_count: number;
+    avg_ms: number;
+    p50_ms: number;
+    p95_ms: number;
+    avg_sql_count: number;
+    avg_sql_ms: number;
+  };
+  hints: { severity: "ok" | "warn"; area: string; en: string; fr: string }[];
+  endpoints: AdminPerfEndpoint[];
+  slow_requests: AdminPerfSlowRequest[];
+}

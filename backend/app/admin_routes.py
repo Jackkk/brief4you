@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import admin_settings, usage
+from . import admin_settings, perf, usage
 from .auth import require_admin, require_owner
 from .config import get_podcast_monthly_budget_usd
 from .database import get_db
@@ -161,3 +161,22 @@ def update_chat_models(payload: ChatModelsUpdateIn, db: Session = Depends(get_db
         "models": admin_settings.set_chat_models(db, updates),
         "default_model": get_gemini_model(),
     }
+
+
+@router.get("/performance")
+def get_performance(db: Session = Depends(get_db)):
+    """Admin & Owner: live API latency, SQL query counts, DB ping RTT, pool & memory diagnostics."""
+    return perf.build_snapshot(db)
+
+
+@router.post("/performance/reset")
+def reset_performance():
+    """Admin & Owner: clear in-memory performance samples and slow-request log."""
+    perf.reset()
+    return {"ok": True}
+
+
+@router.post("/performance/probe")
+def probe_performance(db: Session = Depends(get_db)):
+    """Admin & Owner: run a live 5-ping DB round-trip & table count probe."""
+    return perf.run_db_probe(db, pings=5)

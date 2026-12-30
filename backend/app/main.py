@@ -1,5 +1,6 @@
 import logging
 import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from . import (
     document_routes,
     events,
     feed_routes,
+    perf,
     player_routes,
     podcast_queue,
     podcast_routes,
@@ -80,6 +82,41 @@ class _HideAudioSignatures(logging.Filter):
 logging.getLogger("uvicorn.access").addFilter(_HideAudioSignatures())
 
 app = FastAPI(title="Brief4you API", version=get_version_info()["version"], lifespan=lifespan)
+perf.install_sqlalchemy_hooks(engine)
+
+
+@app.middleware("http")
+async def _perf_middleware(request: Request, call_next):
+    path = request.url.path
+    # Skip long-lived SSE stream, static assets, and performance self-inspection endpoints.
+    if not path.startswith("/api/") or path == "/api/events" or path.startswith("/api/admin/performance"):
+        return await call_next(request)
+    active, token = perf.begin_request()
+    started = time.perf_counter()
+    try:
+        response = await call_next(request)
+    finally:
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        perf.end_request(token)
+    route_obj = request.scope.get("route")
+    route_pattern = getattr(route_obj, "path", None) or path
+    raw_len = response.headers.get("content-length")
+    try:
+        resp_bytes = int(raw_len) if raw_len is not None else 0
+    except ValueError:
+        resp_bytes = 0
+    perf.record_sample(
+        method=request.method,
+        route=route_pattern,
+        status=response.status_code,
+        total_ms=elapsed_ms,
+        sql_count=active.sql_count,
+        sql_ms=active.sql_ms,
+        response_bytes=resp_bytes,
+    )
+    response.headers["X-Response-Time-Ms"] = f"{elapsed_ms:.1f}"
+    response.headers["X-SQL-Count"] = str(active.sql_count)
+    return response
 
 
 @app.exception_handler(ApiError)

@@ -186,27 +186,37 @@ function LinksApp() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const [allLinks, allProjects, queue, allFeeds, inbox, allPodcasts] = await Promise.all([
-        linksApi.list(),
-        projectsApi.list(),
-        podcastQueueApi.get().catch(() => null), // an older server has no podcast list
-        rssFeedsApi.list().catch(() => []),
-        messagesApi.list().catch(() => ({ unread_count: 0, messages: [] })),
-        podcastsApi.list().catch(() => [] as Podcast[]),
-      ]);
-      setLinks(allLinks);
-      setProjects(allProjects);
-      setRssFeeds(allFeeds);
-      setMessages(inbox.messages);
-      setUnreadCount(inbox.unread_count);
-      setPodcasts(allPodcasts);
-      if (queue) setQueueIds(queue.link_ids);
-    } catch (err) {
-      handleError(err);
-    } finally {
-      setLoading(false);
-    }
+    // Unblock the Home library as soon as links arrive; secondary tabs hydrate independently in parallel.
+    const linksTask = linksApi
+      .list()
+      .then((allLinks) => {
+        setLinks(allLinks);
+      })
+      .catch(handleError)
+      .finally(() => {
+        setLoading(false);
+      });
+
+    const secondaryTasks = [
+      projectsApi.list().then(setProjects).catch(handleError),
+      podcastQueueApi
+        .get()
+        .then((queue) => {
+          if (queue) setQueueIds(queue.link_ids);
+        })
+        .catch(() => undefined), // an older server has no podcast list
+      rssFeedsApi.list().then(setRssFeeds).catch(() => undefined),
+      messagesApi
+        .list()
+        .then((inbox) => {
+          setMessages(inbox.messages);
+          setUnreadCount(inbox.unread_count);
+        })
+        .catch(() => undefined),
+      podcastsApi.list().then(setPodcasts).catch(() => undefined),
+    ];
+
+    await Promise.all([linksTask, ...secondaryTasks]);
   }, [handleError]);
 
   useEffect(() => {
@@ -740,6 +750,13 @@ function LinksApp() {
           onUpdate={optimisticUpdateLink}
           onDelete={optimisticDeleteLink}
           onProjectCreated={(proj) => setProjects((prev) => (prev.some((p) => p.id === proj.id) ? prev : [...prev, proj]))}
+          onProjectUpdated={(updated) =>
+            setProjects((prev) =>
+              prev
+                .map((p) => (p.id === updated.id ? updated : p))
+                .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+            )
+          }
           onChanged={load}
           onReanalyze={reanalyze}
           onError={handleError}

@@ -1,5 +1,5 @@
 import type {
-  AdminDashboard, AdminUser, ChatHistory, ChatModelsConfig, DashboardPeriod, MessagesResponse, OwnerSettings, PodcastSchedule, PricingConfig,
+  AdminDashboard, AdminPerfDbProbe, AdminPerformanceSnapshot, AdminUser, ChatHistory, ChatModelsConfig, DashboardPeriod, MessagesResponse, OwnerSettings, PodcastSchedule, PricingConfig,
   RssDiscoveredFeed, RssFeed, RssPolicies, RssPostDetail, RssPostHeader, UserMessage, VersionInfo,
   AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastLanguage, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse,
@@ -354,6 +354,9 @@ export const adminApi = {
       method: "PUT",
       body: JSON.stringify(body),
     }),
+  performance: () => request<AdminPerformanceSnapshot>("/api/admin/performance"),
+  resetPerformance: () => request<{ ok: boolean }>("/api/admin/performance/reset", { method: "POST" }),
+  probePerformance: () => request<AdminPerfDbProbe>("/api/admin/performance/probe", { method: "POST" }),
 };
 
 export interface SharedBriefInfo {

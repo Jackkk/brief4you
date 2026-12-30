@@ -63,13 +63,13 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py`, `stats_routes.py`, `events.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages, canonical Time Reclaimed stats, live SSE sync hub.
 - `feed_discovery.py`, `feed_service.py`, `feed_routes.py` — RSS/YouTube channel discovery & stream engine.
 - `podcast_routes.py`, `podcast_queue.py`, `podcast_worker.py`, `podcast_script.py`, `rss_routes.py`, `scheduler.py`, `tts.py`, `storage.py`, `budget.py` — Podcasts, private feed XML, scheduler, TTS, storage, budget.
-- `admin_routes.py`, `admin_settings.py`, `usage.py` — Role management, cost metering, pricing overrides, and per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`).
+- `admin_routes.py`, `admin_settings.py`, `usage.py`, `perf.py` — Role management, cost metering, pricing overrides, per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`), and in-memory HTTP/SQL performance telemetry (`X-Response-Time-Ms`, `X-SQL-Count`, DB ping probe, pool & RSS diagnostics).
 - `text_service.py`, `text_routes.py`, `data/ui_texts_seed.json` — Editable UI texts organized by platform and screen, thread-safe in-memory override cache + ETag versioning, bounded per-field history (20 revisions), and SSE `"texts"` broadcast.
 - `models.py`, `schemas.py`, `migrations.py`, `database.py` — See [`database.md`](./database.md).
 
 ### Web & Chrome (`web/`)
 - `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/timeReclaimed.ts`, `src/styles.css`
-- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `TextsAdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`, `AboutModal.tsx`, `MicroDelight.tsx`, `TimeReclaimedBadge.tsx`, `InsightCardModal.tsx`.
+- `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `PerformanceAdminPage.tsx`, `TextsAdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`, `AboutModal.tsx`, `MicroDelight.tsx`, `TimeReclaimedBadge.tsx`, `InsightCardModal.tsx`.
 - `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
 
 ### iPhone (`ios/`)
@@ -88,7 +88,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 | Feeds & Inbox | `/api/rss-feeds...`, `GET /api/rss-posts...`, `GET/POST /api/messages...` |
 | Projects | `/api/projects...` (CRUD with per-project `language`, membership with background translation on cross-language add, `GET /api/projects/{id}/links`, combined summary) |
 | Podcasts & Schedule | `/api/podcast-queue...`, `/api/podcasts...`, `GET /api/podcasts/feed/{token}.xml`, `/api/podcast-schedule...` |
-| Admin / Owner | `/api/prompts...`, `/api/admin/dashboard`, `/api/admin/users`, `/api/admin/rss-policies`, `/api/admin/pricing`, `/api/admin/chat-models`, `/api/admin/texts...`, `/api/admin/languages`, `/api/languages/request` (public anonymous ping), `/api/texts` (public ETag cache), `/api/extension-settings` |
+| Admin / Owner | `/api/prompts...`, `/api/admin/dashboard`, `/api/admin/performance` (`GET`, `/probe`, `/reset`), `/api/admin/users`, `/api/admin/rss-policies`, `/api/admin/pricing`, `/api/admin/chat-models`, `/api/admin/texts...`, `/api/admin/languages`, `/api/languages/request` (public anonymous ping), `/api/texts` (public ETag cache), `/api/extension-settings` |
 
 ## 6. Deployment & Local Validation
 

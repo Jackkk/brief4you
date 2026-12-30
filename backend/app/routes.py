@@ -6,14 +6,14 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .analysis import (analyses_today, attach_web_analyses, daily_limit, ensure_analysis, ensure_web_analysis,
-                       has_done_analysis, resolve_link_analysis, translate_link_analysis)
+                       has_done_analysis, resolve_link_analyses, resolve_link_analysis, translate_link_analysis)
 from . import chapters, documents, events, video_meta
 from .auth import current_user, require_admin
 from .auth_routes import me_out
 from .database import SessionLocal, get_db
 from . import projects as proj
 from .podcast_messages import ApiError
-from .models import Link, Podcast, Project, Prompt, User, VideoTranscript, utcnow
+from .models import Link, Podcast, Project, ProjectLink, Prompt, User, VideoTranscript, utcnow
 from .schemas import (MAX_URL_LENGTH, LinkCreate, LinkOut, LinkProjectsIn, LinkUpdate, MeOut, MeUpdate, ProjectIn,
                       ProjectLinksIn, ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut, TranslateIn)
 from .errors import AnalysisError
@@ -139,8 +139,9 @@ def _schedule_project_translations(background: BackgroundTasks, db: Session, lin
     """When links are added to a project with a different language, auto-translate their briefs."""
     for project in projects:
         target = project.language or user.language
+        resolved = resolve_link_analyses(db, links, target)
         for link in links:
-            if resolve_link_analysis(db, link, target) is None and link.analysis:
+            if link.id not in resolved and link.analysis:
                 background.add_task(_translate_link_in_background, link.id, user.id, target)
 
 
@@ -353,7 +354,9 @@ def _project(project: Project, user: User) -> dict:
 
 @router.get("/projects", response_model=List[ProjectOut], tags=["projects"])
 def list_projects(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    projects = db.scalars(select(Project).where(Project.user_id == user.id)).all()
+    projects = db.scalars(
+        select(Project).options(*proj.lightweight_project_options()).where(Project.user_id == user.id)
+    ).all()
     return [_project(p, user) for p in sorted(projects, key=lambda p: (p.name.casefold(), p.id))]
 
 
@@ -369,20 +372,20 @@ def create_project(payload: ProjectIn, user: User = Depends(current_user), db: S
 
 @router.get("/projects/{project_id}", response_model=ProjectOut, tags=["projects"])
 def get_project(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return _project(proj.get_project_or_404(db, user, project_id), user)
+    return _project(proj.get_project_light_or_404(db, user, project_id), user)
 
 
 @router.put("/projects/{project_id}", response_model=ProjectOut, tags=["projects"])
 def rename_project(project_id: int, payload: ProjectIn, user: User = Depends(current_user),
                    db: Session = Depends(get_db)):
-    project = proj.get_project_or_404(db, user, project_id)
+    project = proj.get_project_light_or_404(db, user, project_id)
     proj.check_name_free(db, user, payload.name, except_id=project.id)
     project.name = payload.name
     if payload.language is not None:
         project.language = payload.language
     project.updated_at = utcnow()
     db.commit()
-    events.notify(user.id, "projects", "links")
+    events.notify(user.id, "projects")
     return _project(project, user)
 
 
@@ -399,13 +402,24 @@ def delete_project(project_id: int, user: User = Depends(current_user), db: Sess
 
 @router.get("/projects/{project_id}/links", response_model=List[LinkOut], tags=["projects"])
 def list_project_links(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    project = proj.get_project_or_404(db, user, project_id)
-    target_lang = project.language or user.language
-    links = sorted((pl.link for pl in project.project_links), key=lambda link: (link.created_at, link.id),
-                   reverse=True)
+    row = db.execute(
+        select(Project.id, Project.language).where(Project.id == project_id, Project.user_id == user.id)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    target_lang = row[1] or user.language
+    # Query Link directly (not via Project.project_links) so SQLAlchemy batches Link.project_links
+    # in one selectin query instead of hitting the selectin recursion guard (which caused N+1 queries).
+    links = db.scalars(
+        select(Link)
+        .join(ProjectLink, ProjectLink.link_id == Link.id)
+        .where(ProjectLink.project_id == project_id)
+        .order_by(Link.created_at.desc(), Link.id.desc())
+    ).all()
     attach_web_analyses(db, links, target_lang)
+    resolved_map = resolve_link_analyses(db, links, target_lang)
     for link in links:
-        resolved = resolve_link_analysis(db, link, target_lang)
+        resolved = resolved_map.get(link.id)
         if resolved is not None:
             link.analysis_override = resolved
     return links

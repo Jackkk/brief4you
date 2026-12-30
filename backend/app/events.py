@@ -30,6 +30,12 @@ _lock = threading.Lock()
 _subscribers: Dict[int, Set[_Subscriber]] = {}
 
 
+def subscriber_count() -> int:
+    """Total number of currently connected SSE clients across all users."""
+    with _lock:
+        return sum(len(subs) for subs in _subscribers.values())
+
+
 def _enqueue(q: "asyncio.Queue[str]", payload: str) -> None:
     try:
         q.put_nowait(payload)

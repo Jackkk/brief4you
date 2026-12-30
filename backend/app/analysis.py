@@ -271,6 +271,66 @@ def resolve_link_analysis(db: Session, link: Link, target_language: str) -> Opti
     return None
 
 
+def resolve_link_analyses(db: Session, links, target_language: str) -> dict:
+    """Batch version of `resolve_link_analysis`: resolves cached analyses for all `links` in <= 3 queries."""
+    resolved: dict = {}
+    if not links:
+        return resolved
+
+    pdf_links = [l for l in links if l.kind == "pdf" and l.document is not None]
+    yt_links = [l for l in links if l.kind != "pdf" and l.video_id]
+    web_links = [l for l in links if l.kind != "pdf" and not l.video_id]
+
+    if pdf_links:
+        doc_ids = {l.document.id for l in pdf_links}
+        doc_rows = db.scalars(select(DocumentAnalysis).where(
+            DocumentAnalysis.document_id.in_(doc_ids),
+            DocumentAnalysis.language == target_language,
+            DocumentAnalysis.prompt_set == STANDARD,
+            DocumentAnalysis.status == "done",
+        )).all()
+        by_doc = {r.document_id: r for r in doc_rows if r.model}
+        for l in pdf_links:
+            row = by_doc.get(l.document.id)
+            if row is not None:
+                resolved[l.id] = {"model": row.model, "generated_at": row.generated_at,
+                                  "language": row.language, "sections": row.sections or []}
+            elif l.document.analysis_model and l.document.analysis_language == target_language:
+                resolved[l.id] = l.document.analysis
+
+    if yt_links:
+        video_ids = {l.video_id for l in yt_links}
+        vid_rows = db.scalars(select(VideoAnalysis).where(
+            VideoAnalysis.video_id.in_(video_ids),
+            VideoAnalysis.language == target_language,
+            VideoAnalysis.prompt_set == STANDARD,
+            VideoAnalysis.status == "done",
+        )).all()
+        by_vid = {r.video_id: r for r in vid_rows if r.model}
+        for l in yt_links:
+            row = by_vid.get(l.video_id)
+            if row is not None:
+                resolved[l.id] = {"model": row.model, "generated_at": row.generated_at,
+                                  "language": row.language, "sections": row.sections or []}
+
+    if web_links:
+        hashes = {article.url_hash(l.url) for l in web_links}
+        web_rows = db.scalars(select(WebAnalysis).where(
+            WebAnalysis.url_hash.in_(hashes),
+            WebAnalysis.language == target_language,
+            WebAnalysis.prompt_set == STANDARD,
+            WebAnalysis.status == "done",
+        )).all()
+        by_hash = {r.url_hash: r for r in web_rows if r.model}
+        for l in web_links:
+            row = by_hash.get(article.url_hash(l.url))
+            if row is not None:
+                resolved[l.id] = {"model": row.model, "generated_at": row.generated_at,
+                                  "language": row.language, "sections": row.sections or []}
+
+    return resolved
+
+
 def _source_analysis_for_translation(db: Session, link: Link) -> Optional[dict]:
     """Return the best existing saved analysis for `link` (any language) to translate from."""
     if link.kind == "pdf" and link.document is not None:

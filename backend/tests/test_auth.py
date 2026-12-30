@@ -28,14 +28,18 @@ def test_session_exchange_and_me(client):
     body = r.json()
     assert body["token"].startswith("lk_") and body["token_type"] == "Bearer" and ISO_Z.match(body["expires_at"])
     assert body["user"] == {"id": body["user"]["id"], "email": "bob@example.com", "name": "Bob", "image": None,
-                            "language": "fr", "role": "user", "is_admin": False, "is_owner": False,
-                            "can_see_costs": False, "daily_limit": 20, "analyses_today": 0}
+                            "language": "fr", "preferred_languages": ["fr", "en"], "platforms": [],
+                            "onboarding_completed_at": None, "role": "user", "is_admin": False, "is_owner": False,
+                            "can_see_costs": False, "auto_analyze_on_capture": True,
+                            "daily_limit": 20, "analyses_today": 0}
     headers = bearer(body["token"])
     assert client.get("/api/me", headers=headers).json() == body["user"]
 
     r = client.patch("/api/me", json={"language": "en"}, headers=headers)
     assert r.status_code == 200 and r.json()["language"] == "en"
-    assert client.patch("/api/me", json={"language": "de"}, headers=headers).status_code == 422
+    assert client.patch("/api/me", json={"language": "de"}, headers=headers).status_code == 200
+    assert client.patch("/api/me", json={"language": "invalid-language-code"}, headers=headers).status_code == 422
+    assert client.patch("/api/me", json={"language": "en"}, headers=headers).status_code == 200
     # Signing in again keeps the chosen language.
     again = client.post("/api/auth/session", headers={**bearer(neon_jwt("Bob@Example.com")), "Accept-Language": "fr"})
     assert again.json()["user"]["language"] == "en"
@@ -239,14 +243,16 @@ def test_legacy_api_key_acts_as_owner(client, monkeypatch):
     with TestClient(app) as c:
         legacy = {"X-API-Key": "test-key"}
         r = c.get("/api/links", headers=legacy)
-        assert r.status_code == 401 and "Sign in once" in r.json()["detail"]
+        assert r.status_code == 401 and "Please sign in" in r.json()["detail"]
         # An old, unverified row with the owner's email is ignored.
         with SessionLocal() as db:
             db.add(User(id="impostor", email=ADMIN_EMAIL, email_verified=False, language="en"))
             db.commit()
         assert c.get("/api/links", headers=legacy).status_code == 401
         owner = login(c)
-        link = c.post("/api/links", json={"url": "https://a.com"}, headers=legacy)
+        # Legacy X-API-Key fallback is disabled for public release security, even when the owner exists.
+        assert c.post("/api/links", json={"url": "https://a.com"}, headers=legacy).status_code == 401
+        link = c.post("/api/links", json={"url": "https://a.com"}, headers=owner)
         assert link.status_code == 201
         assert [l["id"] for l in c.get("/api/links", headers=owner).json()] == [link.json()["id"]]
         monkeypatch.delenv("API_KEY")

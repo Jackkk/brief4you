@@ -19,6 +19,7 @@ interface Props {
   onUpdate?: (id: number, input: LinkInput) => Promise<boolean>;
   onDelete?: (id: number) => Promise<boolean>;
   onProjectCreated?: (project: Project) => void;
+  onProjectUpdated?: (project: Project) => void;
   /** Reload the projects and the library (counts, chips, summaries' "outdated" state). */
   onChanged: () => Promise<unknown>;
   onReanalyze: (id: number) => Promise<boolean>;
@@ -27,7 +28,7 @@ interface Props {
 
 /** List of the user's projects, or one project (its summary and its videos). */
 export default function ProjectsPage({
-  projects, library, isAdmin, queueIds, onToggleQueue, onSetProjects, onUpdate, onDelete, onProjectCreated,
+  projects, library, isAdmin, queueIds, onToggleQueue, onSetProjects, onUpdate, onDelete, onProjectCreated, onProjectUpdated,
   onChanged, onReanalyze, onError,
 }: Props) {
   const { t } = useI18n();
@@ -49,6 +50,7 @@ export default function ProjectsPage({
         onUpdate={onUpdate}
         onDelete={onDelete}
         onProjectCreated={onProjectCreated}
+        onProjectUpdated={onProjectUpdated}
         onBack={() => setOpenId(null)}
         onChanged={onChanged}
         onReanalyze={onReanalyze}
@@ -135,6 +137,7 @@ interface DetailProps {
   onUpdate?: (id: number, input: LinkInput) => Promise<boolean>;
   onDelete?: (id: number) => Promise<boolean>;
   onProjectCreated?: (project: Project) => void;
+  onProjectUpdated?: (project: Project) => void;
   onBack: () => void;
   onChanged: () => Promise<unknown>;
   onReanalyze: (id: number) => Promise<boolean>;
@@ -142,7 +145,7 @@ interface DetailProps {
 }
 
 function ProjectDetail({
-  project, projects, library, isAdmin, queueIds, onToggleQueue, onSetProjects, onUpdate, onDelete, onProjectCreated,
+  project, projects, library, isAdmin, queueIds, onToggleQueue, onSetProjects, onUpdate, onDelete, onProjectCreated, onProjectUpdated,
   onBack, onChanged, onReanalyze, onError,
 }: DetailProps) {
   const { t, lang } = useI18n();
@@ -150,6 +153,7 @@ function ProjectDetail({
   const [projectFeeds, setProjectFeeds] = useState<RssFeed[]>([]);
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState(project.name);
+  const [switchingLang, setSwitchingLang] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [summaryBurst, setSummaryBurst] = useState(false);
   const prevSummarizing = useRef(false);
@@ -198,7 +202,35 @@ function ProjectDetail({
     const trimmed = newName.trim();
     if (!trimmed) return;
     setRenaming(false);
-    await act(() => projectsApi.rename(project.id, trimmed));
+    const previous = project;
+    onProjectUpdated?.({ ...project, name: trimmed });
+    try {
+      const updated = await projectsApi.rename(project.id, trimmed);
+      onProjectUpdated?.(updated);
+      if (!onProjectUpdated) await onChanged();
+    } catch (err) {
+      onProjectUpdated?.(previous);
+      onError(err);
+    }
+  };
+
+  const switchLanguage = async (code: string) => {
+    if (switchingLang || code === (project.language || "en")) return;
+    const previous = project;
+    setSwitchingLang(true);
+    onProjectUpdated?.({ ...project, language: code });
+    try {
+      const updated = await projectsApi.rename(project.id, project.name, code);
+      onProjectUpdated?.(updated);
+      const lnks = await projectsApi.links(project.id);
+      setItems(lnks);
+      if (!onProjectUpdated) await onChanged();
+    } catch (err) {
+      onProjectUpdated?.(previous);
+      onError(err);
+    } finally {
+      setSwitchingLang(false);
+    }
   };
 
   const remove = async () => {
@@ -252,9 +284,10 @@ function ProjectDetail({
                   type="button"
                   className={active ? "tab active small" : "tab small"}
                   aria-pressed={active}
+                  disabled={switchingLang && !active}
                   title={meta.label}
                   onClick={() => {
-                    if (!active) void act(() => projectsApi.rename(project.id, project.name, code));
+                    if (!active) void switchLanguage(code);
                   }}
                 >
                   {meta.flag} {meta.shortLabel}

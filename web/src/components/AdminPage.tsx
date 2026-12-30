@@ -3,6 +3,7 @@ import { adminApi } from "../api";
 import { useI18n } from "../i18n";
 import type { AdminDashboard, AdminUser, ChatModelsConfig, DashboardPeriod, Me, OwnerSettings, PlanTier, PricingConfig, RssPolicies } from "../types";
 import LanguagesAdminPage from "./LanguagesAdminPage";
+import PerformanceAdminPage from "./PerformanceAdminPage";
 import PromptsPage from "./PromptsPage";
 import TextsAdminPage from "./TextsAdminPage";
 
@@ -13,7 +14,7 @@ interface Props {
   textsRefreshKey?: number;
 }
 
-type AdminTab = "dashboard" | "prompts" | "texts" | "languages" | "rss_plans" | "users" | "owner";
+type AdminTab = "dashboard" | "performance" | "prompts" | "texts" | "languages" | "rss_plans" | "users" | "owner";
 
 const fmtUsd = (val?: number | null) => (val == null ? "—" : `$${val.toFixed(4)}`);
 const fmtShortUsd = (val?: number | null) => (val == null ? "—" : val >= 1 ? `$${val.toFixed(2)}` : `$${val.toFixed(4)}`);
@@ -949,6 +950,7 @@ export default function AdminPage({ me, onError, onMeChanged, textsRefreshKey = 
 
   const tabs: [AdminTab, string][] = [
     ["dashboard", fr ? "Tableau de bord" : "Dashboard"],
+    ["performance", fr ? "Performance" : "Performance"],
     ["prompts", fr ? "Prompts & réglages" : "Prompts & settings"],
     ["texts", fr ? "Textes" : "Texts"],
     ["languages", fr ? "Langues" : "Languages"],
@@ -989,6 +991,7 @@ export default function AdminPage({ me, onError, onMeChanged, textsRefreshKey = 
       </div>
 
       {tab === "dashboard" && <DashboardView onError={onError} />}
+      {tab === "performance" && <PerformanceAdminPage onError={onError} />}
       {tab === "prompts" && <PromptsPage onError={onError} />}
       {tab === "texts" && <TextsAdminPage onError={onError} refreshKey={textsRefreshKey} />}
       {tab === "languages" && <LanguagesAdminPage />}
