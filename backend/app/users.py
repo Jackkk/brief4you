@@ -35,6 +35,25 @@ def user_plan(user: User) -> str:
     return role if role in ("owner", "admin") else "free"
 
 
+def effective_preferred_languages(user: User) -> list:
+    """Ordered list of the user's preferred languages, always including `user.language` first."""
+    base = user.language if user.language in LANGUAGES else (user.language or "en")
+    raw = user.preferred_languages if isinstance(user.preferred_languages, list) else []
+    cleaned = []
+    for code in raw:
+        val = str(code or "").strip()
+        if val and val not in cleaned:
+            cleaned.append(val)
+    if base not in cleaned:
+        cleaned.insert(0, base)
+    if not cleaned:
+        cleaned = ["en", "fr"]
+    elif len(cleaned) == 1 and cleaned[0] in ("en", "fr"):
+        other = "fr" if cleaned[0] == "en" else "en"
+        cleaned.append(other)
+    return cleaned
+
+
 def language_from_header(accept_language: Optional[str]) -> str:
     """'fr-FR,fr;q=0.9,en;q=0.8' -> 'fr'. Only the first (preferred) language counts."""
     first = (accept_language or "").split(",")[0].strip().lower()

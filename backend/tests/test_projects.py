@@ -28,7 +28,7 @@ def save(client, url=YT1, project_ids=None, headers=None):
 def test_project_crud(client):
     assert client.get("/api/projects").json() == []
     p = new_project(client, "  Climate  ")
-    assert set(p) == {"id", "name", "created_at", "updated_at", "link_count", "analysed_link_count",
+    assert set(p) == {"id", "name", "language", "created_at", "updated_at", "link_count", "analysed_link_count",
                       "summary_status", "summary_error", "summary_outdated", "summary"}
     assert p["name"] == "Climate" and ISO_Z.match(p["created_at"])
     assert (p["link_count"], p["summary_status"], p["summary"], p["summary_outdated"]) == (0, "none", None, False)
@@ -241,11 +241,13 @@ def test_summary_is_per_language_and_not_counted_in_daily_limit(client, fake_ai)
     assert client.get("/api/me", headers=bob).json()["analyses_today"] == used
 
     client.patch("/api/me", json={"language": "fr"}, headers=bob)
+    client.put(f"/api/projects/{a['id']}", json={"name": "A", "language": "fr"}, headers=bob)
     p = client.get(f"/api/projects/{a['id']}", headers=bob).json()
     assert (p["summary_status"], p["summary"]) == ("none", None)  # no French summary yet
     p = client.post(f"/api/projects/{a['id']}/summary", headers=bob).json()
     assert p["summary"]["language"] == "fr" and "Output language: French" in fake_ai.project_requests[-1]
     client.patch("/api/me", json={"language": "en"}, headers=bob)
+    client.put(f"/api/projects/{a['id']}", json={"name": "A", "language": "en"}, headers=bob)
     p = client.get(f"/api/projects/{a['id']}", headers=bob).json()
     assert p["summary"]["content"] == "Combined summary #1" and p["summary_outdated"] is False
 

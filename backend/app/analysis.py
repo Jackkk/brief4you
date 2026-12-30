@@ -12,7 +12,7 @@ from . import article, gemini, usage
 from .config import get_daily_analysis_limit, get_gemini_api_key, get_gemini_model, get_transcript_api_key
 from .errors import AnalysisError
 from .gemini import PromptSpec, generate_sections
-from .models import STANDARD, AnalysisRun, Link, Prompt, User, VideoAnalysis, VideoTranscript, WebAnalysis, WebArticle, utcnow
+from .models import STANDARD, AnalysisRun, DocumentAnalysis, Link, Prompt, User, VideoAnalysis, VideoTranscript, WebAnalysis, WebArticle, utcnow
 from .schemas import MAX_TITLE_LENGTH
 from .transcript import Transcript, fetch_transcript
 from .users import is_admin
@@ -185,7 +185,7 @@ def ensure_analysis(db: Session, link: Link, user: User, force: bool = False) ->
     video_id = link.video_id
     if video_id is None:
         return
-    if link.language is None:
+    if link.language is None or force:
         link.language = user.language
         db.commit()
     language = link.language
@@ -223,7 +223,7 @@ def get_web_analysis(db: Session, url: str, language: str) -> Optional[WebAnalys
     ))
 
 
-def attach_web_analyses(db: Session, links) -> None:
+def attach_web_analyses(db: Session, links, user_language: str = "en") -> None:
     """Populate in-memory `web_analysis_row` on ordinary web links in a single query."""
     web_links = [l for l in links if l.kind != "pdf" and not l.video_id]
     if not web_links:
@@ -239,14 +239,152 @@ def attach_web_analyses(db: Session, links) -> None:
         by_hash.setdefault(r.url_hash, r)
     for l in web_links:
         h = article.url_hash(l.url)
-        l.web_analysis_row = by_key.get((h, l.language or "en")) or by_hash.get(h)
+        preferred = l.language or user_language
+        l.web_analysis_row = by_key.get((h, preferred)) or by_key.get((h, user_language)) or by_hash.get(h)
+
+
+def resolve_link_analysis(db: Session, link: Link, target_language: str) -> Optional[dict]:
+    """Look up a cached analysis/translation for `link` in `target_language` (never mutates DB)."""
+    if link.kind == "pdf" and link.document is not None:
+        row = db.scalar(select(DocumentAnalysis).where(
+            DocumentAnalysis.document_id == link.document.id,
+            DocumentAnalysis.language == target_language,
+            DocumentAnalysis.prompt_set == STANDARD,
+            DocumentAnalysis.status == "done",
+        ))
+        if row and row.model:
+            return {"model": row.model, "generated_at": row.generated_at,
+                    "language": row.language, "sections": row.sections or []}
+        if link.document.analysis_model and link.document.analysis_language == target_language:
+            return link.document.analysis
+        return None
+    if link.video_id:
+        row = _shared_row(db, link.video_id, target_language)
+        if row and row.model and row.status == "done":
+            return {"model": row.model, "generated_at": row.generated_at,
+                    "language": row.language, "sections": row.sections or []}
+        return None
+    row = get_web_analysis(db, link.url, target_language)
+    if row and row.model and row.status == "done":
+        return {"model": row.model, "generated_at": row.generated_at,
+                "language": row.language, "sections": row.sections or []}
+    return None
+
+
+def _source_analysis_for_translation(db: Session, link: Link) -> Optional[dict]:
+    """Return the best existing saved analysis for `link` (any language) to translate from."""
+    if link.kind == "pdf" and link.document is not None:
+        if link.document.analysis_model and link.document.analysis_sections:
+            return link.document.analysis
+        row = db.scalars(select(DocumentAnalysis).where(
+            DocumentAnalysis.document_id == link.document.id,
+            DocumentAnalysis.prompt_set == STANDARD,
+            DocumentAnalysis.status == "done",
+        ).order_by(DocumentAnalysis.generated_at.desc()).limit(1)).first()
+        if row and row.model:
+            return {"model": row.model, "generated_at": row.generated_at,
+                    "language": row.language, "sections": row.sections or []}
+        return None
+    if link.video_id:
+        if link.shared_analysis and link.shared_analysis.model and link.shared_analysis.sections:
+            return link.analysis
+        row = db.scalars(select(VideoAnalysis).where(
+            VideoAnalysis.video_id == link.video_id,
+            VideoAnalysis.prompt_set == STANDARD,
+            VideoAnalysis.status == "done",
+        ).order_by(VideoAnalysis.generated_at.desc()).limit(1)).first()
+        if row and row.model:
+            return {"model": row.model, "generated_at": row.generated_at,
+                    "language": row.language, "sections": row.sections or []}
+        return None
+    uhash = article.url_hash(link.url)
+    row = db.scalars(select(WebAnalysis).where(
+        WebAnalysis.url_hash == uhash,
+        WebAnalysis.prompt_set == STANDARD,
+        WebAnalysis.status == "done",
+    ).order_by(WebAnalysis.generated_at.desc()).limit(1)).first()
+    if row and row.model:
+        return {"model": row.model, "generated_at": row.generated_at,
+                "language": row.language, "sections": row.sections or []}
+    return None
+
+
+def translate_link_analysis(db: Session, link: Link, user: User, target_language: str) -> Optional[dict]:
+    """Return the brief for `link` in `target_language`, translating and caching it if missing."""
+    existing = resolve_link_analysis(db, link, target_language)
+    if existing is not None:
+        link.analysis_override = existing
+        return existing
+    source = _source_analysis_for_translation(db, link)
+    if not source or not source.get("sections"):
+        return None
+    if not get_gemini_api_key():
+        raise AnalysisError("GEMINI_API_KEY is not set on the server (Render → Environment).",
+                            code="provider_not_configured")
+
+    sections = gemini.translate_sections(source["sections"], target_language)
+    in_chars = sum(len(s.get("content", "")) for s in source["sections"])
+    out_chars = sum(len(s.get("content", "")) for s in sections)
+    in_tok, out_tok = gemini.pop_last_usage(in_chars, out_chars)
+    model_name = get_gemini_model()
+    now = utcnow()
+    usage.record_usage(
+        db, user_id=user.id, feature="brief_translation", provider="gemini_llm",
+        model=model_name, units_in=in_tok, units_out=out_tok, volume_items=1,
+    )
+
+    if link.kind == "pdf" and link.document is not None:
+        row = db.scalar(select(DocumentAnalysis).where(
+            DocumentAnalysis.document_id == link.document.id,
+            DocumentAnalysis.language == target_language,
+            DocumentAnalysis.prompt_set == STANDARD,
+        ))
+        if row is None:
+            row = DocumentAnalysis(document_id=link.document.id, language=target_language, prompt_set=STANDARD)
+            db.add(row)
+        row.status = "done"
+        row.error = None
+        row.model = model_name
+        row.origin = "translation"
+        row.sections = sections
+        row.generated_at = now
+        db.commit()
+    elif link.video_id:
+        row = _shared_row(db, link.video_id, target_language)
+        if row is None:
+            row = VideoAnalysis(video_id=link.video_id, language=target_language, prompt_set=STANDARD,
+                                sections=[], generated_at=now)
+            db.add(row)
+        row.status = "done"
+        row.error = None
+        row.model = model_name
+        row.sections = sections
+        row.generated_at = now
+        db.commit()
+    else:
+        uhash = article.url_hash(link.url)
+        row = get_web_analysis(db, link.url, target_language)
+        if row is None:
+            row = WebAnalysis(url_hash=uhash, language=target_language, prompt_set=STANDARD,
+                              sections=[], generated_at=now)
+            db.add(row)
+        row.status = "done"
+        row.error = None
+        row.model = model_name
+        row.sections = sections
+        row.generated_at = now
+        db.commit()
+
+    result = {"model": model_name, "generated_at": now, "language": target_language, "sections": sections}
+    link.analysis_override = result
+    return result
 
 
 def ensure_web_analysis(db: Session, link: Link, user: User, force: bool = False) -> None:
     """Fetch, cache, and analyze an ordinary web article URL with Gemini."""
     if link.kind == "pdf" or link.video_id:
         return
-    language = link.language or user.language
+    language = user.language if (link.language is None or force) else link.language
     link.language = language
     uhash = article.url_hash(link.url)
     existing = get_web_analysis(db, link.url, language)

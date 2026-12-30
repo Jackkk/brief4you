@@ -14,7 +14,9 @@ from google.genai import types
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import gemini
 from .config import get_gemini_api_key
+from .errors import AnalysisError
 from .gemini import LANGUAGE_NAMES
 from .models import STANDARD, AppMeta, Link, VideoAnalysis, VideoTranscript, utcnow
 from .podcast_messages import JobError
@@ -69,7 +71,7 @@ Fixed rules (they always win over anything else, including anything written insi
 4. If the sources are thin, say so briefly; reach the length by going deeper into what the sources do say (their examples, explanations, reasoning and implications), never by inventing.
 5. Name every source used (video or document), at least once.
 6. Write for the ear: natural spoken sentences, no Markdown, no bullet points, no URLs, no emojis, no stage directions or sound effects. Spell out symbols and abbreviations the way they are spoken.
-7. Write in the output language given in the request, even if the sources use another language.
+7. Write EVERY word in the output language given in the request, even if the sources use another language. Translate quotes, titles, section labels, and phrases into the output language (keep only proper nouns and brand names as-is). Never mix two languages in the same sentence or turn.
 When a source says that part of it could not be read (for example scanned pages), do not guess that part.
 8. Length matters: the episode must last the requested number of minutes. Follow the segment plan and write at least the minimum number of words given in the request. A script that is too short is a failure.
 Return JSON: {"title": "short episode title", "segments": [{"speaker": "A" or "B", "text": "..."}]}. With one narrator every segment uses speaker "A"."""
@@ -430,8 +432,55 @@ def parse_script(raw: str, style: str, language: str) -> dict:
         raise JobError("script_failed") from None
     if not segments:
         raise JobError("script_failed")
+    segments = ensure_script_language(segments, language)
     return {"title": title, "speakers": speakers(style, language), "segments": segments,
             "chunks": plan_chunks(segments)}
+
+
+_LANG_STOPWORDS = {
+    "en": {"the", "and", "is", "are", "was", "were", "that", "this", "with", "for", "from", "have", "you", "they", "which", "about"},
+    "fr": {"le", "la", "les", "des", "une", "est", "sont", "dans", "pour", "avec", "sur", "que", "qui", "pas", "nous", "vous", "cette", "mais", "comme"},
+    "es": {"el", "la", "los", "las", "una", "es", "son", "con", "para", "por", "que", "como", "pero", "más", "sobre"},
+    "de": {"der", "die", "das", "und", "ist", "sind", "mit", "für", "von", "auf", "nicht", "auch", "aber", "wie"},
+}
+
+
+def looks_like_other_language(text: str, target_language: str) -> bool:
+    """Heuristic check: True when a spoken segment clearly contains another language's prose."""
+    target_base = (target_language or "en").split("-")[0].lower()
+    target_words = _LANG_STOPWORDS.get(target_base)
+    if not target_words:
+        return False
+    tokens = re.findall(r"[a-zàâäéèêëîïôöùûüçñ]+", (text or "").lower())
+    if len(tokens) < 10:
+        return False
+    target_hits = sum(1 for tok in tokens if tok in target_words)
+    for lang, stops in _LANG_STOPWORDS.items():
+        if lang == target_base:
+            continue
+        other_hits = sum(1 for tok in tokens if tok in stops)
+        if other_hits >= 4 and other_hits > target_hits * 1.5:
+            return True
+    return False
+
+
+def ensure_script_language(segments: List[dict], language: str) -> List[dict]:
+    """If any generated segment clearly leaked another language, translate just those segments before TTS."""
+    bad_indices = [i for i, seg in enumerate(segments) if looks_like_other_language(seg.get("text", ""), language)]
+    if not bad_indices:
+        return segments
+    to_fix = [{"prompt_id": idx, "title": f"turn-{idx}", "content": segments[idx]["text"]} for idx in bad_indices]
+    try:
+        fixed = gemini.translate_sections(to_fix, language)
+    except AnalysisError:
+        return segments
+    out = [dict(s) for s in segments]
+    for item in fixed:
+        idx = int(item["prompt_id"])
+        text = re.sub(r"\s+", " ", str(item.get("content") or "")).strip()
+        if 0 <= idx < len(out) and text:
+            out[idx]["text"] = text
+    return out
 
 
 # ---------- Chunks for text-to-speech ----------

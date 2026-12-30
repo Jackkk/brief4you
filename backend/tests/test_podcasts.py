@@ -689,7 +689,8 @@ def test_admin_voice_settings(client, pod, monkeypatch):
 def test_voice_environment_variables_still_override_defaults(client, monkeypatch):
     monkeypatch.setenv("FISH_VOICE_NARRATOR", "envvoice")
     settings = client.get("/api/podcast-tts-settings").json()["settings"]
-    assert settings["fish"]["fr"]["roles"]["narrator"]["voice_id"] == "envvoice"
+    assert settings["fish"]["en"]["roles"]["narrator"]["voice_id"] == "envvoice"
+    assert settings["fish"]["fr"]["roles"]["narrator"]["voice_id"] != "envvoice"
     assert settings["google"]["fr"] == podcast_voice.DEFAULTS["google"]["fr"]
 
 

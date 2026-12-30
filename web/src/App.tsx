@@ -11,6 +11,7 @@ import AdminPage from "./components/AdminPage";
 import LegalPage, { LegalFooter } from "./components/LegalPage";
 import LinkList from "./components/LinkList";
 import MessagesPage from "./components/MessagesPage";
+import OnboardingModal from "./components/OnboardingModal";
 import MobileLogin from "./components/MobileLogin";
 import PodcastPage from "./components/PodcastPage";
 import ProfilePage from "./components/ProfilePage";
@@ -887,6 +888,10 @@ function LinksApp() {
       </main>
 
       <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+
+      {me && !me.onboarding_completed_at && (
+        <OnboardingModal me={me} onComplete={(updated) => setMe(updated)} />
+      )}
 
       {toasts.length > 0 && (
         <div className="app-toast-stack" role="status" aria-live="polite">

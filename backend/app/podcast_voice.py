@@ -17,7 +17,7 @@ import copy
 import json
 import re
 import statistics
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import httpx
 from sqlalchemy import select
@@ -225,14 +225,30 @@ def clean_spoken(text: str) -> str:
 
 # ---------- Settings ----------
 
+def _env_voice_languages(voice_id: str) -> Tuple[str, ...]:
+    """Only override the language matching a regional voice id prefix, or English by default."""
+    low = voice_id.lower()
+    for lang in LANGUAGES:
+        prefix = lang.lower()
+        if low.startswith(prefix + "-"):
+            return (lang,)
+    for prefix, lang in (("fr-", "fr"), ("es-es-", "es-ES"), ("es-mx-", "es-LA"), ("es-419-", "es-LA"),
+                         ("en-gb-", "en-GB"), ("en-us-", "en"), ("de-", "de"), ("it-", "it"),
+                         ("pt-", "pt"), ("nl-be-", "nl-BE"), ("sv-", "sv"), ("pl-", "pl")):
+        if low.startswith(prefix):
+            return (lang,)
+    return ("en",)
+
+
 def _env_defaults() -> dict:
-    """Built-in defaults, with the voice environment variables applied when they are set."""
+    """Built-in defaults, with voice env vars scoped to their matching language (never bleeding across locales)."""
     out = copy.deepcopy(DEFAULTS)
     for provider, env in (("google", get_gemini_tts_voices()), ("fish", get_fish_voices())):
         for role, voice_id in env.items():
             if voice_id:
-                for language in LANGUAGES:
-                    out[provider][language]["roles"][role] = _role(voice_id, f"{voice_id} (environment variable)")
+                for language in _env_voice_languages(voice_id):
+                    if language in out[provider]:
+                        out[provider][language]["roles"][role] = _role(voice_id, f"{voice_id} (environment variable)")
     return out
 
 

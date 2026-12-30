@@ -21,7 +21,8 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 ![YouTube analysis and chapters flow](./assets/video-analysis-flow.svg)
 
 - `POST /api/links` canonicalizes YouTube URLs by video ID to deduplicate entries per user.
-- Shared analyses are cached by `(video_id, language, prompt_set)`. Missing transcripts/analyses call TranscriptAPI + Gemini.
+- Shared analyses are cached by `(video_id, language, prompt_set)` and `(url_hash, language, prompt_set)` for web articles; private PDF analyses are cached per `(document_id, language, prompt_set)` in `document_analyses`. Missing transcripts/analyses call TranscriptAPI + Gemini. On-demand translation (`POST /api/links/{id}/translate`) translates an existing brief instead of re-reading the source and caches the result.
+- Podcast creation defaults to the single common project's language when all selected sources belong to one project, otherwise the user's profile language. `podcast_voice.py` scopes voice environment variables (`GEMINI_TTS_VOICE_*`, `FISH_VOICE_*`) to their matching locale prefix (or English by default), and `podcast_script.py` validates generated segments for foreign-language leakage before TTS.
 - When `analyze_in_background: true` is passed to `POST /api/links` (used by the iOS Share Extension), the link is committed and returned immediately (`analysis_status: "none"`) while transcript + Gemini analysis + chapters run in a FastAPI `BackgroundTasks` worker, broadcasting SSE `events.notify(user.id, "links", "projects", "me")` when done.
 - Chapters run asynchronously after analysis (`pending` → polled GET), preferring valid creator chapters before timestamped transcript proposals.
 - Auto-analyze on capture (Chrome & iOS Share Extension) is controlled per plan by Admin **`auto_analyze_capture_plans`** (`GET /api/me` → `auto_analyze_on_capture`).
@@ -82,12 +83,12 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 |---|---|
 | Health / Version / Config | `GET /health`, `GET /api/version`, `GET /api/config`, `GET /api/demo-brief`, `GET /api/events` (SSE live sync) |
 | Auth & Profile | `POST /api/auth/session`, `/api/auth/mobile/authorize`, `/api/auth/mobile/token`, `/api/auth/logout`, `GET/PATCH/DELETE /api/me` |
-| Library & Analysis | `GET/POST /api/links`, `GET /api/links/lookup?url=`, `GET/PUT/DELETE /api/links/{id}`, `POST /api/links/{id}/analyze`, `/chapters`, `/chat`, `/share`, `GET /api/stats/time-reclaimed` |
+| Library & Analysis | `GET/POST /api/links`, `GET /api/links/lookup?url=`, `GET/PUT/DELETE /api/links/{id}` (optional `?language=`), `POST /api/links/{id}/analyze`, `POST /api/links/{id}/translate`, `/chapters`, `/chat`, `/share`, `GET /api/stats/time-reclaimed` |
 | PDFs | `POST /api/documents`, `POST /api/documents/from-url`, `GET /api/links/{id}/document` |
 | Feeds & Inbox | `/api/rss-feeds...`, `GET /api/rss-posts...`, `GET/POST /api/messages...` |
-| Projects | `/api/projects...` (CRUD, membership, combined summary) |
+| Projects | `/api/projects...` (CRUD with per-project `language`, membership with background translation on cross-language add, `GET /api/projects/{id}/links`, combined summary) |
 | Podcasts & Schedule | `/api/podcast-queue...`, `/api/podcasts...`, `GET /api/podcasts/feed/{token}.xml`, `/api/podcast-schedule...` |
-| Admin / Owner | `/api/prompts...`, `/api/admin/dashboard`, `/api/admin/users`, `/api/admin/rss-policies`, `/api/admin/pricing`, `/api/admin/chat-models`, `/api/admin/texts...`, `/api/texts` (public ETag cache), `/api/extension-settings` |
+| Admin / Owner | `/api/prompts...`, `/api/admin/dashboard`, `/api/admin/users`, `/api/admin/rss-policies`, `/api/admin/pricing`, `/api/admin/chat-models`, `/api/admin/texts...`, `/api/admin/languages`, `/api/languages/request` (public anonymous ping), `/api/texts` (public ETag cache), `/api/extension-settings` |
 
 ## 6. Deployment & Local Validation
 

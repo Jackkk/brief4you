@@ -49,13 +49,41 @@ def add_podcast_columns() -> None:
 
 
 def add_user_columns() -> None:
-    """Add `role` column on existing `users` tables (default 'user')."""
+    """Add `role`, `preferred_languages`, `platforms`, and `onboarding_completed_at` columns on `users`."""
     if not inspect(engine).has_table("users"):
         return
     columns = {c["name"] for c in inspect(engine).get_columns("users")}
-    if "role" not in columns:
-        with engine.begin() as conn:
+    json_type = JSON().compile(dialect=engine.dialect)
+    dt_type = DateTime(timezone=True).compile(dialect=engine.dialect)
+    with engine.begin() as conn:
+        if "role" not in columns:
             conn.execute(text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user'"))
+        if "preferred_languages" not in columns:
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN preferred_languages {json_type}"))
+        if "platforms" not in columns:
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN platforms {json_type}"))
+        if "onboarding_completed_at" not in columns:
+            conn.execute(text(f"ALTER TABLE users ADD COLUMN onboarding_completed_at {dt_type}"))
+
+
+def add_project_columns() -> None:
+    """Add `language` column on existing `projects` tables (NULL = inherit owner's language)."""
+    if not inspect(engine).has_table("projects"):
+        return
+    columns = {c["name"] for c in inspect(engine).get_columns("projects")}
+    if "language" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE projects ADD COLUMN language VARCHAR(10)"))
+
+
+def add_rss_columns() -> None:
+    """Add `analysis_language` column on existing `rss_posts` tables."""
+    if not inspect(engine).has_table("rss_posts"):
+        return
+    columns = {c["name"] for c in inspect(engine).get_columns("rss_posts")}
+    if "analysis_language" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE rss_posts ADD COLUMN analysis_language VARCHAR(10)"))
 
 
 def add_schedule_columns() -> None:

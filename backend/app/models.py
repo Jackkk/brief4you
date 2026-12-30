@@ -28,8 +28,14 @@ class User(Base):
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     name: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     image: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    # Profile: language of the web UI and of new analyses ("en" or "fr").
-    language: Mapped[str] = mapped_column(String(5), nullable=False, default="en")
+    # Profile: language of the web UI and of new analyses (e.g. "en" or "fr").
+    language: Mapped[str] = mapped_column(String(10), nullable=False, default="en")
+    # Quick-access preferred languages (ordered list of codes, e.g. ["fr", "en"]).
+    preferred_languages: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    # Platforms the user uses (e.g. ["ios", "chrome", "brave"]) for tips & feature announcements.
+    platforms: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    # When the user finished first-login onboarding (NULL = show onboarding screen).
+    onboarding_completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     # Role: "user", "admin", or "owner". The OWNER_EMAIL env var always resolves to "owner".
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -196,6 +202,8 @@ class Link(Base):
 
     # Set in memory for web links (fetched from WebAnalysis) without touching YouTube's video_id.
     web_analysis_row = None  # type: Optional["WebAnalysis"]
+    # Set in memory when displaying a brief in a specific language (e.g. project language or flag switch).
+    analysis_override = None  # type: Optional[dict]
 
     # Public facts about the video (thumbnail, length). Read-only from here.
     video_meta: Mapped[Optional[VideoMeta]] = relationship(
@@ -251,6 +259,8 @@ class Link(Base):
 
     @property
     def analysis(self) -> Optional[dict]:
+        if self.analysis_override is not None:
+            return self.analysis_override
         if self.kind == "pdf":
             return self.document.analysis if self.document else None
         if not self.video_id:
@@ -326,6 +336,24 @@ class Document(Base):
                 "language": self.analysis_language, "sections": self.analysis_sections or []}
 
 
+class DocumentAnalysis(Base):
+    """Per-language analysis or translation of a user's private PDF document."""
+
+    __tablename__ = "document_analyses"
+    __table_args__ = (UniqueConstraint("document_id", "language", "prompt_set", name="uq_document_analysis"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    language: Mapped[str] = mapped_column(String(10), nullable=False)
+    prompt_set: Mapped[str] = mapped_column(String(80), nullable=False, default=STANDARD)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="done")
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    origin: Mapped[str] = mapped_column(String(20), nullable=False, default="analysis")  # "analysis" | "translation"
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    sections: Mapped[List[dict]] = mapped_column(JSON, default=list, nullable=False)
+
+
 class VideoTranscript(Base):
     """Transcript of one YouTube video from TranscriptAPI, saved so it is never paid for twice.
 
@@ -363,6 +391,8 @@ class Project(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    # Language of this project (inherits owner's profile language when created; NULL = inherit).
+    language: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -692,6 +722,7 @@ class RssPost(Base):
     analysis_status: Mapped[str] = mapped_column(String(20), nullable=False, default="none")  # none | done | error
     analysis_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     analysis_model: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    analysis_language: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
     analysis_generated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     analysis_sections: Mapped[Optional[List[dict]]] = mapped_column(JSON, nullable=True)
     podcasted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -785,3 +816,16 @@ class UiTextHistory(Base):
     value: Mapped[str] = mapped_column(Text, nullable=False)
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
     changed_by: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+
+
+class LanguageDemand(Base):
+    """Anonymous daily-aggregated language demand by platform (no user ID or IP stored)."""
+
+    __tablename__ = "language_demand"
+    __table_args__ = (UniqueConstraint("day", "platform", "lang_code", name="uq_language_demand_day_plat_lang"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), nullable=False, index=True)  # YYYY-MM-DD (UTC)
+    platform: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # web | ios | android | extension
+    lang_code: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)

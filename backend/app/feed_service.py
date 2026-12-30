@@ -334,7 +334,8 @@ def post_detail_out(post: RssPost, feed: Optional[RssFeed]) -> dict:
 def summarize_rss_post(db: Session, post: RssPost, user: User, force: bool = False) -> RssPost:
     """On-demand (or eager) AI summary for an RSS post, sharing global VideoAnalysis / WebAnalysis caches."""
     language = user.language or "en"
-    if post.analysis_status == "done" and post.analysis_sections and not force:
+    saved_lang = getattr(post, "analysis_language", None)
+    if post.analysis_status == "done" and post.analysis_sections and saved_lang == language and not force:
         return post
 
     prompts = analysis.enabled_prompts(db)
@@ -354,6 +355,7 @@ def summarize_rss_post(db: Session, post: RssPost, user: User, force: bool = Fal
             if shared and shared.status == "done" and shared.sections and not force:
                 post.analysis_sections = shared.sections
                 post.analysis_model = shared.model
+                post.analysis_language = shared.language
                 post.analysis_status = "done"
                 post.analysis_error = None
                 post.analysis_generated_at = shared.generated_at
@@ -367,10 +369,9 @@ def summarize_rss_post(db: Session, post: RssPost, user: User, force: bool = Fal
             if not get_gemini_api_key():
                 raise AnalysisError("GEMINI_API_KEY is not set on the server.")
             tr = analysis.get_transcript(db, post.video_id, user_id=user.id)
-            req_text = gemini.build_request(tr.text, post.title or tr.video_title, prompts, language)
-            sections = gemini.generate_sections(req_text, prompts)
+            sections = gemini.generate_sections(tr.text, post.title or tr.video_title, prompts, language)
             out_chars = sum(len(s.get("content", "")) for s in sections)
-            in_tok, out_tok = gemini.pop_last_usage(len(req_text), out_chars)
+            in_tok, out_tok = gemini.pop_last_usage(len(tr.text), out_chars)
             model_name = get_gemini_model()
             usage.record_usage(
                 db, user_id=user.id, feature="video_analysis", provider="gemini_llm",
@@ -386,6 +387,7 @@ def summarize_rss_post(db: Session, post: RssPost, user: User, force: bool = Fal
             shared.generated_at = now
             post.analysis_sections = sections
             post.analysis_model = model_name
+            post.analysis_language = language
             post.analysis_status = "done"
             post.analysis_error = None
             post.analysis_generated_at = now
@@ -398,6 +400,7 @@ def summarize_rss_post(db: Session, post: RssPost, user: User, force: bool = Fal
         if shared_web and shared_web.status == "done" and shared_web.sections and not force:
             post.analysis_sections = shared_web.sections
             post.analysis_model = shared_web.model
+            post.analysis_language = shared_web.language
             post.analysis_status = "done"
             post.analysis_error = None
             post.analysis_generated_at = shared_web.generated_at
@@ -440,6 +443,7 @@ def summarize_rss_post(db: Session, post: RssPost, user: User, force: bool = Fal
         shared_web.generated_at = now
         post.analysis_sections = sections
         post.analysis_model = model_name
+        post.analysis_language = language
         post.analysis_status = "done"
         post.analysis_error = None
         post.analysis_generated_at = now

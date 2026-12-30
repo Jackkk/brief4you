@@ -125,20 +125,22 @@ def _summary_row(project: Project, language: str) -> Optional[ProjectSummary]:
 
 
 def project_out(project: Project, language: str) -> dict:
-    """The Project JSON (schemas.ProjectOut), with the summary in `language`."""
+    """The Project JSON (schemas.ProjectOut), with the summary in the project's effective language."""
+    effective_lang = project.language or language
     links = _links(project)
-    row = _summary_row(project, language)
+    row = _summary_row(project, effective_lang)
     has_result = row is not None and bool(row.content)
     return {
         "id": project.id,
         "name": project.name,
+        "language": effective_lang,
         "created_at": project.created_at,
         "updated_at": project.updated_at,
         "link_count": len(links),
         "analysed_link_count": sum(1 for link in links if link.analysis),
         "summary_status": row.status if row else "none",
         "summary_error": row.error if row else None,
-        "summary_outdated": has_result and row.fingerprint != fingerprint(project, language),
+        "summary_outdated": has_result and row.fingerprint != fingerprint(project, effective_lang),
         "summary": {
             "model": row.model, "generated_at": row.generated_at, "language": row.language,
             "content": row.content, "link_count": row.link_count, "input_truncated": row.input_truncated,

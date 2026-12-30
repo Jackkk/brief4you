@@ -11,8 +11,8 @@ from sqlalchemy import inspect
 
 from .database import Base, SessionLocal, engine
 from .auth_routes import public_router
-from .migrations import (add_link_columns, add_podcast_columns, add_schedule_columns, add_transcript_columns,
-                         add_user_columns, copy_legacy_analyses)
+from .migrations import (add_link_columns, add_podcast_columns, add_project_columns, add_rss_columns,
+                         add_schedule_columns, add_transcript_columns, add_user_columns, copy_legacy_analyses)
 from . import (
     admin_routes,
     chat_routes,
@@ -47,6 +47,8 @@ async def lifespan(_app: FastAPI):
     add_podcast_columns()
     add_transcript_columns()
     add_user_columns()
+    add_project_columns()
+    add_rss_columns()
     add_schedule_columns()
     copy_legacy_analyses()
     if first_start:

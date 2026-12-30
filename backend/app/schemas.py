@@ -216,12 +216,22 @@ class PromptOut(BaseModel):
 Language = Literal["en", "fr"]
 
 
+def _clean_lang_code(value: str) -> str:
+    val = (value or "").strip()
+    if not val or len(val) > 10:
+        raise ValueError("Invalid language code")
+    return val
+
+
 class MeOut(BaseModel):
     id: str
     email: str
     name: Optional[str]
     image: Optional[str]
-    language: Language
+    language: str
+    preferred_languages: List[str] = Field(default_factory=lambda: ["en", "fr"])
+    platforms: List[str] = Field(default_factory=list)
+    onboarding_completed_at: Optional[datetime] = None
     role: Literal["user", "admin", "owner"] = "user"
     is_admin: bool
     is_owner: bool = False
@@ -230,9 +240,54 @@ class MeOut(BaseModel):
     analyses_today: int
     auto_analyze_on_capture: bool = True
 
+    @field_serializer("onboarding_completed_at")
+    def _iso8601_onboarding(self, value: Optional[datetime]) -> Optional[str]:
+        return iso8601(value) if value is not None else None
+
 
 class MeUpdate(BaseModel):
-    language: Language
+    language: Optional[str] = None
+    preferred_languages: Optional[List[str]] = None
+    platforms: Optional[List[str]] = None
+    complete_onboarding: Optional[bool] = None
+
+    @field_validator("language")
+    @classmethod
+    def _check_lang(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else _clean_lang_code(value)
+
+    @field_validator("preferred_languages")
+    @classmethod
+    def _check_prefs(cls, value: Optional[List[str]]) -> Optional[List[str]]:
+        if value is None:
+            return None
+        out = []
+        for code in value:
+            cleaned = _clean_lang_code(code)
+            if cleaned not in out:
+                out.append(cleaned)
+        return out or None
+
+    @field_validator("platforms")
+    @classmethod
+    def _check_platforms(cls, value: Optional[List[str]]) -> Optional[List[str]]:
+        if value is None:
+            return None
+        out = []
+        for p in value:
+            cleaned = (p or "").strip().lower()[:24]
+            if cleaned and cleaned not in out:
+                out.append(cleaned)
+        return out
+
+
+class TranslateIn(BaseModel):
+    language: str
+
+    @field_validator("language")
+    @classmethod
+    def _check_lang(cls, value: str) -> str:
+        return _clean_lang_code(value)
 
 
 class TokenOut(BaseModel):
@@ -273,8 +328,14 @@ class ConfigOut(BaseModel):
 
 class ProjectIn(BaseModel):
     name: str = Field(max_length=MAX_PROJECT_NAME_LENGTH)
+    language: Optional[str] = None
 
     _check_name = field_validator("name")(clean_required_text)
+
+    @field_validator("language")
+    @classmethod
+    def _check_lang(cls, value: Optional[str]) -> Optional[str]:
+        return None if value is None else _clean_lang_code(value)
 
 
 class ProjectLinksIn(BaseModel):
@@ -305,6 +366,7 @@ class ProjectSummaryOut(BaseModel):
 class ProjectOut(BaseModel):
     id: int
     name: str
+    language: str = "en"
     created_at: datetime
     updated_at: datetime
     link_count: int

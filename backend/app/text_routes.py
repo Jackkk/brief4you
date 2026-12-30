@@ -31,6 +31,24 @@ class ResetTextIn(BaseModel):
     lang: str = Field(min_length=2, max_length=10)
 
 
+class LanguageRequestIn(BaseModel):
+    platform: str = Field(default="web", max_length=20)
+    lang: str = Field(min_length=2, max_length=32)
+
+
+@public_router.post("/languages/request", status_code=status.HTTP_204_NO_CONTENT)
+def record_language_request(payload: LanguageRequestIn, db: Session = Depends(get_db)):
+    """Anonymous ping recording requested UI language by platform (powers Admin → Languages)."""
+    text_service.record_language_demand(db, payload.platform, payload.lang)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@public_router.get("/admin/languages", dependencies=[Depends(require_admin)])
+def admin_language_demand(db: Session = Depends(get_db)):
+    """Aggregated language demand by platform and live UI translation coverage."""
+    return text_service.get_language_demand_summary(db)
+
+
 @public_router.get("/texts")
 def get_texts(
     request: Request,

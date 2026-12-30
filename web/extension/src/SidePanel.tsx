@@ -173,6 +173,14 @@ export default function SidePanel() {
           <button onClick={() => void startSignIn()} disabled={signingIn}>
             {signingIn ? t("signingIn") : t("extSignIn")}
           </button>
+          <button
+            type="button"
+            className="secondary small"
+            style={{ marginTop: 8 }}
+            onClick={() => void chrome.tabs.create({ url: webAppUrl() })}
+          >
+            {lang === "fr" ? "Découvrir Brief4you" : "New here? Open Brief4you"}
+          </button>
           {error && <p className="error" role="alert">{error}</p>}
         </main>
       ) : !me || !tab ? (

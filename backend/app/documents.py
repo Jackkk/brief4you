@@ -21,7 +21,7 @@ from .analysis import analyses_today, daily_limit, enabled_prompts
 from .config import (get_gemini_api_key, get_gemini_model, get_pdf_max_pages,
                      get_pdf_scan_max_bytes, get_pdf_scan_max_pages)
 from .errors import AnalysisError
-from .models import AnalysisRun, Document, Link, Project, User, utcnow
+from .models import STANDARD, AnalysisRun, Document, DocumentAnalysis, Link, Project, User, utcnow
 from .pdf_extract import PdfError, extract
 from .podcast_messages import ApiError, message
 from .schemas import MAX_TITLE_LENGTH
@@ -202,7 +202,7 @@ def analyze_document(db: Session, link: Link, user: User) -> None:
                 pages, link.title, prompts, language, page_count=doc.page_count, notes=notes)
         db.add(AnalysisRun(user_id=user.id, video_id=f"pdf:{doc.id}", language=language))
         db.commit()  # counted before the call; no transaction stays open during the slow Gemini call
-        sections = gemini.generate_document_sections(request, prompts, pdf=pdf_bytes)
+        sections = gemini.generate_document_sections(request, prompts, pdf=pdf_bytes, language=language)
         for s in sections:
             s["title"] = gemini.localize_section_title(s.get("title", ""), language)
         out_chars = sum(len(s.get("content", "")) for s in sections)
@@ -222,14 +222,30 @@ def analyze_document(db: Session, link: Link, user: User) -> None:
     doc.analysis_status = "error" if error else "done"
     doc.analysis_error = error
     if not error:  # on error the previous good result is kept
-        doc.analysis_model = get_gemini_model()
+        model_name = get_gemini_model()
+        now = utcnow()
+        doc.analysis_model = model_name
         doc.analysis_language = language
-        doc.analysis_generated_at = utcnow()
+        doc.analysis_generated_at = now
         doc.analysis_sections = sections
         doc.analysis_input_truncated = shortened
         doc.analysis_mode = mode
         doc.analysis_pages_not_covered = not_covered
         link.language = language
+        da = db.scalar(select(DocumentAnalysis).where(
+            DocumentAnalysis.document_id == doc.id,
+            DocumentAnalysis.language == language,
+            DocumentAnalysis.prompt_set == STANDARD,
+        ))
+        if da is None:
+            da = DocumentAnalysis(document_id=doc.id, language=language, prompt_set=STANDARD)
+            db.add(da)
+        da.status = "done"
+        da.error = None
+        da.model = model_name
+        da.origin = "analysis"
+        da.sections = sections
+        da.generated_at = now
     else:
         logger.warning("Analysis of PDF link %s failed", link.id)
     db.commit()

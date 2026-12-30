@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import events
-from .models import AppMeta, UiText, UiTextHistory, utcnow
+from .models import AppMeta, LanguageDemand, UiText, UiTextHistory, utcnow
 from .schemas import iso8601
 
 SEED_PATH = Path(__file__).resolve().parent / "data" / "ui_texts_seed.json"
@@ -397,3 +397,107 @@ def get_history(db: Session, key: str, platform: str, lang: str) -> List[dict]:
         }
         for r in rows
     ]
+
+
+# ---------- Language demand & translation coverage ----------
+
+def normalize_lang_code(raw: str) -> str:
+    """'fr-FR,fr;q=0.9' -> 'fr-fr', sanitized to [a-z0-9-] max 16 chars."""
+    first = (raw or "").split(",")[0].split(";")[0].strip().lower()
+    cleaned = re.sub(r"[^a-z0-9-]", "", first)[:16]
+    return cleaned or "en"
+
+
+def record_language_demand(db: Session, platform: str, lang_code: str) -> None:
+    """Increment the anonymous daily demand counter for `(platform, lang_code)`."""
+    plat = (platform or "web").strip().lower()
+    if plat not in ("web", "ios", "android", "extension"):
+        plat = "web"
+    code = normalize_lang_code(lang_code)
+    day = utcnow().strftime("%Y-%m-%d")
+    row = db.scalar(
+        select(LanguageDemand).where(
+            LanguageDemand.day == day,
+            LanguageDemand.platform == plat,
+            LanguageDemand.lang_code == code,
+        )
+    )
+    if row is None:
+        db.add(LanguageDemand(day=day, platform=plat, lang_code=code, count=1))
+    else:
+        row.count += 1
+    db.commit()
+
+
+def get_language_demand_summary(db: Session) -> dict:
+    """Return aggregated language demand by platform and live UI translation coverage per language."""
+    # Total distinct (key, platform) pairs from English (baseline).
+    en_total = db.scalar(
+        select(func.count()).select_from(UiText).where(UiText.lang == "en")
+    ) or 0
+    coverage_rows = db.execute(
+        select(UiText.lang, func.count()).group_by(UiText.lang)
+    ).all()
+    coverage_by_lang = {lg: int(cnt) for lg, cnt in coverage_rows}
+
+    demand_rows = db.execute(
+        select(LanguageDemand.lang_code, LanguageDemand.platform, func.sum(LanguageDemand.count))
+        .group_by(LanguageDemand.lang_code, LanguageDemand.platform)
+    ).all()
+
+    by_lang: Dict[str, dict] = {}
+    for raw_code, plat, total in demand_rows:
+        base = raw_code.split("-")[0]
+        entry = by_lang.setdefault(raw_code, {
+            "lang_code": raw_code,
+            "base_lang": base,
+            "total": 0,
+            "by_platform": {"web": 0, "ios": 0, "android": 0, "extension": 0},
+        })
+        cnt = int(total or 0)
+        entry["total"] += cnt
+        if plat in entry["by_platform"]:
+            entry["by_platform"][plat] += cnt
+
+    items = []
+    for code, entry in by_lang.items():
+        base = entry["base_lang"]
+        translated_count = coverage_by_lang.get(code) or coverage_by_lang.get(base) or 0
+        pct = round((translated_count / en_total) * 100) if en_total > 0 else 0
+        supported = base in SUPPORTED_LANGUAGES or translated_count > 0
+        status = "complete" if (en_total > 0 and translated_count >= en_total) else ("partial" if translated_count > 0 else "missing")
+        items.append({
+            **entry,
+            "supported": supported,
+            "status": status,
+            "translated_keys": translated_count,
+            "total_keys": int(en_total),
+            "coverage_pct": min(100, pct),
+        })
+
+    # Also surface supported languages even if they have 0 recorded hits yet.
+    seen_bases = {i["base_lang"] for i in items}
+    for lang in SUPPORTED_LANGUAGES:
+        if lang not in seen_bases:
+            translated_count = coverage_by_lang.get(lang, 0)
+            pct = round((translated_count / en_total) * 100) if en_total > 0 else 0
+            status = "complete" if (en_total > 0 and translated_count >= en_total) else ("partial" if translated_count > 0 else "missing")
+            items.append({
+                "lang_code": lang,
+                "base_lang": lang,
+                "total": 0,
+                "by_platform": {"web": 0, "ios": 0, "android": 0, "extension": 0},
+                "supported": True,
+                "status": status,
+                "translated_keys": translated_count,
+                "total_keys": int(en_total),
+                "coverage_pct": min(100, pct),
+            })
+
+    # Sort: missing translations with highest demand first, then by total demand desc.
+    items.sort(key=lambda x: (0 if x["status"] == "missing" else 1, -x["total"], x["lang_code"]))
+    return {
+        "supported_languages": list(SUPPORTED_LANGUAGES),
+        "total_ui_keys": int(en_total),
+        "items": items,
+    }

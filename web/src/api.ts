@@ -99,13 +99,37 @@ export const authApi = {
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
   deleteAccount: () => request<void>("/api/me", { method: "DELETE" }),
   me: () => request<Me>("/api/me"),
-  updateMe: (language: Language) => request<Me>("/api/me", { method: "PATCH", body: JSON.stringify({ language }) }),
+  updateMe: (
+    language: Language,
+    preferredLanguages?: string[],
+    extras?: { platforms?: string[]; complete_onboarding?: boolean },
+  ) =>
+    request<Me>("/api/me", {
+      method: "PATCH",
+      body: JSON.stringify({
+        language,
+        ...(preferredLanguages ? { preferred_languages: preferredLanguages } : {}),
+        ...(extras?.platforms ? { platforms: extras.platforms } : {}),
+        ...(extras?.complete_onboarding ? { complete_onboarding: true } : {}),
+      }),
+    }),
+  /** Anonymous ping recording requested UI language by platform (powers Admin → Languages). */
+  recordLanguageRequest: (platform: "web" | "ios" | "android" | "extension", lang: string) =>
+    fetch(`${BASE_URL}/api/languages/request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ platform, lang }),
+    }).catch(() => undefined),
 };
 
 export const linksApi = {
   /** Newest first; `limit` keeps only the latest ones. */
   list: (limit?: number) => request<Link[]>(`/api/links${limit ? `?limit=${limit}` : ""}`),
-  get: (id: number) => request<Link>(`/api/links/${id}`),
+  get: (id: number, language?: string) =>
+    request<Link>(`/api/links/${id}${language ? `?language=${encodeURIComponent(language)}` : ""}`),
+  /** Translate an existing brief into `language` (returns cached brief instantly when already available). */
+  translate: (id: number, language: string) =>
+    request<Link>(`/api/links/${id}/translate`, { method: "POST", body: JSON.stringify({ language }) }),
   /** This page in my library (any YouTube URL form, else the exact URL), or null when not saved yet. */
   lookup: async (url: string) => {
     try {
@@ -182,9 +206,16 @@ export const documentsApi = {
 
 export const projectsApi = {
   list: () => request<Project[]>("/api/projects"),
-  create: (name: string) => request<Project>("/api/projects", { method: "POST", body: JSON.stringify({ name }) }),
-  rename: (id: number, name: string) =>
-    request<Project>(`/api/projects/${id}`, { method: "PUT", body: JSON.stringify({ name }) }),
+  create: (name: string, language?: string) =>
+    request<Project>("/api/projects", {
+      method: "POST",
+      body: JSON.stringify(language ? { name, language } : { name }),
+    }),
+  rename: (id: number, name: string, language?: string) =>
+    request<Project>(`/api/projects/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(language ? { name, language } : { name }),
+    }),
   remove: (id: number) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
   links: (id: number) => request<Link[]>(`/api/projects/${id}/links`),
   addLinks: (id: number, linkIds: number[]) =>

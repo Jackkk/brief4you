@@ -6,7 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from .analysis import (analyses_today, attach_web_analyses, daily_limit, ensure_analysis, ensure_web_analysis,
-                       has_done_analysis)
+                       has_done_analysis, resolve_link_analysis, translate_link_analysis)
 from . import chapters, documents, events, video_meta
 from .auth import current_user, require_admin
 from .auth_routes import me_out
@@ -15,7 +15,8 @@ from . import projects as proj
 from .podcast_messages import ApiError
 from .models import Link, Podcast, Project, Prompt, User, VideoTranscript, utcnow
 from .schemas import (MAX_URL_LENGTH, LinkCreate, LinkOut, LinkProjectsIn, LinkUpdate, MeOut, MeUpdate, ProjectIn,
-                      ProjectLinksIn, ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut)
+                      ProjectLinksIn, ProjectOut, PromptCreate, PromptOut, PromptUpdate, TranscriptOut, TranslateIn)
+from .errors import AnalysisError
 from .users import is_admin
 from .youtube import youtube_video_id
 
@@ -35,7 +36,17 @@ def get_me(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.patch("/me", response_model=MeOut, tags=["me"])
 def update_me(payload: MeUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    user.language = payload.language
+    if payload.language is not None:
+        user.language = payload.language
+    if payload.preferred_languages is not None:
+        prefs = list(payload.preferred_languages)
+        if user.language not in prefs:
+            prefs.insert(0, user.language)
+        user.preferred_languages = prefs
+    if payload.platforms is not None:
+        user.platforms = list(payload.platforms)
+    if payload.complete_onboarding:
+        user.onboarding_completed_at = utcnow()
     db.commit()
     events.notify(user.id, "me", "projects")
     return me_out(db, user)
@@ -107,6 +118,32 @@ def _schedule_or_run_analysis(background: BackgroundTasks, db: Session, link: Li
     _chapters_after_analysis(background, db, link, user)
 
 
+def _translate_link_in_background(link_id: int, user_id: str, target_language: str) -> None:
+    """Translate an existing brief into a project's language in the background."""
+    db = SessionLocal()
+    try:
+        link = db.get(Link, link_id)
+        user = db.get(User, user_id)
+        if link is None or user is None or link.user_id != user.id:
+            return
+        result = translate_link_analysis(db, link, user, target_language)
+        if result is not None:
+            events.notify(user.id, "links", "projects")
+    except Exception:
+        logger.exception("Background brief translation failed for link %s (%s)", link_id, target_language)
+    finally:
+        db.close()
+
+
+def _schedule_project_translations(background: BackgroundTasks, db: Session, links, projects, user: User) -> None:
+    """When links are added to a project with a different language, auto-translate their briefs."""
+    for project in projects:
+        target = project.language or user.language
+        for link in links:
+            if resolve_link_analysis(db, link, target) is None and link.analysis:
+                background.add_task(_translate_link_in_background, link.id, user.id, target)
+
+
 @router.get("/links", response_model=List[LinkOut], tags=["links"])
 def list_links(background: BackgroundTasks, limit: Optional[int] = Query(default=None, ge=1, le=500),
                user: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -115,7 +152,7 @@ def list_links(background: BackgroundTasks, limit: Optional[int] = Query(default
     if limit is not None:
         query = query.limit(limit)
     links = db.scalars(query).all()
-    attach_web_analyses(db, links)
+    attach_web_analyses(db, links, user.language)
     _fill_thumbnails(background, links)
     return links
 
@@ -142,7 +179,7 @@ def lookup_link(url: str = Query(min_length=1, max_length=MAX_URL_LENGTH),
                           .order_by(Link.id.desc()).limit(1)).first()
     if link is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Link not found")
-    attach_web_analyses(db, [link])
+    attach_web_analyses(db, [link], user.language)
     return link
 
 
@@ -160,10 +197,11 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
             db.commit()
         proj.add_link_to_projects(db, existing, projects)  # added to its other projects, none removed
         _schedule_or_run_analysis(background, db, existing, user, in_background=payload.analyze_in_background)
+        _schedule_project_translations(background, db, [existing], projects, user)
         events.notify(user.id, "links", "projects", "me")
         return existing
 
-    link = Link(user_id=user.id, url=payload.url, title=payload.title, language=user.language if video_id else None)
+    link = Link(user_id=user.id, url=payload.url, title=payload.title, language=user.language)
     db.add(link)
     db.commit()
     db.refresh(link)
@@ -171,14 +209,36 @@ def create_link(payload: LinkCreate, response: Response, background: BackgroundT
     # YouTube video: shared analysis if someone already has it, else transcript + Gemini (~5-15 s)
     # synchronously by default, or in a background task when payload.analyze_in_background is True.
     _schedule_or_run_analysis(background, db, link, user, in_background=payload.analyze_in_background)
+    _schedule_project_translations(background, db, [link], projects, user)
     events.notify(user.id, "links", "projects", "me")
     return link
 
 
 @router.get("/links/{link_id}", response_model=LinkOut, tags=["links"])
-def get_link(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_link(link_id: int, language: Optional[str] = Query(default=None),
+             user: User = Depends(current_user), db: Session = Depends(get_db)):
     link = _get_or_404(db, user, link_id)
-    attach_web_analyses(db, [link])
+    attach_web_analyses(db, [link], user.language)
+    if language:
+        resolved = resolve_link_analysis(db, link, language)
+        if resolved is not None:
+            link.analysis_override = resolved
+    return link
+
+
+@router.post("/links/{link_id}/translate", response_model=LinkOut, tags=["links"])
+def translate_link(link_id: int, payload: TranslateIn, user: User = Depends(current_user),
+                   db: Session = Depends(get_db)):
+    """Return the brief for `link_id` in `payload.language`, translating and caching it if missing."""
+    link = _get_or_404(db, user, link_id)
+    attach_web_analyses(db, [link], user.language)
+    try:
+        result = translate_link_analysis(db, link, user, payload.language)
+    except AnalysisError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from None
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No analysis available to translate")
+    events.notify(user.id, "links", "projects")
     return link
 
 
@@ -198,7 +258,7 @@ def update_link(link_id: int, payload: LinkUpdate, user: User = Depends(current_
     link.updated_at = utcnow()
     db.commit()
     db.refresh(link)
-    attach_web_analyses(db, [link])
+    attach_web_analyses(db, [link], user.language)
     events.notify(user.id, "links")
     return link
 
@@ -257,23 +317,29 @@ def get_link_transcript(link_id: int, user: User = Depends(current_user), db: Se
 
 
 @router.put("/links/{link_id}/projects", response_model=LinkOut, tags=["links"])
-def set_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depends(current_user),
-                      db: Session = Depends(get_db)):
+def set_link_projects(link_id: int, payload: LinkProjectsIn, background: BackgroundTasks,
+                      user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Puts the link in exactly these projects (replaces its list; [] = in no project)."""
     link = _get_or_404(db, user, link_id)
-    proj.set_link_projects(db, link, proj.owned_projects(db, user, payload.project_ids))
-    attach_web_analyses(db, [link])
+    old_ids = {pl.project_id for pl in link.project_links}
+    projects = proj.owned_projects(db, user, payload.project_ids)
+    proj.set_link_projects(db, link, projects)
+    attach_web_analyses(db, [link], user.language)
+    added = [p for p in projects if p.id not in old_ids]
+    _schedule_project_translations(background, db, [link], added, user)
     events.notify(user.id, "links", "projects")
     return link
 
 
 @router.post("/links/{link_id}/projects", response_model=LinkOut, tags=["links"])
-def add_link_projects(link_id: int, payload: LinkProjectsIn, user: User = Depends(current_user),
-                      db: Session = Depends(get_db)):
+def add_link_projects(link_id: int, payload: LinkProjectsIn, background: BackgroundTasks,
+                      user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Adds the link to these projects (its other projects are kept). All or nothing; never analyses."""
     link = _get_or_404(db, user, link_id)
-    proj.add_link_to_projects(db, link, proj.owned_projects(db, user, payload.project_ids))
-    attach_web_analyses(db, [link])
+    projects = proj.owned_projects(db, user, payload.project_ids)
+    proj.add_link_to_projects(db, link, projects)
+    attach_web_analyses(db, [link], user.language)
+    _schedule_project_translations(background, db, [link], projects, user)
     events.notify(user.id, "links", "projects")
     return link
 
@@ -294,7 +360,7 @@ def list_projects(user: User = Depends(current_user), db: Session = Depends(get_
 @router.post("/projects", response_model=ProjectOut, status_code=status.HTTP_201_CREATED, tags=["projects"])
 def create_project(payload: ProjectIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     proj.check_name_free(db, user, payload.name)
-    project = Project(user_id=user.id, name=payload.name)
+    project = Project(user_id=user.id, name=payload.name, language=payload.language or user.language)
     db.add(project)
     db.commit()
     events.notify(user.id, "projects")
@@ -312,9 +378,11 @@ def rename_project(project_id: int, payload: ProjectIn, user: User = Depends(cur
     project = proj.get_project_or_404(db, user, project_id)
     proj.check_name_free(db, user, payload.name, except_id=project.id)
     project.name = payload.name
+    if payload.language is not None:
+        project.language = payload.language
     project.updated_at = utcnow()
     db.commit()
-    events.notify(user.id, "projects")
+    events.notify(user.id, "projects", "links")
     return _project(project, user)
 
 
@@ -332,15 +400,24 @@ def delete_project(project_id: int, user: User = Depends(current_user), db: Sess
 @router.get("/projects/{project_id}/links", response_model=List[LinkOut], tags=["projects"])
 def list_project_links(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     project = proj.get_project_or_404(db, user, project_id)
-    return sorted((pl.link for pl in project.project_links), key=lambda link: (link.created_at, link.id),
-                  reverse=True)
+    target_lang = project.language or user.language
+    links = sorted((pl.link for pl in project.project_links), key=lambda link: (link.created_at, link.id),
+                   reverse=True)
+    attach_web_analyses(db, links, target_lang)
+    for link in links:
+        resolved = resolve_link_analysis(db, link, target_lang)
+        if resolved is not None:
+            link.analysis_override = resolved
+    return links
 
 
 @router.post("/projects/{project_id}/links", response_model=ProjectOut, tags=["projects"])
-def add_project_links(project_id: int, payload: ProjectLinksIn, user: User = Depends(current_user),
-                      db: Session = Depends(get_db)):
+def add_project_links(project_id: int, payload: ProjectLinksIn, background: BackgroundTasks,
+                      user: User = Depends(current_user), db: Session = Depends(get_db)):
     project = proj.get_project_or_404(db, user, project_id)
-    proj.add_links_to_project(db, project, proj.owned_links(db, user, payload.link_ids))
+    links = proj.owned_links(db, user, payload.link_ids)
+    proj.add_links_to_project(db, project, links)
+    _schedule_project_translations(background, db, links, [project], user)
     events.notify(user.id, "projects", "links")
     return _project(project, user)
 
@@ -356,9 +433,9 @@ def remove_project_link(project_id: int, link_id: int, user: User = Depends(curr
 
 @router.post("/projects/{project_id}/summary", response_model=ProjectOut, tags=["projects"])
 def generate_project_summary(project_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Writes (or updates) the combined summary from the items' saved analyses, in the profile language."""
+    """Writes (or updates) the combined summary from the items' saved analyses, in the project language."""
     project = proj.get_project_or_404(db, user, project_id)
-    proj.generate_summary(db, project, user.language)
+    proj.generate_summary(db, project, project.language or user.language)
     events.notify(user.id, "projects")
     return _project(proj.get_project_or_404(db, user, project_id), user)
 

@@ -17,7 +17,7 @@ from .config import get_mobile_redirect_uris, get_neon_auth_url
 from .database import get_db
 from .models import ApiToken, MobileAuthCode, User, utcnow
 from .schemas import (ConfigOut, MeOut, MobileAuthorizeIn, MobileAuthorizeOut, MobileTokenIn, TokenOut)
-from .users import is_admin, is_owner, user_role
+from .users import effective_preferred_languages, is_admin, is_owner, user_role
 
 CODE_LIFETIME = timedelta(minutes=5)
 
@@ -33,6 +33,9 @@ def me_out(db: Session, user: User) -> MeOut:
     auto_capture = admin_settings.is_auto_analyze_capture_enabled_for_plan(db, plan_tier)
     return MeOut(
         id=user.id, email=user.email, name=user.name, image=user.image, language=user.language,
+        preferred_languages=effective_preferred_languages(user),
+        platforms=list(user.platforms or []) if isinstance(user.platforms, list) else [],
+        onboarding_completed_at=user.onboarding_completed_at,
         role=role, is_admin=admin, is_owner=owner, can_see_costs=can_see_costs,
         daily_limit=daily_limit(user), analyses_today=analyses_today(db, user),
         auto_analyze_on_capture=auto_capture,

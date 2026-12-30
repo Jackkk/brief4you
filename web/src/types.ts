@@ -100,10 +100,11 @@ export interface ProjectSummary {
   input_truncated: boolean;
 }
 
-/** A user's folder of saved links. The summary fields are for the user's current language. */
+/** A user's folder of saved links. The summary fields are for the project's language. */
 export interface Project {
   id: number;
   name: string;
+  language?: string;
   created_at: string;
   updated_at: string;
   link_count: number;
@@ -144,6 +145,9 @@ export interface Me {
   name: string | null;
   image: string | null;
   language: "en" | "fr";
+  preferred_languages?: string[];
+  platforms?: string[];
+  onboarding_completed_at?: string | null;
   role?: UserRole;
   is_admin: boolean;
   is_owner?: boolean;

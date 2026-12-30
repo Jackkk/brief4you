@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "../api";
 import { useI18n } from "../i18n";
 import type { AdminDashboard, AdminUser, ChatModelsConfig, DashboardPeriod, Me, OwnerSettings, PlanTier, PricingConfig, RssPolicies } from "../types";
+import LanguagesAdminPage from "./LanguagesAdminPage";
 import PromptsPage from "./PromptsPage";
 import TextsAdminPage from "./TextsAdminPage";
 
@@ -12,7 +13,7 @@ interface Props {
   textsRefreshKey?: number;
 }
 
-type AdminTab = "dashboard" | "prompts" | "texts" | "rss_plans" | "users" | "owner";
+type AdminTab = "dashboard" | "prompts" | "texts" | "languages" | "rss_plans" | "users" | "owner";
 
 const fmtUsd = (val?: number | null) => (val == null ? "—" : `$${val.toFixed(4)}`);
 const fmtShortUsd = (val?: number | null) => (val == null ? "—" : val >= 1 ? `$${val.toFixed(2)}` : `$${val.toFixed(4)}`);
@@ -950,6 +951,7 @@ export default function AdminPage({ me, onError, onMeChanged, textsRefreshKey = 
     ["dashboard", fr ? "Tableau de bord" : "Dashboard"],
     ["prompts", fr ? "Prompts & réglages" : "Prompts & settings"],
     ["texts", fr ? "Textes" : "Texts"],
+    ["languages", fr ? "Langues" : "Languages"],
     ["rss_plans", fr ? "RSS & offres" : "RSS & plans"],
     ["users", fr ? "Utilisateurs & rôles" : "Users & roles"],
     ...(isOwner ? ([["owner", fr ? "Propriétaire & tarifs" : "Owner & pricing"]] as [AdminTab, string][]) : []),
@@ -989,6 +991,7 @@ export default function AdminPage({ me, onError, onMeChanged, textsRefreshKey = 
       {tab === "dashboard" && <DashboardView onError={onError} />}
       {tab === "prompts" && <PromptsPage onError={onError} />}
       {tab === "texts" && <TextsAdminPage onError={onError} refreshKey={textsRefreshKey} />}
+      {tab === "languages" && <LanguagesAdminPage />}
       {tab === "rss_plans" && (
         <>
           <RssPoliciesView onError={onError} />

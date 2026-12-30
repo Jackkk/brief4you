@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { demoBriefApi, type DemoBriefData } from "../api";
+import { authApi, demoBriefApi, type DemoBriefData } from "../api";
+import { languageMeta } from "../languages";
+import { LANDING_LANG_KEY } from "./OnboardingModal";
 import { signInWithGoogle } from "../auth";
 import { useI18n, type Language } from "../i18n";
 import { formatTime } from "./ChapterPanel";
@@ -236,9 +238,18 @@ export default function SignIn({ message }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [demo, setDemo] = useState<DemoBriefData | null>(null);
 
-  // Silently wake up Render free tier and load a cached real demo brief (zero LLM cost).
+  // Silently wake up Render free tier, record raw browser language demand, and load a cached real demo brief.
   useEffect(() => {
     fetch("/health").catch(() => undefined);
+    if (navigator.language) {
+      void authApi.recordLanguageRequest("web", navigator.language);
+    }
+    try {
+      const saved = localStorage.getItem(LANDING_LANG_KEY);
+      if (saved === "en" || saved === "fr") setLang(saved);
+    } catch {
+      // ignore storage errors
+    }
     demoBriefApi
       .get()
       .then((res) => {
@@ -310,12 +321,28 @@ export default function SignIn({ message }: Props) {
 
           <div className="lp-topbar-right">
             <div className="lp-lang-toggle" role="group" aria-label={lang === "fr" ? "Langue" : "Language"}>
-              <button type="button" aria-pressed={lang === "en"} onClick={() => switchLang("en")}>
-                EN
-              </button>
-              <button type="button" aria-pressed={lang === "fr"} onClick={() => switchLang("fr")}>
-                FR
-              </button>
+              {(["en", "fr"] as const).map((code) => {
+                const meta = languageMeta(code);
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    aria-pressed={lang === code}
+                    title={meta.label}
+                    onClick={() => {
+                      switchLang(code);
+                      try {
+                        localStorage.setItem(LANDING_LANG_KEY, code);
+                      } catch {
+                        // ignore storage errors
+                      }
+                      void authApi.recordLanguageRequest("web", code);
+                    }}
+                  >
+                    {meta.flag} {meta.shortLabel}
+                  </button>
+                );
+              })}
             </div>
             <button type="button" className="lp-btn lp-btn-primary" onClick={() => openAuth("signin")}>
               {c.signIn}

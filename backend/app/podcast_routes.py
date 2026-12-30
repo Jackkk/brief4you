@@ -315,10 +315,30 @@ def options(user: User = Depends(current_user), db: Session = Depends(get_db)):
             "budget": _budget(db, lang)}
 
 
+def _default_podcast_language(db: Session, user: User, body: PodcastIn) -> str:
+    """Preferred podcast language: explicit choice > single project's language > user profile language."""
+    if body.language:
+        return body.language
+    if body.project_id:
+        project = db.get(Project, body.project_id)
+        if project is not None and project.user_id == user.id and project.language:
+            return project.language
+    if body.link_ids:
+        links = db.scalars(select(Link).where(Link.id.in_(body.link_ids), Link.user_id == user.id)).all()
+        if links:
+            sets = [{pl.project_id for pl in link.project_links} for link in links]
+            common = set.intersection(*sets) if all(sets) else set()
+            if len(common) == 1:
+                project = db.get(Project, next(iter(common)))
+                if project is not None and project.language:
+                    return project.language
+    return user.language
+
+
 @router.post("/podcasts/estimate")
 def estimate(body: PodcastIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     lang = user.language
-    language = body.language or user.language
+    language = _default_podcast_language(db, user, body)
     plan = _plan(db, user, body, language, podcast_script.get_prompt(db)["instruction"])
     missing = [s.link_id for s in plan.sources if not s.usable]
     budget_now = _budget(db, lang)
@@ -385,7 +405,7 @@ def _reserve_or_402(db: Session, lang: str, amount: int) -> str:
 @router.post("/podcasts", status_code=status.HTTP_202_ACCEPTED)
 def create_podcast(body: PodcastIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     lang = user.language
-    language = body.language or user.language
+    language = _default_podcast_language(db, user, body)
     _check_setup(body.provider, lang)
     guidelines = podcast_script.get_prompt(db)["instruction"]
     plan = _plan(db, user, body, language, guidelines)

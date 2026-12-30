@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import Markdown from "react-markdown";
 import { projectsApi, rssFeedsApi } from "../api";
 import { useI18n } from "../i18n";
+import { DEFAULT_BRIEF_LANGUAGES, languageMeta } from "../languages";
 import PdfImport from "./PdfImport";
 import type { Link, LinkInput, Project, RssFeed } from "../types";
 import LinkList from "./LinkList";
@@ -241,6 +242,26 @@ function ProjectDetail({
         </button>
         <h2 className="project-name">{project.name}</h2>
         <div className="link-actions">
+          <div className="lang-switch" role="group" aria-label="Project language">
+            {Array.from(new Set([...DEFAULT_BRIEF_LANGUAGES, project.language || "en"])).map((code) => {
+              const meta = languageMeta(code);
+              const active = code === (project.language || "en");
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  className={active ? "tab active small" : "tab small"}
+                  aria-pressed={active}
+                  title={meta.label}
+                  onClick={() => {
+                    if (!active) void act(() => projectsApi.rename(project.id, project.name, code));
+                  }}
+                >
+                  {meta.flag} {meta.shortLabel}
+                </button>
+              );
+            })}
+          </div>
           <button
             className="secondary"
             onClick={() => {
