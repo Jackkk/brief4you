@@ -49,7 +49,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 ## 3. Authentication & Security
 
-- **Web:** Google sign-in via Neon Auth JWT exchanged at `POST /api/auth/session` for a 365-day SHA-256-hashed app token (`lk_...`).
+- **Web:** Google sign-in via Neon Auth JWT exchanged at `POST /api/auth/session` for a 365-day SHA-256-hashed app token (`lk_...`). App token lookups use a thread-safe 60 s in-memory cache (`auth.py`, invalidated on logout, profile update, role change, and account deletion) to avoid redundant DB round-trips per request.
 - **Chrome & iPhone:** One-time authorization code + PKCE S256 via `/mobile-login` → `/api/auth/mobile/authorize` → `/api/auth/mobile/token`.
 - **Legacy `X-API-Key` fallback is disabled** in `backend/app/auth.py`.
 - **Account deletion:** `DELETE /api/me` permanently removes all user-owned data while preserving shared video caches.
@@ -60,7 +60,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 ### Backend (`backend/app`)
 - `main.py` — FastAPI app, lifecycle, CORS, static serving, health/version endpoints.
 - `auth.py`, `auth_routes.py` — Neon JWT verification, app tokens, PKCE mobile/extension auth, `DELETE /api/me`.
-- `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py`, `stats_routes.py`, `events.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages, canonical Time Reclaimed stats, live SSE sync hub.
+- `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py`, `stats_routes.py`, `events.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages, canonical Time Reclaimed stats (60 s per-user in-memory cache), live SSE sync hub.
 - `feed_discovery.py`, `feed_service.py`, `feed_routes.py` — RSS/YouTube channel discovery & stream engine.
 - `podcast_routes.py`, `podcast_queue.py`, `podcast_worker.py`, `podcast_script.py`, `rss_routes.py`, `scheduler.py`, `tts.py`, `storage.py`, `budget.py` — Podcasts, private feed XML, scheduler, TTS, storage, budget.
 - `admin_routes.py`, `admin_settings.py`, `usage.py`, `perf.py` — Role management, cost metering, pricing overrides, per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`), and in-memory HTTP/SQL performance telemetry (`X-Response-Time-Ms`, `X-SQL-Count`, DB ping probe, pool & RSS diagnostics).
@@ -68,7 +68,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - `models.py`, `schemas.py`, `migrations.py`, `database.py` — See [`database.md`](./database.md).
 
 ### Web & Chrome (`web/`)
-- `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/timeReclaimed.ts`, `src/styles.css`
+- `src/App.tsx`, `src/api.ts`, `src/events.ts`, `src/types.ts`, `src/auth.ts`, `src/i18n.tsx`, `src/timeReclaimed.ts`, `src/styles.css` — `App.tsx` uses non-blocking independent tab hydration, stale-while-revalidate `localStorage` caching for `links` and `projects` (cleared on sign-out), and `ArtisanProgress` (`useLibraryLoadingSteps`) while opening the library.
 - `src/components/` — `SignIn.tsx`, `AddSource.tsx`, `LinkList.tsx`, `LinkAnalysis.tsx`, `MediaViewer.tsx`, `ChatPanel.tsx`, `RssStreamPage.tsx`, `ProjectsPage.tsx`, `PodcastPage.tsx`, `MessagesPage.tsx`, `ProfilePage.tsx`, `AdminPage.tsx`, `PerformanceAdminPage.tsx`, `TextsAdminPage.tsx`, `SharedBriefPage.tsx`, `LegalPage.tsx`, `AboutModal.tsx`, `MicroDelight.tsx`, `TimeReclaimedBadge.tsx`, `InsightCardModal.tsx`.
 - `extension/src/` — `SidePanel.tsx`, `ItemView.tsx`, `background.ts`, `youtube.ts`, `auth.ts`, `session.ts`, `ext.css`.
 
