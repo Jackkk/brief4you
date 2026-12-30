@@ -232,14 +232,18 @@ struct Brief4youWidgetView: View {
 
                     // Latest podcast status line
                     HStack(spacing: 5) {
-                        Circle()
-                            .fill(palette.accentDot)
-                            .frame(width: 6, height: 6)
+                        let playing = s.isPlaying == true
+                        Image(systemName: playing ? "waveform" : "circle.fill")
+                            .font(.system(size: playing ? 9 : 6, weight: .bold))
+                            .foregroundStyle(playing ? palette.progressFill : palette.accentDot)
                         if let title = s.latestPodcastTitle, !title.isEmpty {
                             let dur = formatDuration(s.latestPodcastDurationSeconds)
-                            Text(dur.isEmpty ? title : "\(title) · \(dur)")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(palette.primaryText.opacity(0.86))
+                            let label = playing
+                                ? "Playing · \(title)"
+                                : (dur.isEmpty ? title : "\(title) · \(dur)")
+                            Text(label)
+                                .font(.caption2.weight(playing ? .semibold : .medium))
+                                .foregroundStyle(playing ? palette.progressFill : palette.primaryText.opacity(0.86))
                                 .lineLimit(1)
                         } else {
                             Text("Ready for your next brief")
@@ -266,15 +270,16 @@ struct Brief4youWidgetView: View {
             }
 
             // Bottom Tesla-style 4-button segmented rail
-            let playURL: String = {
-                if let id = s.latestPodcastID, !id.isEmpty,
-                   let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
-                    return "brief4you://play?id=\(encoded)"
-                }
-                return "brief4you://play-latest"
-            }()
+            let playing = s.isPlaying == true
             HStack(spacing: 0) {
-                railButton(icon: "play.fill", url: playURL, label: "Play latest podcast")
+                Button(intent: PlayPodcastIntent(podcastID: s.latestPodcastID)) {
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(playing ? palette.progressFill : palette.primaryText.opacity(0.88))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(playing ? "Pause podcast" : "Play latest podcast")
                 railDivider
                 railButton(icon: "plus", url: "brief4you://add", label: "Brief copied link")
                 railDivider
@@ -334,15 +339,16 @@ struct Brief4youWidgetView: View {
                 }
             }
 
-            let smallPlayURL: String = {
-                if let id = s.latestPodcastID, !id.isEmpty,
-                   let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
-                    return "brief4you://play?id=\(encoded)"
-                }
-                return "brief4you://play-latest"
-            }()
+            let playing = s.isPlaying == true
             HStack(spacing: 0) {
-                railButton(icon: "play.fill", url: smallPlayURL, label: "Play latest podcast")
+                Button(intent: PlayPodcastIntent(podcastID: s.latestPodcastID)) {
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(playing ? palette.progressFill : palette.primaryText.opacity(0.88))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(playing ? "Pause podcast" : "Play latest podcast")
                 railDivider
                 railButton(icon: "plus", url: "brief4you://add", label: "Brief copied link")
             }

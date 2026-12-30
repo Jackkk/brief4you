@@ -1,6 +1,7 @@
 import AVFoundation
 import MediaPlayer
 import Observation
+import WidgetKit
 
 /// Plays one podcast at a time from its file on the iPhone. Keeps playing when the screen is
 /// locked, and shows on the lock screen with play/pause and ±15 s buttons.
@@ -60,6 +61,8 @@ final class PodcastPlayer {
         isPlaying = false
         ticker?.cancel()
         updateNowPlaying()
+        WidgetSnapshot.setPlaying(false, podcastID: track?.id)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func togglePlayPause() {
@@ -89,6 +92,8 @@ final class PodcastPlayer {
         currentTime = 0
         duration = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        WidgetSnapshot.setPlaying(false)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func resume(_ player: AVAudioPlayer) {
@@ -97,6 +102,8 @@ final class PodcastPlayer {
         isPlaying = true
         startTicker()
         updateNowPlaying()
+        WidgetSnapshot.setPlaying(true, podcastID: track?.id)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func finished() {
@@ -104,6 +111,8 @@ final class PodcastPlayer {
         ticker?.cancel()
         currentTime = duration
         updateNowPlaying()
+        WidgetSnapshot.setPlaying(false, podcastID: track?.id)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func startTicker() {

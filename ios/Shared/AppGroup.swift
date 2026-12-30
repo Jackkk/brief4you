@@ -219,12 +219,21 @@ nonisolated struct WidgetSnapshot: Codable, Sendable {
     var latestPodcastID: String?
     var briefsTodayCount: Int
     var updatedAt: Date
+    var isPlaying: Bool? = false
 
     private static let key = "brief4you_widget_snapshot_v1"
 
     static func save(_ snapshot: WidgetSnapshot) {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         AppGroup.defaults.set(data, forKey: key)
+    }
+
+    static func setPlaying(_ playing: Bool, podcastID: String? = nil) {
+        var snap = load() ?? placeholder
+        snap.isPlaying = playing
+        if let podcastID { snap.latestPodcastID = podcastID }
+        snap.updatedAt = Date()
+        save(snap)
     }
 
     static func load() -> WidgetSnapshot? {

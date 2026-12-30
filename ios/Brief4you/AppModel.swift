@@ -41,6 +41,12 @@ final class AppModel {
 
     var isAdmin: Bool { me?.isAdmin ?? false }
 
+    init() {
+        BackgroundPlaybackBridge.playHandler = { [weak self] podcastID in
+            await self?.playFromWidgetInBackground(podcastID: podcastID)
+        }
+    }
+
     /// At launch: if a token is saved, load the profile; otherwise show the sign-in screen.
     func start() async {
         guard TokenStore.token != nil else {
@@ -163,6 +169,87 @@ final class AppModel {
             } else {
                 podcasts.play(target, player: player, self)
             }
+        }
+    }
+
+    /// Triggered by `PlayPodcastIntent` (`AudioPlaybackIntent`) directly from the Home Screen widget
+    /// without bringing the app UI to the foreground. Plays immediately if downloaded, or downloads
+    /// and starts playing in the background if not yet on the iPhone.
+    func playFromWidgetInBackground(podcastID: String?) async {
+        guard phase == .signedIn || TokenStore.token != nil else { return }
+        let targetID = podcastID ?? WidgetSnapshot.load()?.latestPodcastID
+
+        // If already loaded, toggle play/pause right away.
+        if let targetID, player.track?.id == targetID {
+            player.togglePlayPause()
+            return
+        }
+
+        // Fast path: MP3 already saved locally on this iPhone.
+        if let targetID, let file = PodcastFiles.localURL(for: targetID) {
+            let snapshot = WidgetSnapshot.load()
+            let title = podcasts.podcasts.first(where: { $0.id == targetID })?.title
+                ?? snapshot?.latestPodcastTitle
+                ?? L("Podcast")
+            player.play(
+                PodcastPlayer.Track(
+                    id: targetID,
+                    title: title,
+                    subtitle: L("Private Podcast"),
+                    fileURL: file
+                )
+            )
+            return
+        }
+
+        // Not downloaded yet: fetch metadata if needed, download MP3 silently, then play.
+        var resolvedID = targetID
+        var resolvedTitle = WidgetSnapshot.load()?.latestPodcastTitle ?? L("Podcast")
+        var resolvedExt = "mp3"
+
+        if let id = resolvedID, let pod = podcasts.podcasts.first(where: { $0.id == id }) {
+            resolvedTitle = pod.title
+            resolvedExt = pod.audio?.format ?? "mp3"
+        } else {
+            await podcasts.load(self, silent: true)
+            let chosen = resolvedID.flatMap { id in podcasts.podcasts.first(where: { $0.id == id && $0.status == .ready }) }
+                ?? podcasts.podcasts.first(where: { $0.status == .ready })
+            guard let chosen else { return }
+            resolvedID = chosen.id
+            resolvedTitle = chosen.title
+            resolvedExt = chosen.audio?.format ?? "mp3"
+        }
+
+        guard let finalID = resolvedID else { return }
+        if let cached = PodcastFiles.localURL(for: finalID) {
+            player.play(
+                PodcastPlayer.Track(
+                    id: finalID,
+                    title: resolvedTitle,
+                    subtitle: L("Private Podcast"),
+                    fileURL: cached
+                )
+            )
+            return
+        }
+
+        do {
+            let request = try LinksAPI.podcastAudioRequest(id: finalID)
+            let (tempFile, response) = try await FileDownload.run(request) { _ in }
+            defer { try? FileManager.default.removeItem(at: tempFile) }
+            guard (200...299).contains(response.statusCode) else { return }
+            let saved = try PodcastFiles.store(tempFile, id: finalID, title: resolvedTitle, fileExtension: resolvedExt)
+            podcasts.refreshSaved()
+            player.play(
+                PodcastPlayer.Track(
+                    id: finalID,
+                    title: resolvedTitle,
+                    subtitle: L("Private Podcast"),
+                    fileURL: saved
+                )
+            )
+        } catch {
+            // Silent failure in background intent — user can retry from the app.
         }
     }
 
