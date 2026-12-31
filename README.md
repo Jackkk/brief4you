@@ -618,7 +618,7 @@ What it does:
 Good to know:
 - Saving a new video or PDF starts a paid analysis (the daily limit applies), just like sharing it from the iPhone.
 - Admins can change the sentence shown after **Create podcast** and the link label on **Prompts → Chrome extension texts**.
-- The extension talks to `https://links-app-m5g7.onrender.com`. To try it against your own computer, build it with
+- The extension talks to `https://brief4you-1.onrender.com`. To try it against your own computer, build it with
   `VITE_EXTENSION_BACKEND=http://127.0.0.1:8000 npm run build:extension`.
 - Sign-in returns to `https://hfpfdchkdmadlckjlgebfddoongpblpp.chromiumapp.org/` (the ID fixed by the `key` in the manifest).
   If you publish on the Chrome Web Store, the ID changes: put the new address in `EXTENSION_REDIRECT_URIS` on Render.
@@ -667,7 +667,7 @@ On all active platforms (**Web**, **Chrome Extension**, and **iOS**), the user i
 
 To compare the three places:
 
-1. **What's deployed:** the *Server* line, or `curl https://links-app-m5g7.onrender.com/api/version` (`commit`).
+1. **What's deployed:** the *Server* line, or `curl https://brief4you-1.onrender.com/api/version` (`commit`).
 2. **What's on GitHub:** the latest commit on the `main` branch of `Jackkk/links-app`
    (or `git ls-remote personal main` on your computer).
 3. **What's on your computer:** `git rev-parse HEAD` in this folder. A locally running server shows the same commit,

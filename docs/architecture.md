@@ -1,6 +1,6 @@
 # Brief4you — System Architecture
 
-**Production API / Web App:** `https://links-app-m5g7.onrender.com`  
+**Production API / Web App:** `https://brief4you-1.onrender.com`  
 **Repository:** `Jackkk/brief4you` (monorepo: `backend/`, `web/` + `web/extension/`, `ios/`, planned `android/`)
 **Related:** [`product.md`](./product.md) · [`database.md`](./database.md) · [`design.md`](./design.md) · [`release-checklist.md`](./release-checklist.md)
 

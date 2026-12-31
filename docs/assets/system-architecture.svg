@@ -95,5 +95,5 @@
   <text x="55" y="798" class="group-label">KEY BOUNDARIES</text>
   <text x="55" y="829" class="node-copy">Video analyses are shared by video ID + language. Library links and PDFs are user-owned; PDF files and podcast audio remain private.</text>
   <text x="55" y="856" class="node-copy">Clients never access the database or provider keys directly. Video playback uses YouTube's official player, not downloaded streams.</text>
-  <text x="55" y="903" class="subtitle">Production API: links-app-m5g7.onrender.com · Web, iOS and Chrome share the same backend contract.</text>
+  <text x="55" y="903" class="subtitle">Production API: brief4you-1.onrender.com · Web, iOS and Chrome share the same backend contract.</text>
 </svg>

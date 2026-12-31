@@ -82,7 +82,7 @@ To avoid pill clutter above library content, separate **Actions & Search** from 
 | **Icons** | Rounded-cap stroke SVG (`1.75–2px`) | Same SVG icon set | Valid **SF Symbols** (never AI sparkle icons) |
 
 ### Tiered Micro-Delight & Sharing Surfaces
-- **Violet Artisan (`MicroDelight.tsx` / `Shared/MicroDelightViews.swift`):** Compact animated violet character matched to each stage (`digging`, `distilling`, `carving`, `writing`, `recording`, `assembling`). Never stack duplicate spinners beside the artisan card.
+- **Violet Artisan (`MicroDelight.tsx` / `Shared/MicroDelightViews.swift` / `extension/src/youtube.ts`):** Compact animated violet character matched to each stage (`digging`, `distilling`, `carving`, `writing`, `recording`, `assembling`). On YouTube watch pages, the **Make my Brief** pill sits directly on the title row right after `<h1>` in brand violet (`#5722B8`) with a miniature inline Violet Artisan performing subtle random idle moves (`wave`, `blink`, `tilt`, `hop`, `spark`, `glance`) and pausing when the tab is hidden. Never stack duplicate spinners beside the artisan card.
 - **Spark Bursts:** Subtle violet shimmer + small spark ring on routine brief completion; celebratory multi-color burst (+ success haptic on iOS) on completed podcasts, project syntheses, and Time Reclaimed milestones. Always disabled under `prefers-reduced-motion` / `accessibilityReduceMotion`.
 - **1-Tap Insight Card Studio:** Triggered dynamically from any `analysis.sections` item (future-proof for new prompts). Defaults to **Brand Violet + `16:9` (X)** with `1:1` (LinkedIn) and `4:5` (Mobile) layouts, 4 themes, editable text, and subtle footer **`Inspired by: <source> · Briefed with Brief4you`**.
 

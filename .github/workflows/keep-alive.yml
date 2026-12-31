@@ -11,4 +11,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping /health
-        run: curl -fsS --max-time 60 https://links-app-m5g7.onrender.com/health
+        run: curl -fsS --max-time 60 https://brief4you-1.onrender.com/health

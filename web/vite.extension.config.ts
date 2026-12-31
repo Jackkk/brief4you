@@ -8,7 +8,7 @@ import { buildCommit, extensionVersion } from "./build-info.ts";
 // as one classic script (EXT_PART=content), because Chrome can't load modules as content scripts.
 
 // The server the extension talks to. Override with VITE_EXTENSION_BACKEND=http://localhost:8000 to test locally.
-const backend = (process.env.VITE_EXTENSION_BACKEND || "https://links-app-m5g7.onrender.com").replace(/\/+$/, "");
+const backend = (process.env.VITE_EXTENSION_BACKEND || "https://brief4you-1.onrender.com").replace(/\/+$/, "");
 const contentPass = process.env.EXT_PART === "content";
 const storeBuild = process.env.EXT_STORE === "1";
 
