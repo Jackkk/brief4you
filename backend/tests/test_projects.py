@@ -228,8 +228,12 @@ def test_summary_error_keeps_previous_result(client, fake_ai):
     assert p["summary_status"] == "error" and "Could not reach Google Gemini" in p["summary_error"]
     assert p["summary"] == first and p["summary_outdated"] is False
     fake_ai.gemini_error = None
-    fake_ai.gemini_raw = '{"summary": ""}'
+    fake_ai.gemini_raw = "not json"
     assert "unexpected answer" in client.post(f"/api/projects/{a['id']}/summary").json()["summary_error"]
+    # Valid 200 response with empty summary succeeds cleanly without error.
+    fake_ai.gemini_raw = '{"summary": ""}'
+    ok = client.post(f"/api/projects/{a['id']}/summary").json()
+    assert ok["summary_status"] == "done" and ok["summary_error"] is None
 
 
 def test_summary_is_per_language_and_not_counted_in_daily_limit(client, fake_ai):

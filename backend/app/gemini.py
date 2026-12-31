@@ -235,19 +235,23 @@ def generate_sections(
 
 
 def parse_sections(raw: str, prompts: List[PromptSpec], language: str = "en") -> List[dict]:
+    if not (raw or "").strip():
+        return []
     try:
         items = json.loads(raw)["sections"]
-        answers = {int(item["prompt_id"]): str(item["content"]).strip() for item in items}
+        answers = {int(item["prompt_id"]): str(item.get("content") or "").strip() for item in items}
     except (ValueError, KeyError, TypeError):
         raise AnalysisError("Google Gemini returned an unexpected answer. Try Re-analyze.") from None
 
     # If the ids got mixed up but the count matches, fall back to the order of the answers.
     if not all(p.id in answers for p in prompts) and len(items) == len(prompts):
-        answers = {p.id: str(item.get("content", "")).strip() for p, item in zip(prompts, items)}
-    missing = [p.title for p in prompts if not answers.get(p.id)]
-    if missing:
-        raise AnalysisError(f"Google Gemini gave no answer for: {', '.join(missing)}. Try Re-analyze.")
-    return [{"prompt_id": p.id, "title": localize_section_title(p.title, language), "content": answers[p.id]} for p in prompts]
+        answers = {p.id: str(item.get("content") or "").strip() for p, item in zip(prompts, items)}
+    # Empty or omitted answers are allowed (e.g. when a prompt instructs the model to skip if not applicable).
+    return [
+        {"prompt_id": p.id, "title": localize_section_title(p.title, language), "content": answers[p.id]}
+        for p in prompts
+        if answers.get(p.id)
+    ]
 
 
 # ---------- PDF documents ----------
@@ -350,6 +354,8 @@ def translate_sections(sections: List[dict], target_language: str) -> List[dict]
         f"Sections to translate:\n{payload}"
     )
     raw = _ask(request, system_instruction=TRANSLATE_SYSTEM_INSTRUCTION, schema=TRANSLATE_SCHEMA)
+    if not (raw or "").strip():
+        return []
     try:
         items = json.loads(raw)["sections"]
         by_id = {int(item["prompt_id"]): item for item in items}
@@ -362,15 +368,16 @@ def translate_sections(sections: List[dict], target_language: str) -> List[dict]
         translated = by_id.get(pid)
         if translated is None and idx < len(items):
             translated = items[idx]
-        if not translated or not str(translated.get("content", "")).strip():
-            raise AnalysisError("Google Gemini returned an incomplete translation. Try again.")
-        raw_title = str(translated.get("title") or src.get("title") or "").strip()
+        content = str((translated or {}).get("content") or "").strip()
+        if not content:
+            continue
+        raw_title = str((translated or {}).get("title") or src.get("title") or "").strip()
         out.append({
             "prompt_id": pid,
             "title": localize_section_title(src.get("title", ""), target_language)
             if localize_section_title(src.get("title", ""), target_language) != src.get("title", "")
             else raw_title,
-            "content": str(translated["content"]).strip(),
+            "content": content,
         })
     return out
 
@@ -422,10 +429,10 @@ def generate_project_summary(project_name: str, items: List[ProjectItem], langua
     """Returns (Markdown summary, input_truncated). Raises AnalysisError."""
     request, truncated = build_project_request(project_name, items, language)
     raw = _ask(request, system_instruction=PROJECT_SYSTEM_INSTRUCTION, schema=PROJECT_SCHEMA)
+    if not (raw or "").strip():
+        return "", truncated
     try:
-        summary = str(json.loads(raw)["summary"]).strip()
+        summary = str(json.loads(raw).get("summary") or "").strip()
     except (ValueError, KeyError, TypeError):
-        summary = ""
-    if not summary:
-        raise AnalysisError("Google Gemini returned an unexpected answer. Try again.")
+        raise AnalysisError("Google Gemini returned an unexpected answer. Try again.") from None
     return summary, truncated

@@ -1,8 +1,6 @@
-import { ApiError, chaptersApi, documentsApi, linksApi, podcastQueueApi } from "../../src/api";
-import type { Chapters, Link } from "../../src/types";
-import { signIn } from "./auth";
+import { ApiError, documentsApi, linksApi, podcastQueueApi } from "../../src/api";
+import type { Link } from "../../src/types";
 import {
-  analyse,
   analyseIfNeeded,
   canonicalUrlKey,
   clearPending,
@@ -40,80 +38,12 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   void addFromAnywhere(info.linkUrl, tab?.id);
 });
 
-// Broadcast auth changes (sign-in / sign-out from anywhere) to open YouTube tabs.
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !("brief4youToken" in changes)) return;
-  const signedIn = typeof changes.brief4youToken.newValue === "string";
-  void broadcastToYouTube({ type: "brief4you:auth-changed", signedIn });
-});
-
-async function broadcastToYouTube(message: ExtMessage) {
-  const tabs = await chrome.tabs.query({ url: ["https://www.youtube.com/*", "https://m.youtube.com/*"] }).catch(() => []);
-  for (const tab of tabs) {
-    if (tab.id !== undefined) {
-      void chrome.tabs.sendMessage(tab.id, message).catch(() => undefined);
-    }
-  }
-}
-
-async function fetchChaptersSafe(link: Link): Promise<Chapters | null> {
-  if (link.source_type !== "youtube" && !link.video_id) return null;
-  return chaptersApi.get(link.id).catch(() => null);
-}
-
 chrome.runtime.onMessage.addListener((message: ExtMessage, sender, reply: (r: AddReply) => void) => {
   if (message.type === "brief4you:add") {
     const tabId = sender.tab?.id;
-    if (message.openPanel && tabId !== undefined) {
-      chrome.sidePanel.open({ tabId }).catch(() => undefined); // works with the click's gesture
-    }
+    if (tabId !== undefined) chrome.sidePanel.open({ tabId }).catch(() => undefined); // works with the click's gesture
     addFromAnywhere(message.url, tabId, message.projectIds, message.inQueue).then(reply);
     return true; // answers later
-  }
-  if (message.type === "brief4you:reanalyze") {
-    void (async () => {
-      await ready;
-      if (!isSignedIn()) return reply({ ok: false, signedOut: true, error: text("notifySignInText") });
-      try {
-        const updated = await analyse(message.linkId);
-        const chapters = await fetchChaptersSafe(updated);
-        const linkWebUrl = webAppUrl(`link=${updated.id}`);
-        const savedMessage: ExtMessage = {
-          type: "brief4you:saved",
-          linkId: updated.id,
-          url: message.url,
-          link: updated,
-          chapters,
-          webUrl: linkWebUrl,
-        };
-        void chrome.runtime.sendMessage(savedMessage).catch(() => undefined);
-        void broadcastToYouTube(savedMessage);
-        reply({ ok: true, saved: true, linkId: updated.id, link: updated, chapters, webUrl: linkWebUrl });
-      } catch (err) {
-        reply({ ok: false, error: errorText(err) });
-      }
-    })();
-    return true;
-  }
-  if (message.type === "brief4you:open-panel") {
-    const tabId = sender.tab?.id;
-    if (tabId !== undefined) {
-      chrome.sidePanel.open({ tabId }).catch(() => undefined);
-    }
-    reply({ ok: true });
-    return false;
-  }
-  if (message.type === "brief4you:sign-in") {
-    void (async () => {
-      await ready;
-      try {
-        await signIn();
-        reply({ ok: true });
-      } catch (err) {
-        reply({ ok: false, error: errorText(err) });
-      }
-    })();
-    return true;
   }
   if (message.type === "brief4you:pending-update") {
     void upsertPending(message.url, { projectIds: message.projectIds, inQueue: message.inQueue }).then(() =>
@@ -126,15 +56,7 @@ chrome.runtime.onMessage.addListener((message: ExtMessage, sender, reply: (r: Ad
       await ready;
       if (!isSignedIn()) return reply({ ok: true, saved: false, signedOut: true });
       const link = await linksApi.lookup(message.url).catch(() => null);
-      const chapters = link ? await fetchChaptersSafe(link) : null;
-      reply({
-        ok: true,
-        saved: !!link,
-        linkId: link?.id,
-        link: link ?? undefined,
-        chapters,
-        webUrl: link ? webAppUrl(`link=${link.id}`) : undefined,
-      });
+      reply({ ok: true, saved: !!link, linkId: link?.id });
     })();
     return true;
   }
@@ -194,19 +116,9 @@ async function addFromAnywhere(
       notify(text("notifySavedTitle"), finalLink.analysis_status === "error"
         ? text("notifySavedWithError", name)
         : text("notifySavedText", name), finalLink.id);
-      const linkWebUrl = webAppUrl(`link=${finalLink.id}`);
-      const chapters = await fetchChaptersSafe(finalLink);
-      const savedMessage: ExtMessage = {
-        type: "brief4you:saved",
-        linkId: finalLink.id,
-        url,
-        link: finalLink,
-        chapters,
-        webUrl: linkWebUrl,
-      };
-      void chrome.runtime.sendMessage(savedMessage).catch(() => undefined); // the side panel may be closed
-      void broadcastToYouTube(savedMessage);
-      return { ok: true, saved: true, linkId: finalLink.id, link: finalLink, chapters, webUrl: linkWebUrl };
+      void chrome.runtime.sendMessage({ type: "brief4you:saved", linkId: finalLink.id, url } satisfies ExtMessage)
+        .catch(() => undefined); // the side panel may be closed
+      return { ok: true, saved: true, linkId: finalLink.id };
     } catch (err) {
       await clearPending(url);
       await badge(tabId, "!", "#cf222e");

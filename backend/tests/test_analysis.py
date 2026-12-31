@@ -169,8 +169,18 @@ def test_gemini_does_not_retry_permanent_errors(monkeypatch):
 def test_gemini_bad_or_incomplete_json(client, fake_ai):
     fake_ai.gemini_raw = "not json"
     assert "unexpected answer" in create(client, url=YT).json()["analysis_error"]
+
+    # Valid 200 responses with empty or missing prompt answers succeed without an error.
     fake_ai.gemini_raw = '{"sections": [{"prompt_id": 999, "content": "x"}]}'
-    assert "no answer for" in create(client, url=YT).json()["analysis_error"]
+    link = create(client, url=YT).json()
+    assert link["analysis_status"] == "done"
+    assert link["analysis_error"] is None
+
+    fake_ai.gemini_raw = ""
+    link_empty = create(client, url="https://www.youtube.com/watch?v=9bZkp7q19f0").json()
+    assert link_empty["analysis_status"] == "done"
+    assert link_empty["analysis_error"] is None
+    assert link_empty["analysis"]["sections"] == []
 
 
 def test_missing_keys(client, fake_ai, monkeypatch):

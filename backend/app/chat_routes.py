@@ -174,11 +174,6 @@ def generate_chat_reply(
         ) from None
 
     reply = (response.text or "").strip()
-    if not reply:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="The AI model returned an empty answer.",
-        )
     meta = response.usage_metadata
     in_tok = int(getattr(meta, "prompt_token_count", 0) or (len(context) + len(user_message)) // 4)
     out_tok = int(getattr(meta, "candidates_token_count", 0) or len(reply) // 4)
