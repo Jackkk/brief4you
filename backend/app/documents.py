@@ -22,7 +22,7 @@ from .config import (get_gemini_api_key, get_gemini_model, get_pdf_max_pages,
                      get_pdf_scan_max_bytes, get_pdf_scan_max_pages)
 from .errors import AnalysisError
 from .models import STANDARD, AnalysisRun, Document, DocumentAnalysis, Link, Project, User, utcnow
-from .pdf_extract import PdfError, extract
+from .pdf_extract import PdfError, extract, pages_to_markdown
 from .podcast_messages import ApiError, message
 from .schemas import MAX_TITLE_LENGTH
 
@@ -91,11 +91,15 @@ def import_pdf(db: Session, user: User, data: bytes, filename: Optional[str], ti
     try:
         link = Link(kind="pdf", user_id=user.id, title=_title(title, extraction.title, name), language=lang)
         link.url = source_url or "/api/links/0/document"
+        initial_md = extraction.markdown or None
+        initial_words = len((initial_md or extraction.text).split()) if (initial_md or extraction.text) else 0
         link.document = Document(
             user_id=user.id, filename=name, source_url=source_url, storage_key=key, size_bytes=len(data),
             sha256=digest, page_count=extraction.page_count, pages_read=extraction.pages_read,
             pages_without_text=extraction.pages_without_text, text=extraction.text,
-            text_chars=len(extraction.text), text_truncated=extraction.text_truncated,
+            text_chars=len(extraction.text), word_count=initial_words,
+            markdown_text=None if extraction.has_images else initial_md,
+            has_images=extraction.has_images, text_truncated=extraction.text_truncated,
         )
         db.add(link)
         db.flush()
@@ -213,6 +217,38 @@ def analyze_document(db: Session, link: Link, user: User) -> None:
         )
         logger.info("Analysed PDF link %s (%s, mode %s, %d pages) in %.1fs",
                     link.id, language, mode, doc.page_count, time.monotonic() - started)
+
+        # Ensure rich Markdown transcript is saved for PDFs (including OCR/descriptions for embedded images).
+        if not doc.markdown_text:
+            if doc.has_images or mode == "pages":
+                max_pages, max_bytes = get_pdf_scan_max_pages(), get_pdf_scan_max_bytes()
+                if max_pages > 0 and max_bytes > 0 and doc.page_count <= max_pages and doc.size_bytes <= max_bytes:
+                    if pdf_bytes is None:
+                        store = storage.get_storage()
+                        if store is not None:
+                            try:
+                                pdf_bytes = store.get(doc.storage_key)
+                            except Exception:  # noqa: BLE001 - best-effort Markdown transcription
+                                pdf_bytes = None
+                    if pdf_bytes is not None:
+                        try:
+                            md = gemini.transcribe_pdf_to_markdown(pdf_bytes, link.title, doc.page_count)
+                            if md:
+                                doc.markdown_text = md
+                                doc.word_count = len(md.split())
+                                in_tok_m, out_tok_m = gemini.pop_last_usage(len(pdf_bytes) // 8, len(md))
+                                usage.record_usage(
+                                    db, user_id=user.id, feature="pdf_markdown", provider="gemini_llm",
+                                    model=get_gemini_model(), units_in=in_tok_m, units_out=out_tok_m,
+                                    volume_items=1, volume_pages=doc.page_count,
+                                )
+                        except Exception:  # noqa: BLE001 - never fail the analysis if MD transcription fails
+                            logger.warning("PDF Markdown transcription skipped for link %s", link.id)
+            else:
+                md = pages_to_markdown(doc.text.split("\f"))
+                if md:
+                    doc.markdown_text = md
+                    doc.word_count = len(md.split())
     except AnalysisError as exc:
         error = str(exc)
     except Exception:  # unexpected bug: keep the document, report a generic error

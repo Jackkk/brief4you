@@ -31,6 +31,18 @@ export interface Link {
   thumbnail_url?: string | null; // https image on YouTube's thumbnail servers
   duration_seconds?: number | null;
   embeddable?: boolean | null; // false: YouTube refuses the embedded player (open on YouTube instead)
+  source_word_count?: number | null; // cleaned word count for web pages / PDFs
+}
+
+export interface SourceTextResponse {
+  kind: "web" | "pdf";
+  title: string;
+  url?: string;
+  filename?: string;
+  format: "text" | "markdown";
+  has_images?: boolean;
+  word_count: number;
+  content: string;
 }
 
 export type LibraryView = "list" | "thumbnails" | "gallery";

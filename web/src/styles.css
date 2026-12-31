@@ -4348,3 +4348,115 @@ button.secondary.queue-on { background: #f3eeff; border-color: var(--accent); co
   align-items: center;
   gap: 8px;
 }
+
+/* ---------- Reclaimed time pill inside analysis, Sad Artisan & Source Text modal ---------- */
+.reclaimed-brief-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--violet-soft, #f3eeff);
+  border: 1px solid var(--violet-border, #ddd6fe);
+  color: var(--accent-ink, #3b1385);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.sad-artisan-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg-canvas, #f6f7f9);
+  border: 1px solid var(--border-default, #e4e6ec);
+  color: var(--text-primary, #111318);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.sad-artisan-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sad-artisan-copy strong {
+  font-size: 0.86rem;
+  color: var(--accent-ink, #3b1385);
+}
+.sad-artisan-head {
+  transform-origin: 29px 32px;
+  animation: sad-artisan-droop 3.8s ease-in-out infinite;
+}
+@keyframes sad-artisan-droop {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(1.2px) rotate(-3deg); }
+}
+
+.source-text-modal {
+  max-width: 760px;
+  width: min(760px, 94vw);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px;
+}
+.source-text-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-default, #e4e6ec);
+}
+.source-text-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.source-text-head p {
+  margin: 2px 0 0;
+}
+.source-text-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.source-text-body {
+  flex: 1;
+  overflow-y: auto;
+  padding-top: 14px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.source-text-plain p {
+  margin: 0 0 12px;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-card {
+  background: var(--bg-surface, #ffffff);
+  color: var(--text-primary, #111318);
+  border: 1px solid var(--border-default, #e4e6ec);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sad-artisan-head {
+    animation: none;
+  }
+}

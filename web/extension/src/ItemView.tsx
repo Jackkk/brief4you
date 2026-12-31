@@ -423,9 +423,8 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
   }
 
   // Document not yet saved in Brief4you: show "Analyze this <video/PDF>", processing message,
-  // project + podcast queue assignment (even before analysis/chapters), and link to Brief4you.
+  // and project + podcast queue assignment (even before analysis/chapters).
   if (phase === "unregistered" || phase === "saving" || !link) {
-    const openTarget = webAppUrl("page=links");
     return (
       <section className="ext-analyze-card">
         <div className="ext-page-eyebrow">
@@ -459,10 +458,6 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
           onToggleQueue={togglePendingQueue}
           onError={(err) => setFailure(errorText(err))}
         />
-
-        <a className="ext-go-brief4you" href={openTarget} target="_blank" rel="noreferrer">
-          {lang === "fr" ? "Aller sur Brief4you ↗" : "Go to Brief4you ↗"}
-        </a>
       </section>
     );
   }
@@ -552,10 +547,6 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
           onReanalyze={() => void analyse(link)}
         />
       )}
-
-      <a className="ext-go-brief4you" href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">
-        {lang === "fr" ? "Aller sur Brief4you ↗" : "Go to Brief4you ↗"}
-      </a>
     </>
   );
 }

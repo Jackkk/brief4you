@@ -314,8 +314,87 @@ export function SparkBurst({
           "--rot": `${angle}deg`,
           "--delay": `${(i % 4) * 28}ms`,
         } as CSSProperties;
-        return <i key={i} className={`spark-particle ${colorClass} ${shapeClass}`} style={style} />;
+        return (
+        <i key={i} className={`spark-particle ${colorClass} ${shapeClass}`} style={style} />
+      );
       })}
+    </span>
+  );
+}
+
+/** Detect friendly non-suitable web page errors (login walls, blocked reading, empty/short pages). */
+export function isUnreadablePageError(message?: string | null): "login" | "empty" | null {
+  if (!message) return null;
+  const lower = message.toLowerCase();
+  if (
+    lower.includes("requires login") ||
+    lower.includes("blocks automated reading") ||
+    lower.includes("url_requires_login") ||
+    lower.includes("demande une connexion") ||
+    lower.includes("bloque la lecture")
+  ) {
+    return "login";
+  }
+  if (
+    lower.includes("not enough readable text") ||
+    lower.includes("does not look like a readable") ||
+    lower.includes("no_content") ||
+    lower.includes("no readable text") ||
+    lower.includes("pas assez de texte")
+  ) {
+    return "empty";
+  }
+  return null;
+}
+
+export function friendlyUnreadableMessage(kind: "login" | "empty", lang: "en" | "fr"): string {
+  if (kind === "login") {
+    return lang === "fr"
+      ? "Oups… cette page demande une connexion ou bloque la lecture automatique, nous n’avons donc pas pu lire son texte."
+      : "Oops… this page requires login or blocks automated reading, so we couldn’t read its text.";
+  }
+  return lang === "fr"
+    ? "Oups… cette page ne semble pas contenir de texte pertinent à analyser."
+    : "Oops… this page doesn’t seem to contain text relevant for analysis.";
+}
+
+/** Small sympathetic violet artisan shown when a web page can't be read or has no relevant text. */
+export function SadArtisan({ size = 40 }: { size?: number }) {
+  return (
+    <span
+      className="violet-artisan sad-artisan"
+      style={{ width: size, height: size, flexShrink: 0 }}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 64 64" width={size} height={size} fill="none">
+        <circle cx="32" cy="34" r="24" className="artisan-halo" />
+        <ellipse cx="32" cy="54" rx="14" ry="3" className="artisan-shadow" />
+        <g className="sad-artisan-body">
+          <rect x="21" y="35" width="16" height="15" rx="7" className="artisan-primary" />
+          <ellipse cx="25" cy="51.5" rx="3.4" ry="2.1" className="artisan-ink" />
+          <ellipse cx="33" cy="51.5" rx="3.4" ry="2.1" className="artisan-ink" />
+          <g className="sad-artisan-head">
+            <circle cx="29" cy="25" r="9.5" className="artisan-primary" />
+            <path d="M23 21c2.2-2 7.5-2.4 10.5-0.4" className="artisan-highlight-stroke" strokeWidth="2" strokeLinecap="round" />
+            {/* Worried brows */}
+            <path d="M24.2 22.8l3.2-1.1" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+            <path d="M33.8 22.8l-3.2-1.1" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity="0.85" />
+            {/* Eyes */}
+            <circle cx="26.8" cy="25.8" r="1.4" fill="#FFFFFF" />
+            <circle cx="31.8" cy="25.8" r="1.4" fill="#FFFFFF" />
+            {/* Little tear drop */}
+            <path d="M34.2 27.6c0.8 1.2 1.2 2 1.2 2.6a1.2 1.2 0 1 1-2.4 0c0-0.6 0.4-1.4 1.2-2.6Z" fill="#93C5FD" />
+            {/* Sad mouth */}
+            <path d="M26.6 30.2c1.4-1.4 3.8-1.4 5.2 0" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+          </g>
+        </g>
+        {/* Small blank page icon next to the artisan */}
+        <g opacity="0.72">
+          <rect x="42" y="34" width="12" height="15" rx="2" className="artisan-lavender" />
+          <line x1="45" y1="39" x2="51" y2="39" className="artisan-ink-stroke" strokeWidth="1.3" strokeLinecap="round" opacity="0.4" />
+          <line x1="45" y1="43" x2="49.5" y2="43" className="artisan-ink-stroke" strokeWidth="1.3" strokeLinecap="round" opacity="0.4" />
+        </g>
+      </svg>
     </span>
   );
 }

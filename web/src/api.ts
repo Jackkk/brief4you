@@ -4,7 +4,7 @@ import type {
   AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastLanguage, PodcastOptions, PodcastPrompt, PodcastProvider,
   PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse,
   UiTextChangeInput, UiTextHistoryItem, UiTextListResponse, UiTextSaveResponse, VoiceEntry,
-  VoiceOption,
+  SourceTextResponse, VoiceOption,
 } from "./types";
 import type { Language } from "./i18n";
 
@@ -148,6 +148,8 @@ export const linksApi = {
   /** Puts the link in exactly these projects. */
   setProjects: (id: number, projectIds: number[]) =>
     request<Link>(`/api/links/${id}/projects`, { method: "PUT", body: JSON.stringify({ project_ids: projectIds }) }),
+  /** Cleaned web article text or PDF Markdown transcription (not available for videos). */
+  sourceText: (id: number) => request<SourceTextResponse>(`/api/links/${id}/source-text`),
 };
 
 /** PDF documents: imported once, then used like any other library item (projects, summaries, podcasts). */

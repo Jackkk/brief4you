@@ -14,11 +14,11 @@
 ## 2. Domains & Tables
 
 - **Identity & Auth:** `users`, `api_tokens` (SHA-256 hashes, 365d lifetime), `mobile_auth_codes` (one-time PKCE codes, 5m TTL).
-- **Library & Projects:** `links` (YouTube / PDF / Web), `documents` (owner-only PDF object key & extracted text), `document_analyses` (per-`(document_id, language, prompt_set)` private analyses and translations, with `origin` `"analysis" | "translation"`), `projects` (with optional `language`, NULL = inherit owner's profile language), `project_links` (many-to-many), `shared_briefs` (unlisted `/s/<slug>` video/web shares).
+- **Library & Projects:** `links` (YouTube / PDF / Web), `documents` (owner-only PDF object key, extracted text, `markdown_text` including embedded-image OCR/descriptions, `has_images`, `word_count`), `document_analyses` (per-`(document_id, language, prompt_set)` private analyses and translations, with `origin` `"analysis" | "translation"`), `projects` (with optional `language`, NULL = inherit owner's profile language), `project_links` (many-to-many), `shared_briefs` (unlisted `/s/<slug>` video/web shares).
 - **Users:** `users` includes `language`, `preferred_languages` (JSON ordered list of quick-access language codes), `platforms` (JSON list of selected mobile/desktop browser platforms), and `onboarding_completed_at` (NULL triggers the single-screen first-login onboarding).
 - **Language Demand:** `language_demand` stores anonymous daily aggregated counters keyed by `(day, platform, lang_code)` with no user ID or IP stored.
 - **RSS:** `rss_posts` includes `analysis_language` so cached post summaries stay matched to the requested language.
-- **Shared Video & Web Cache:** `video_transcripts`, `video_meta`, `video_analyses`, `video_chapters`, `web_articles`, `web_analyses`.
+- **Shared Video & Web Cache:** `video_transcripts` (shared YouTube transcripts, used to ground video chat without exposing a user-facing button), `video_meta`, `video_analyses`, `video_chapters`, `web_articles` (cleaned article text + `word_count`, menus/nav/ads stripped), `web_analyses`.
 - **Feeds & Inbox:** `rss_feeds`, `rss_feed_projects`, `rss_posts` (*new posts only* engine, per-plan retention), `user_messages` (unread notifications for scheduled podcasts & alerts).
 - **Podcasts & Cost Control:** `podcast_queue_items`, `podcasts`, `podcast_chunks` (private S3/R2 object keys), `podcast_schedules` (local IANA timezone), `usage_events` (Gemini / TranscriptAPI / Fish metering).
 - **Prompts & Config:** `prompts`, `app_meta`.

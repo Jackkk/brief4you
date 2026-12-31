@@ -43,6 +43,7 @@ class Extraction:
     pages: List[str] = field(default_factory=list)  # text of each page read ("" for an image page)
     title: Optional[str] = None  # from the PDF's own metadata
     text_truncated: bool = False
+    has_images: bool = False
 
     @property
     def pages_read(self) -> int:
@@ -55,6 +56,33 @@ class Extraction:
     @property
     def text(self) -> str:
         return "\f".join(self.pages)  # \f separates the pages
+
+    @property
+    def markdown(self) -> str:
+        """Simple structured Markdown built from extracted page text (free fallback for text-only PDFs)."""
+        blocks: List[str] = []
+        multi = len(self.pages) > 1
+        for i, page in enumerate(self.pages, start=1):
+            cleaned = (page or "").strip()
+            if not cleaned:
+                continue
+            if multi:
+                blocks.append(f"## Page {i}\n\n{cleaned}")
+            else:
+                blocks.append(cleaned)
+        return "\n\n---\n\n".join(blocks).strip()
+
+
+def pages_to_markdown(pages: List[str]) -> str:
+    """Convert `\f`-separated extracted PDF page strings into clean Markdown."""
+    blocks: List[str] = []
+    multi = len(pages) > 1
+    for i, page in enumerate(pages, start=1):
+        cleaned = (page or "").strip()
+        if not cleaned:
+            continue
+        blocks.append(f"## Page {i}\n\n{cleaned}" if multi else cleaned)
+    return "\n\n---\n\n".join(blocks).strip()
 
 
 def clean_text(value: str) -> str:
@@ -83,7 +111,7 @@ def extract(data: bytes, max_pages: int, timeout: int = TIMEOUT_SECONDS) -> Extr
         # A process killed by its limits (memory, CPU) returns no JSON.
         raise PdfError(out.get("error") or "pdf_too_complex")
     return Extraction(page_count=out["page_count"], pages=out["pages"], title=out.get("title"),
-                      text_truncated=out["text_truncated"])
+                      text_truncated=out["text_truncated"], has_images=bool(out.get("has_images")))
 
 
 # ---------- Run as a separate process ----------
@@ -139,10 +167,18 @@ def _read(data: bytes, max_pages: int) -> dict:
 
     pages: List[str] = []
     total = 0
+    has_images = False
     truncated = page_count > max_pages
     for index in range(min(page_count, max_pages)):
+        page = reader.pages[index]
+        if not has_images:
+            try:
+                if getattr(page, "images", None) and len(page.images) > 0:
+                    has_images = True
+            except Exception:  # noqa: BLE001 - image inspection is best-effort only
+                pass
         try:
-            text = clean_text(reader.pages[index].extract_text() or "")
+            text = clean_text(page.extract_text() or "")
         except MemoryError:
             raise
         except Exception:  # noqa: BLE001 - one unreadable page counts as a page without text
@@ -154,7 +190,8 @@ def _read(data: bytes, max_pages: int) -> dict:
             break
         pages.append(text)
         total += len(text)
-    return {"ok": True, "page_count": page_count, "pages": pages, "title": title, "text_truncated": truncated}
+    return {"ok": True, "page_count": page_count, "pages": pages, "title": title, "text_truncated": truncated,
+            "has_images": has_images}
 
 
 def _main() -> None:

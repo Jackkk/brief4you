@@ -224,7 +224,7 @@ def get_web_analysis(db: Session, url: str, language: str) -> Optional[WebAnalys
 
 
 def attach_web_analyses(db: Session, links, user_language: str = "en") -> None:
-    """Populate in-memory `web_analysis_row` on ordinary web links in a single query."""
+    """Populate in-memory `web_analysis_row` and cleaned `web_word_count` on ordinary web links."""
     web_links = [l for l in links if l.kind != "pdf" and not l.video_id]
     if not web_links:
         return
@@ -237,10 +237,15 @@ def attach_web_analyses(db: Session, links, user_language: str = "en") -> None:
     by_hash = {}
     for r in rows:
         by_hash.setdefault(r.url_hash, r)
+    art_rows = db.execute(
+        select(WebArticle.url_hash, WebArticle.word_count).where(WebArticle.url_hash.in_(hashes))
+    ).all()
+    word_by_hash = {h: wc for h, wc in art_rows if wc is not None}
     for l in web_links:
         h = article.url_hash(l.url)
         preferred = l.language or user_language
         l.web_analysis_row = by_key.get((h, preferred)) or by_key.get((h, user_language)) or by_hash.get(h)
+        l.web_word_count = word_by_hash.get(h)
 
 
 def resolve_link_analysis(db: Session, link: Link, target_language: str) -> Optional[dict]:
@@ -475,20 +480,28 @@ def ensure_web_analysis(db: Session, link: Link, user: User, force: bool = False
         if saved_art is None or force:
             extracted = article.fetch_article(link.url)
             if saved_art is None:
-                saved_art = WebArticle(url_hash=uhash, url=link.url, title=extracted.title, text=extracted.text)
+                saved_art = WebArticle(
+                    url_hash=uhash, url=link.url, title=extracted.title,
+                    text=extracted.text, word_count=extracted.word_count,
+                )
                 db.add(saved_art)
             else:
                 saved_art.title = extracted.title
                 saved_art.text = extracted.text
+                saved_art.word_count = extracted.word_count
                 saved_art.fetched_at = utcnow()
             try:
                 db.commit()
             except IntegrityError:
                 db.rollback()
                 saved_art = db.scalar(select(WebArticle).where(WebArticle.url_hash == uhash))
-            art_title, art_text = extracted.title, extracted.text
+            art_title, art_text, art_words = extracted.title, extracted.text, extracted.word_count
         else:
             art_title, art_text = saved_art.title, saved_art.text
+            art_words = saved_art.word_count if saved_art.word_count is not None else article.count_words(saved_art.text)
+            if saved_art.word_count is None:
+                saved_art.word_count = art_words
+        link.web_word_count = art_words
 
         if not link.title and art_title:
             link.title = art_title.strip()[:MAX_TITLE_LENGTH] or None

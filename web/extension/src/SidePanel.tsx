@@ -157,12 +157,21 @@ export default function SidePanel() {
   return (
     <div className="ext">
       <header className="ext-header ext-header-minimal">
-        <img
-          className="ext-brand-wordmark"
-          src="logo-wordmark-violet.png"
-          alt="Brief4you"
-          height={26}
-        />
+        <a
+          className="ext-brand-link"
+          href={webAppUrl()}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Brief4you"
+          data-tip={lang === "fr" ? "Ouvrir Brief4you dans un nouvel onglet" : "Open Brief4you in a new tab"}
+        >
+          <img
+            className="ext-brand-wordmark"
+            src="logo-wordmark-violet.png"
+            alt="Brief4you"
+            height={26}
+          />
+        </a>
       </header>
 
       {!signedIn ? (
@@ -430,9 +439,6 @@ function Page({ tab, ...props }: PageProps) {
                 onToggleQueue={() => setWebInQueue((v) => !v)}
                 onError={(err) => setWebError(errorText(err))}
               />
-              <a className="ext-go-brief4you" href={webAppUrl("page=links")} target="_blank" rel="noreferrer">
-                {lang === "fr" ? "Aller sur Brief4you ↗" : "Go to Brief4you ↗"}
-              </a>
             </>
           )}
           {webError && <p className="error small-text" role="alert">{webError}</p>}

@@ -19,12 +19,25 @@ export interface TimeReclaimedSummary {
 }
 
 const READ_WPM = 220;
+const SPOKEN_WPM = 150;
 const PDF_CHARS_PER_MIN = 1200;
 const PDF_MIN_PER_PAGE = 2;
 const DEFAULT_VIDEO_SECONDS = 12 * 60;
 const DEFAULT_WEB_SECONDS = 6 * 60;
 const MIN_DISPLAY_SECONDS = 5 * 60;
+const MIN_BRIEF_SAVED_SECONDS = 2 * 60;
+const MIN_BRIEF_SAVED_PCT = 40;
 const MILESTONE_HOURS = [1, 5, 10, 25, 50, 100];
+
+export interface BriefReclaimStats {
+  originalWords: number | null;
+  analysisWords: number;
+  originalSeconds: number;
+  analysisSeconds: number;
+  savedSeconds: number;
+  savedPct: number;
+  isVideo: boolean;
+}
 
 export function countWords(text: string): number {
   const trimmed = text.trim();
@@ -48,6 +61,9 @@ export function estimateOriginalSeconds(link: Link): number {
       ? link.duration_seconds
       : DEFAULT_VIDEO_SECONDS;
   }
+  if (link.source_word_count && link.source_word_count > 0) {
+    return Math.max(60, Math.round((link.source_word_count / READ_WPM) * 60));
+  }
   if (link.source_type === "pdf" && link.document) {
     if (link.document.text_chars > 0) {
       const mins = Math.round(link.document.text_chars / PDF_CHARS_PER_MIN);
@@ -57,6 +73,46 @@ export function estimateOriginalSeconds(link: Link): number {
     return Math.min(pages * PDF_MIN_PER_PAGE, 180) * 60;
   }
   return DEFAULT_WEB_SECONDS;
+}
+
+/**
+ * Per-brief Time Reclaimed stats shown at the top of an analysis ONLY when the saving is genuinely strong
+ * (at least 2 minutes saved AND at least 40% shorter than the cleaned original).
+ */
+export function computeBriefReclaimStats(link: Link): BriefReclaimStats | null {
+  if (link.analysis_status !== "done" || !link.analysis?.sections?.length) return null;
+  const isVideo = link.source_type === "youtube";
+  const hasRealOriginal = isVideo
+    ? Boolean(link.duration_seconds && link.duration_seconds > 0)
+    : Boolean(link.source_word_count && link.source_word_count > 0) || Boolean(link.document?.text_chars);
+  if (!hasRealOriginal) return null;
+
+  const analysisWords = link.analysis.sections.reduce((sum, s) => sum + countWords(s.content), 0);
+  if (analysisWords <= 0) return null;
+
+  const originalSeconds = estimateOriginalSeconds(link);
+  const analysisSeconds = Math.max(30, Math.round((analysisWords / READ_WPM) * 60));
+  const savedSeconds = originalSeconds - analysisSeconds;
+  const savedPct = originalSeconds > 0 ? Math.round((savedSeconds / originalSeconds) * 100) : 0;
+
+  if (savedSeconds < MIN_BRIEF_SAVED_SECONDS || savedPct < MIN_BRIEF_SAVED_PCT) return null;
+
+  const originalWords =
+    link.source_word_count && link.source_word_count > 0
+      ? link.source_word_count
+      : isVideo && link.duration_seconds
+        ? Math.round((link.duration_seconds / 60) * SPOKEN_WPM)
+        : null;
+
+  return {
+    originalWords,
+    analysisWords,
+    originalSeconds,
+    analysisSeconds,
+    savedSeconds,
+    savedPct,
+    isVideo,
+  };
 }
 
 /** Quick single-video contrast helper for Chrome Extension (`42m -> 2m brief`). */

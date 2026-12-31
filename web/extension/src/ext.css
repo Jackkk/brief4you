@@ -13,6 +13,13 @@ body.ext-body { background: var(--bg-canvas, #f6f7f9); color: var(--text-primary
   border-bottom: 1px solid var(--border-default, #e4e6ec);
   margin-bottom: 2px;
 }
+.ext-brand-link {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ext-brand-link:hover { opacity: 0.85; }
 .ext-brand-wordmark {
   height: 26px;
   width: auto;

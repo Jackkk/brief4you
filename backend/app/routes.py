@@ -318,6 +318,51 @@ def get_link_transcript(link_id: int, user: User = Depends(current_user), db: Se
     return transcript
 
 
+@router.get("/links/{link_id}/source-text", tags=["links"])
+def get_link_source_text(link_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Return the cleaned text of a web article or Markdown transcription of a PDF (never video transcripts)."""
+    from . import article as article_mod
+    from .models import WebArticle
+    from .pdf_extract import pages_to_markdown
+
+    link = _get_or_404(db, user, link_id)
+    if link.video_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source text view is not available for videos")
+
+    if link.kind == "pdf" and link.document is not None:
+        doc = link.document
+        content = doc.markdown_text or pages_to_markdown((doc.text or "").split("\f"))
+        if not content:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No text extracted for this PDF")
+        wc = doc.word_count if doc.word_count is not None else len(content.split())
+        return {
+            "kind": "pdf",
+            "title": link.title or doc.filename,
+            "filename": doc.filename,
+            "format": "markdown",
+            "has_images": bool(doc.has_images),
+            "word_count": wc,
+            "content": content,
+        }
+
+    uh = article_mod.url_hash(link.url)
+    art = db.scalar(select(WebArticle).where(WebArticle.url_hash == uh))
+    if art is None or not (art.text or "").strip():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No cleaned text saved for this web page")
+    wc = art.word_count if art.word_count is not None else article_mod.count_words(art.text)
+    if art.word_count is None:
+        art.word_count = wc
+        db.commit()
+    return {
+        "kind": "web",
+        "title": link.title or art.title or link.url,
+        "url": link.url,
+        "format": "text",
+        "word_count": wc,
+        "content": art.text,
+    }
+
+
 @router.put("/links/{link_id}/projects", response_model=LinkOut, tags=["links"])
 def set_link_projects(link_id: int, payload: LinkProjectsIn, background: BackgroundTasks,
                       user: User = Depends(current_user), db: Session = Depends(get_db)):

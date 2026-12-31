@@ -61,48 +61,10 @@ def _build_document_context(db: Session, link: Link) -> str:
     if link.url:
         parts.append(f"URL: {link.url}")
 
-    # Saved AI summary sections
-    if link.kind == "pdf" and link.document and link.document.analysis_sections:
-        summary_text = "\n\n".join(
-            f"## {s.get('title', '')}\n{s.get('content', '')}" for s in link.document.analysis_sections
-        )
-        parts.append(f"Saved AI Analysis:\n{summary_text}")
-    elif link.video_id:
-        va = db.scalar(
-            select(VideoAnalysis)
-            .where(
-                VideoAnalysis.video_id == link.video_id,
-                VideoAnalysis.prompt_set == STANDARD,
-                VideoAnalysis.status == "done",
-            )
-            .order_by(VideoAnalysis.generated_at.desc())
-        )
-        if va and va.sections:
-            summary_text = "\n\n".join(
-                f"## {s.get('title', '')}\n{s.get('content', '')}" for s in va.sections
-            )
-            parts.append(f"Saved AI Analysis:\n{summary_text}")
-    elif link.url:
-        uh = article.url_hash(link.url)
-        wa = db.scalar(
-            select(WebAnalysis)
-            .where(
-                WebAnalysis.url_hash == uh,
-                WebAnalysis.prompt_set == STANDARD,
-                WebAnalysis.status == "done",
-            )
-            .order_by(WebAnalysis.generated_at.desc())
-        )
-        if wa and wa.sections:
-            summary_text = "\n\n".join(
-                f"## {s.get('title', '')}\n{s.get('content', '')}" for s in wa.sections
-            )
-            parts.append(f"Saved AI Analysis:\n{summary_text}")
-
     # Source text / transcript
     raw_text = ""
-    if link.kind == "pdf" and link.document and link.document.text:
-        raw_text = link.document.text
+    if link.kind == "pdf" and link.document:
+        raw_text = link.document.markdown_text or link.document.text or ""
     elif link.video_id:
         tr = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == link.video_id))
         if tr and tr.text:
@@ -113,11 +75,53 @@ def _build_document_context(db: Session, link: Link) -> str:
         if art and art.text:
             raw_text = art.text
 
+    # For YouTube videos, ground chat strictly on the transcript (not the saved analysis).
+    # Only include the saved AI analysis when we don't have a video transcript, or for PDF/web links.
+    include_analysis = not (link.video_id and raw_text)
+    if include_analysis:
+        if link.kind == "pdf" and link.document and link.document.analysis_sections:
+            summary_text = "\n\n".join(
+                f"## {s.get('title', '')}\n{s.get('content', '')}" for s in link.document.analysis_sections
+            )
+            parts.append(f"Saved AI Analysis:\n{summary_text}")
+        elif link.video_id:
+            va = db.scalar(
+                select(VideoAnalysis)
+                .where(
+                    VideoAnalysis.video_id == link.video_id,
+                    VideoAnalysis.prompt_set == STANDARD,
+                    VideoAnalysis.status == "done",
+                )
+                .order_by(VideoAnalysis.generated_at.desc())
+            )
+            if va and va.sections:
+                summary_text = "\n\n".join(
+                    f"## {s.get('title', '')}\n{s.get('content', '')}" for s in va.sections
+                )
+                parts.append(f"Saved AI Analysis:\n{summary_text}")
+        elif link.url:
+            uh = article.url_hash(link.url)
+            wa = db.scalar(
+                select(WebAnalysis)
+                .where(
+                    WebAnalysis.url_hash == uh,
+                    WebAnalysis.prompt_set == STANDARD,
+                    WebAnalysis.status == "done",
+                )
+                .order_by(WebAnalysis.generated_at.desc())
+            )
+            if wa and wa.sections:
+                summary_text = "\n\n".join(
+                    f"## {s.get('title', '')}\n{s.get('content', '')}" for s in wa.sections
+                )
+                parts.append(f"Saved AI Analysis:\n{summary_text}")
+
     if raw_text:
         trimmed = raw_text[:MAX_CONTEXT_CHARS]
         if len(raw_text) > MAX_CONTEXT_CHARS:
             trimmed += "\n[... truncated ...]"
-        parts.append(f"Source Content:\n{trimmed}")
+        label = "Video Transcript" if link.video_id else "Source Content"
+        parts.append(f"{label}:\n{trimmed}")
 
     return "\n\n".join(parts)
 

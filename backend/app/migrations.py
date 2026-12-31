@@ -108,6 +108,26 @@ def add_transcript_columns() -> None:
                 conn.execute(text(f"ALTER TABLE video_transcripts ADD COLUMN {name} {sql_type}"))
 
 
+def add_source_text_columns() -> None:
+    """Cleaned word counts and PDF Markdown transcript columns on existing tables."""
+    inspector = inspect(engine)
+    if inspector.has_table("web_articles"):
+        cols = {c["name"] for c in inspector.get_columns("web_articles")}
+        if "word_count" not in cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE web_articles ADD COLUMN word_count INTEGER"))
+    if inspector.has_table("documents"):
+        cols = {c["name"] for c in inspector.get_columns("documents")}
+        with engine.begin() as conn:
+            if "word_count" not in cols:
+                conn.execute(text("ALTER TABLE documents ADD COLUMN word_count INTEGER"))
+            if "markdown_text" not in cols:
+                conn.execute(text("ALTER TABLE documents ADD COLUMN markdown_text TEXT"))
+            if "has_images" not in cols:
+                bool_default = "FALSE" if engine.dialect.name == "postgresql" else "0"
+                conn.execute(text(f"ALTER TABLE documents ADD COLUMN has_images BOOLEAN NOT NULL DEFAULT {bool_default}"))
+
+
 FRENCH_WORDS = {"le", "la", "les", "des", "est", "et", "une", "un", "du", "pour", "dans", "que", "qui", "pas", "sur"}
 ENGLISH_WORDS = {"the", "and", "is", "of", "to", "a", "in", "that", "for", "it", "with", "on", "this", "are", "be"}
 

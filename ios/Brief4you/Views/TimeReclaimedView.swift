@@ -205,7 +205,7 @@ struct TimeReclaimedBadge: View {
             .onAppear {
                 lastMilestone = allSummary.reachedMilestoneHours
             }
-            .task(id: "\(links.count)-\(podcasts.count)") {
+            .task(id: "\(links.count)-\(links.filter { $0.analysisStatus == .done }.count)-\(podcasts.count)-\(podcasts.filter { $0.status == .ready }.count)") {
                 if let stats = try? await LinksAPI.timeReclaimed() {
                     serverStats = stats
                     let latestPod = podcasts.first(where: { $0.status == .ready })
@@ -215,6 +215,7 @@ struct TimeReclaimedBadge: View {
                         return cal.isDateInToday(created)
                     }.count
                     let active = stats.month.totalSavedSeconds >= 300 ? stats.month : stats.all
+                    let wasPlaying = WidgetSnapshot.load()?.isPlaying
                     WidgetSnapshot.save(
                         WidgetSnapshot(
                             timeReclaimedSeconds: active.totalSavedSeconds,
@@ -224,7 +225,8 @@ struct TimeReclaimedBadge: View {
                             latestPodcastDurationSeconds: latestPod?.audio?.durationSeconds.map { Int($0.rounded()) },
                             latestPodcastID: latestPod?.id,
                             briefsTodayCount: briefsToday,
-                            updatedAt: Date()
+                            updatedAt: Date(),
+                            isPlaying: wasPlaying
                         )
                     )
                     WidgetCenter.shared.reloadAllTimelines()

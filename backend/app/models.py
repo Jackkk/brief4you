@@ -202,6 +202,8 @@ class Link(Base):
 
     # Set in memory for web links (fetched from WebAnalysis) without touching YouTube's video_id.
     web_analysis_row = None  # type: Optional["WebAnalysis"]
+    # Set in memory for web/PDF links so reclaimed-time reflects cleaned source words without loading full text.
+    web_word_count = None  # type: Optional[int]
     # Set in memory when displaying a brief in a specific language (e.g. project language or flag switch).
     analysis_override = None  # type: Optional[dict]
 
@@ -222,6 +224,18 @@ class Link(Base):
     @property
     def embeddable(self) -> Optional[bool]:
         return self.video_meta.embeddable if self.video_id and self.video_meta else None
+
+    @property
+    def source_word_count(self) -> Optional[int]:
+        if self.kind == "pdf" and self.document is not None:
+            if self.document.word_count:
+                return self.document.word_count
+            if self.document.text_chars > 0:
+                return max(1, round(self.document.text_chars / 5.5))
+            return None
+        if not self.video_id and self.web_word_count is not None:
+            return self.web_word_count
+        return None
 
     # Set (not saved) when this user's request could not run, e.g. the daily limit was reached.
     request_error = None  # type: Optional[str]
@@ -299,6 +313,9 @@ class Document(Base):
     # Pages separated by "\f". Deferred: never loaded with the library list (it can be long).
     text: Mapped[str] = mapped_column(Text, nullable=False, deferred=True)
     text_chars: Mapped[int] = mapped_column(Integer, nullable=False)
+    word_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    markdown_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True, deferred=True)
+    has_images: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     text_truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -626,6 +643,7 @@ class WebArticle(Base):
     url: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     text: Mapped[str] = mapped_column(Text, nullable=False, deferred=True)
+    word_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 

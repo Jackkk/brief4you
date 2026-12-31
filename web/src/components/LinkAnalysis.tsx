@@ -6,8 +6,73 @@ import type { Link } from "../types";
 import { useI18n } from "../i18n";
 import ChatPanel, { ChatIcon } from "./ChatPanel";
 import InsightCardModal from "./InsightCardModal";
-import { ArtisanProgress, SparkBurst, useAnalysisSteps } from "./MicroDelight";
+import {
+  ArtisanProgress,
+  SadArtisan,
+  SparkBurst,
+  friendlyUnreadableMessage,
+  isUnreadablePageError,
+  useAnalysisSteps,
+} from "./MicroDelight";
 import PdfNotes from "./PdfNotes";
+import { SourceTextModal } from "./SourceTextModal";
+import { computeBriefReclaimStats, formatDurationCompact } from "../timeReclaimed";
+
+function ReclaimedBriefPill({ link }: { link: Link }) {
+  const { lang } = useI18n();
+  const stats = computeBriefReclaimStats(link);
+  if (!stats) return null;
+  const savedLabel = formatDurationCompact(stats.savedSeconds);
+  const origTime = formatDurationCompact(stats.originalSeconds);
+  const briefTime = formatDurationCompact(stats.analysisSeconds);
+  const tip =
+    lang === "fr"
+      ? stats.isVideo
+        ? `Vidéo : ${origTime}${stats.originalWords ? ` (~${stats.originalWords.toLocaleString()} mots)` : ""} · Brief : ${stats.analysisWords.toLocaleString()} mots (${briefTime}) · Temps gagné : ~${savedLabel} (${stats.savedPct}% plus court)`
+        : `Document nettoyé : ${stats.originalWords ? `${stats.originalWords.toLocaleString()} mots` : origTime} (${origTime}) · Brief : ${stats.analysisWords.toLocaleString()} mots (${briefTime}) · Temps gagné : ~${savedLabel} (${stats.savedPct}% plus court)`
+      : stats.isVideo
+        ? `Video: ${origTime}${stats.originalWords ? ` (~${stats.originalWords.toLocaleString()} words)` : ""} · Brief: ${stats.analysisWords.toLocaleString()} words (${briefTime}) · Time reclaimed: ~${savedLabel} (${stats.savedPct}% shorter)`
+        : `Cleaned original: ${stats.originalWords ? `${stats.originalWords.toLocaleString()} words` : origTime} (${origTime}) · Brief: ${stats.analysisWords.toLocaleString()} words (${briefTime}) · Time reclaimed: ~${savedLabel} (${stats.savedPct}% shorter)`;
+  return (
+    <span className="reclaimed-brief-pill" data-tip={tip} aria-label={tip}>
+      <span aria-hidden="true">⏱</span>
+      <span>{lang === "fr" ? `~${savedLabel} gagnées` : `~${savedLabel} saved`}</span>
+    </span>
+  );
+}
+
+function FriendlyErrorBlock({
+  error,
+  lang,
+  fallbackLabel,
+  action,
+}: {
+  error: string | null;
+  lang: "en" | "fr";
+  fallbackLabel: string;
+  action: ReactNode;
+}) {
+  const unreadable = isUnreadablePageError(error);
+  if (unreadable) {
+    return (
+      <div className="sad-artisan-card" role="status">
+        <SadArtisan size={42} />
+        <div className="sad-artisan-copy">
+          <strong>{lang === "fr" ? "Oups…" : "Oops…"}</strong>
+          <span>{friendlyUnreadableMessage(unreadable, lang)}</span>
+        </div>
+        {action}
+      </div>
+    );
+  }
+  return (
+    <div className="analysis-row">
+      <span className="status-label status-error">{fallbackLabel}</span>
+      <span className="error analysis-error">{error}</span>
+      {action}
+    </div>
+  );
+}
 
 const BriefIcon = ({ size = 13 }: { size?: number }) => (
   <svg
@@ -229,6 +294,7 @@ export function AnalysisBody({
 }) {
   const { t, lang } = useI18n();
   const [chatOpen, setChatOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const [cardSeed, setCardSeed] = useState<{ title: string; text: string } | null>(null);
   const { activeLink, activeLang, translatingLang, translateError, translateSteps, flagButtons } = useBriefTranslation(
     link,
@@ -279,17 +345,19 @@ export function AnalysisBody({
         </span>
       )}
       {activeLink.analysis_status === "error" && (
-        <div className="analysis-row">
-          <span className="status-label status-error">{t("analysisFailed")}</span>
-          <span className="error analysis-error">{activeLink.analysis_error}</span>
-          {button}
-        </div>
+        <FriendlyErrorBlock
+          error={activeLink.analysis_error}
+          lang={lang}
+          fallbackLabel={t("analysisFailed")}
+          action={button}
+        />
       )}
       {isPdf && activeLink.document && <PdfNotes doc={activeLink.document} analysed={!!activeLink.analysis} />}
       {activeLink.analysis ? (
         <>
           <div className="analysis-meta-row">
             <span className="summary-utils">
+              <ReclaimedBriefPill link={activeLink} />
               {flagButtons}
               <button
                 type="button"
@@ -300,9 +368,24 @@ export function AnalysisBody({
                 <ChatIcon size={13} />
                 <span>{lang === "fr" ? "Discuter" : "Chat"}</span>
               </button>
+              {(isPdf || isWeb) && (
+                <button
+                  type="button"
+                  className="secondary small"
+                  data-tip={
+                    isPdf
+                      ? lang === "fr" ? "Afficher la transcription Markdown du PDF" : "View the PDF transcribed to Markdown"
+                      : lang === "fr" ? "Afficher le texte nettoyé de la page" : "View the cleaned web page text"
+                  }
+                  onClick={() => setSourceOpen(true)}
+                >
+                  {isPdf ? (lang === "fr" ? "MD du PDF" : "PDF MD") : (lang === "fr" ? "Texte nettoyé" : "Cleaned text")}
+                </button>
+              )}
               <SummaryUtilityButtons link={activeLink} />
             </span>
           </div>
+          {sourceOpen && <SourceTextModal link={activeLink} onClose={() => setSourceOpen(false)} />}
           {translateError && <p className="error">{translateError}</p>}
           {chatOpen && <ChatPanel link={activeLink} onClose={() => setChatOpen(false)} />}
           {activeLink.analysis.sections.map((section) => {
@@ -366,6 +449,7 @@ export default function LinkAnalysis({
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
   const [chatOpen, setChatOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const [cardSeed, setCardSeed] = useState<{ title: string; text: string } | null>(null);
   const { activeLink, activeLang, translatingLang, translateError, translateSteps, flagButtons } = useBriefTranslation(
     link,
@@ -434,10 +518,13 @@ export default function LinkAnalysis({
   }
 
   const errorRow = link.analysis_status === "error" && (
-    <div className="analysis analysis-row">
-      <span className="status-label status-error">{t("analysisFailed")}</span>
-      <span className="error analysis-error">{link.analysis_error}</span>
-      {button}
+    <div className="analysis">
+      <FriendlyErrorBlock
+        error={link.analysis_error}
+        lang={lang}
+        fallbackLabel={t("analysisFailed")}
+        action={button}
+      />
     </div>
   );
 
@@ -505,8 +592,24 @@ export default function LinkAnalysis({
             <ChatIcon size={13} />
             <span>{lang === "fr" ? "Discuter" : "Chat"}</span>
           </button>
+          {(isPdf || isWeb) && (
+            <button
+              type="button"
+              className="secondary small"
+              data-tip={
+                isPdf
+                  ? lang === "fr" ? "Afficher la transcription Markdown du PDF" : "View the PDF transcribed to Markdown"
+                  : lang === "fr" ? "Afficher le texte nettoyé de la page" : "View the cleaned web page text"
+              }
+              onClick={() => setSourceOpen(true)}
+            >
+              {isPdf ? (lang === "fr" ? "MD du PDF" : "PDF MD") : (lang === "fr" ? "Texte nettoyé" : "Cleaned text")}
+            </button>
+          )}
+          <ReclaimedBriefPill link={activeLink} />
           {extraAction}
         </div>
+        {sourceOpen && <SourceTextModal link={activeLink} onClose={() => setSourceOpen(false)} />}
         {open && (
           <div className="analysis-body">
             {translatingLang ? (

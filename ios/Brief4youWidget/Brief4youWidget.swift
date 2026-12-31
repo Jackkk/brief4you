@@ -139,6 +139,64 @@ private func formatDuration(_ seconds: Int?) -> String {
     return s == 0 ? "\(m)m" : "\(m)m \(s)s"
 }
 
+// MARK: - Welcoming Artisan (static WidgetKit pose)
+
+private struct WelcomingArtisanView: View {
+    var size: CGFloat = 40
+    let isVioletTheme: Bool
+
+    var body: some View {
+        Canvas { ctx, canvasSize in
+            let scale = min(canvasSize.width, canvasSize.height) / 64.0
+            ctx.scaleBy(x: scale, y: scale)
+
+            let bodyColor = isVioletTheme ? Color.white : Color(red: 0.34, green: 0.13, blue: 0.72)
+            let feetColor = isVioletTheme ? Color(red: 0.85, green: 0.79, blue: 1.0) : Color(red: 0.23, green: 0.07, blue: 0.52)
+            let featureColor = isVioletTheme ? Color(red: 0.34, green: 0.13, blue: 0.72) : Color.white
+            let haloColor = isVioletTheme ? Color.white.opacity(0.16) : Color(red: 0.95, green: 0.93, blue: 1.0)
+            let sparkColor = isVioletTheme ? Color(red: 0.95, green: 0.93, blue: 1.0) : Color(red: 0.49, green: 0.30, blue: 1.0)
+            let sparkSoft = isVioletTheme ? Color.white.opacity(0.72) : Color(red: 0.65, green: 0.55, blue: 0.98)
+
+            // Halo & ground shadow
+            ctx.fill(Path(ellipseIn: CGRect(x: 4, y: 4, width: 56, height: 56)), with: .color(haloColor))
+            ctx.fill(Path(ellipseIn: CGRect(x: 17, y: 50, width: 28, height: 6)), with: .color(bodyColor.opacity(0.16)))
+
+            // Torso
+            ctx.fill(Path(roundedRect: CGRect(x: 20, y: 34, width: 16, height: 15), cornerRadius: 7), with: .color(bodyColor))
+            // Feet
+            ctx.fill(Path(ellipseIn: CGRect(x: 20.7, y: 48.4, width: 6.6, height: 4.2)), with: .color(feetColor))
+            ctx.fill(Path(ellipseIn: CGRect(x: 28.7, y: 48.4, width: 6.6, height: 4.2)), with: .color(feetColor))
+            // Head
+            ctx.fill(Path(ellipseIn: CGRect(x: 18.5, y: 14.5, width: 19, height: 19)), with: .color(bodyColor))
+            // Sheen
+            var sheen = Path()
+            sheen.move(to: CGPoint(x: 22, y: 20))
+            sheen.addQuadCurve(to: CGPoint(x: 33, y: 19.4), control: CGPoint(x: 27.5, y: 16.8))
+            ctx.stroke(sheen, with: .color(featureColor.opacity(0.45)), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+            // Eyes
+            ctx.fill(Path(ellipseIn: CGRect(x: 25.0, y: 23.0, width: 3.0, height: 3.0)), with: .color(featureColor))
+            ctx.fill(Path(ellipseIn: CGRect(x: 30.0, y: 23.0, width: 3.0, height: 3.0)), with: .color(featureColor))
+            // Welcoming smile
+            var smile = Path()
+            smile.move(to: CGPoint(x: 26.2, y: 28.2))
+            smile.addQuadCurve(to: CGPoint(x: 31.8, y: 28.2), control: CGPoint(x: 29.0, y: 31.0))
+            ctx.stroke(smile, with: .color(featureColor), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            // Raised welcoming arm
+            var arm = Path()
+            arm.move(to: CGPoint(x: 35.5, y: 39.0))
+            arm.addQuadCurve(to: CGPoint(x: 45.0, y: 31.0), control: CGPoint(x: 41.5, y: 36.5))
+            ctx.stroke(arm, with: .color(bodyColor), style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
+            ctx.fill(Path(ellipseIn: CGRect(x: 42.8, y: 28.8, width: 4.4, height: 4.4)), with: .color(sparkColor))
+            // Tiny welcoming sparks
+            ctx.fill(Path(ellipseIn: CGRect(x: 44.5, y: 15.5, width: 5.0, height: 5.0)), with: .color(sparkColor))
+            ctx.fill(Path(ellipseIn: CGRect(x: 50.0, y: 22.0, width: 3.6, height: 3.6)), with: .color(sparkSoft))
+            ctx.fill(Path(ellipseIn: CGRect(x: 12.5, y: 17.5, width: 3.2, height: 3.2)), with: .color(sparkColor))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Shared Brand B Tile
 
 private struct BrandBMark: View {
@@ -257,10 +315,13 @@ struct Brief4youWidgetView: View {
 
                 Spacer(minLength: 4)
 
-                // Hero B logo button (opens app)
+                // Welcoming artisan + Hero B logo button (opens app)
                 VStack(alignment: .trailing, spacing: 6) {
                     Link(destination: URL(string: "brief4you://open")!) {
-                        BrandBMark(size: 48)
+                        HStack(spacing: 6) {
+                            WelcomingArtisanView(size: 40, isVioletTheme: entry.theme == .violet)
+                            BrandBMark(size: 48)
+                        }
                     }
                     Text(s.briefsTodayCount == 1 ? "1 brief today" : "\(s.briefsTodayCount) briefs today")
                         .font(.caption2.weight(.medium))

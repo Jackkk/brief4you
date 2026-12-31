@@ -24,15 +24,24 @@ from .safe_fetch import (
 
 MAX_HTML_BYTES = 2 * 1024 * 1024
 MAX_TEXT_CHARS = 120_000
-SKIP_TAGS = {"script", "style", "noscript", "svg", "nav", "header", "footer", "aside", "form", "iframe", "button"}
+SKIP_TAGS = {
+    "script", "style", "noscript", "svg", "nav", "header", "footer", "aside",
+    "form", "iframe", "button", "select", "textarea", "canvas", "menu", "dialog",
+}
+SKIP_ROLES = {"navigation", "banner", "complementary", "contentinfo", "dialog", "search"}
 BLOCK_TAGS = {"p", "div", "article", "section", "h1", "h2", "h3", "h4", "h5", "h6", "li", "br", "blockquote", "pre", "tr"}
 ARTICLE_USER_AGENT = "Brief4you/1.0 (Article reader)"
+
+
+def count_words(text: str) -> int:
+    return len(text.split()) if text else 0
 
 
 @dataclass
 class ExtractedArticle:
     title: Optional[str]
     text: str
+    word_count: int = 0
 
 
 def url_hash(url: str) -> str:
@@ -42,7 +51,7 @@ def url_hash(url: str) -> str:
 class _ArticleParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.skip_depth = 0
+        self.skip_stack: List[str] = []
         self.in_title = False
         self.title_parts: List[str] = []
         self.og_title: Optional[str] = None
@@ -50,31 +59,39 @@ class _ArticleParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs):
         tag = tag.lower()
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
         if tag == "meta":
-            attr_map = {k.lower(): (v or "") for k, v in attrs}
             prop = attr_map.get("property", "").lower() or attr_map.get("name", "").lower()
             if prop in ("og:title", "twitter:title") and attr_map.get("content") and not self.og_title:
                 self.og_title = attr_map["content"].strip()
-        if tag in SKIP_TAGS:
-            self.skip_depth += 1
+        if self.skip_stack:
+            if tag not in ("br", "hr", "img", "input", "meta", "link"):
+                self.skip_stack.append(tag)
             return
-        if tag == "title" and self.skip_depth == 0:
+        role = attr_map.get("role", "").lower().strip()
+        aria_hidden = attr_map.get("aria-hidden", "").lower().strip()
+        if tag in SKIP_TAGS or role in SKIP_ROLES or aria_hidden == "true":
+            self.skip_stack.append(tag)
+            return
+        if tag == "title":
             self.in_title = True
-        if self.skip_depth == 0 and tag in BLOCK_TAGS:
+        if tag in BLOCK_TAGS:
             self.chunks.append("\n")
 
     def handle_endtag(self, tag: str):
         tag = tag.lower()
-        if tag in SKIP_TAGS and self.skip_depth > 0:
-            self.skip_depth -= 1
+        if self.skip_stack:
+            if tag in self.skip_stack:
+                while self.skip_stack and self.skip_stack.pop() != tag:
+                    pass
             return
         if tag == "title":
             self.in_title = False
-        if self.skip_depth == 0 and tag in BLOCK_TAGS:
+        if tag in BLOCK_TAGS:
             self.chunks.append("\n")
 
     def handle_data(self, data: str):
-        if self.skip_depth > 0:
+        if self.skip_stack:
             return
         if self.in_title:
             self.title_parts.append(data)
@@ -95,7 +112,7 @@ def extract_article(html_bytes: bytes, encoding: Optional[str] = None) -> Extrac
     lines = [re.sub(r"\s+", " ", line).strip() for line in body.splitlines()]
     paragraphs = [line for line in lines if len(line) >= 2]
     text = "\n\n".join(paragraphs)[:MAX_TEXT_CHARS].strip()
-    return ExtractedArticle(title=title, text=text)
+    return ExtractedArticle(title=title, text=text, word_count=count_words(text))
 
 
 def fetch_article(

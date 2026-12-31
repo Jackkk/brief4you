@@ -141,6 +141,7 @@ class LinkOut(BaseModel):
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[int] = None
     embeddable: Optional[bool] = None
+    source_word_count: Optional[int] = None
 
     @field_serializer("created_at", "updated_at")
     def _iso8601(self, value: datetime) -> str:

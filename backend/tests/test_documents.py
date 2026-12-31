@@ -299,7 +299,9 @@ def test_scanned_pdf_is_kept_and_read_as_pages(client, fake_ai):
     assert link["document"]["text_layer"] == "none" and len(stored_files()) == 1
     link = client.post(f"/api/links/{link['id']}/analyze").json()
     assert link["analysis_status"] == "done" and link["document"]["analysis_mode"] == "pages"
-    assert fake_ai.pdfs == [data] and "attached PDF" in fake_ai.requests[-1]
+    assert len(fake_ai.pdfs) == 2 and all(pdf == data for pdf in fake_ai.pdfs)
+    assert "attached PDF" in fake_ai.requests[0]
+    assert "Transcribe this PDF document" in fake_ai.requests[1]
     assert "<document>" not in fake_ai.requests[-1]
 
 
