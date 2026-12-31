@@ -9,7 +9,7 @@
 
 - **Private per user:** `links`, `documents`, `projects`, `project_links`, `podcast_queue_items`, `podcasts`, `podcast_chunks`, `podcast_schedules`, `rss_feeds`, `user_messages`, `chat_messages`, `api_tokens`, `mobile_auth_codes`.
 - **Shared global cache (no owner FK):** `video_analyses`, `video_transcripts`, `video_meta`, `video_chapters`, `web_articles`, `web_analyses`. Keyed by video ID / canonical URL + language + prompt set. Deleting a user or link **never** deletes shared cache rows.
-- **Key-value settings (`app_meta`):** Stores global/owner JSON settings without schema migrations — including `admin_rss_plan_policies` (`eager_mode_allowed`, `eager_plans`, `retention_days`, `auto_podcast_plans`, **`auto_analyze_capture_plans`**), `admin_chat_models_by_plan`, `owner_admin_can_see_costs`, `owner_pricing_overrides`, `ui_texts_version`, and per-user `rss_token:<user_id>`.
+- **Key-value settings (`app_meta`):** Stores global/owner JSON settings without schema migrations — including `admin_rss_plan_policies` (`eager_mode_allowed`, `eager_plans`, `retention_days`, `auto_podcast_plans`, **`auto_analyze_capture_plans`**), `admin_chat_models_by_plan`, **`admin_runtime_config`** (live overrides for models, voices, quotas, budgets, and PDF limits; Render env vars stay as defaults), `owner_admin_can_see_costs`, `owner_pricing_overrides`, `ui_texts_version`, and per-user `rss_token:<user_id>`.
 
 ## 2. Domains & Tables
 

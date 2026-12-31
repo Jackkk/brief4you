@@ -351,6 +351,12 @@ export const adminApi = {
       method: "PUT",
       body: JSON.stringify(body),
     }),
+  getConfig: () => request<{ effective: Record<string, string | number>; overrides: Record<string, string | number>; defaults: Record<string, string | number> }>("/api/admin/config"),
+  saveConfig: (body: { values?: Record<string, string | number | null>; reset?: boolean }) =>
+    request<{ effective: Record<string, string | number>; overrides: Record<string, string | number>; defaults: Record<string, string | number> }>("/api/admin/config", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
   saveRssPolicies: (body: Partial<RssPolicies> | Record<string, unknown>) =>
     request<RssPolicies>("/api/admin/rss-policies", {
       method: "PUT",

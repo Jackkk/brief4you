@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import admin_settings, perf, usage
+from . import admin_settings, perf, runtime_config, usage
 from .auth import invalidate_user, require_admin, require_owner
 from .config import get_podcast_monthly_budget_usd
 from .database import get_db
@@ -50,6 +50,11 @@ class ChatModelsUpdateIn(BaseModel):
     free: Optional[str] = Field(default=None, max_length=100)
     admin: Optional[str] = Field(default=None, max_length=100)
     owner: Optional[str] = Field(default=None, max_length=100)
+
+
+class RuntimeConfigUpdateIn(BaseModel):
+    values: Optional[dict] = None
+    reset: bool = False
 
 
 def _user_row(u: User) -> dict:
@@ -181,3 +186,15 @@ def reset_performance():
 def probe_performance(db: Session = Depends(get_db)):
     """Admin & Owner: run a live 5-ping DB round-trip & table count probe."""
     return perf.run_db_probe(db, pings=5)
+
+
+@router.get("/config")
+def get_runtime_config(db: Session = Depends(get_db)):
+    """Admin & Owner: tunable runtime configuration (models, voices, quotas, budgets, PDF limits)."""
+    return runtime_config.get_payload(db)
+
+
+@router.put("/config")
+def update_runtime_config(payload: RuntimeConfigUpdateIn, db: Session = Depends(get_db)):
+    """Admin & Owner: update runtime config overrides in AppMeta (env vars stay as defaults)."""
+    return runtime_config.update_overrides(db, payload.values, reset=payload.reset)
