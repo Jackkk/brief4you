@@ -7,6 +7,7 @@ import LinkAnalysis from "../../src/components/LinkAnalysis";
 import ProjectPicker from "../../src/components/ProjectPicker";
 import { PodcastBuilder } from "../../src/components/PodcastPage";
 import { ArtisanProgress, SparkBurst, useAnalysisSteps } from "../../src/components/MicroDelight";
+import { IdleArtisan } from "./IdleArtisan";
 import { estimateBriefReadSeconds, formatDurationCompact } from "../../src/timeReclaimed";
 import {
   analyse as analyseItem,
@@ -430,7 +431,6 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
         <div className="ext-page-eyebrow">
           {kind === "pdf" ? "PDF" : kind === "video" ? "YOUTUBE" : (lang === "fr" ? "PAGE WEB" : "WEBPAGE")}
         </div>
-        {url && <p className="ext-page-title">{url}</p>}
 
         {!(analyzing || processing) ? (
           <button
@@ -438,7 +438,8 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
             className="ext-analyze-btn"
             onClick={() => void triggerAnalysis()}
           >
-            {analyzeLabel(kind, lang)}
+            <IdleArtisan />
+            <span>{analyzeLabel(kind, lang)}</span>
           </button>
         ) : (
           <div className="ext-toast ext-toast-processing" role="status" style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
@@ -515,7 +516,8 @@ export default function ItemView({ url, initial, tabId, me, projects, onProjects
           className="ext-analyze-btn"
           onClick={() => void triggerAnalysis()}
         >
-          {analyzeLabel(kind, lang)}
+          <IdleArtisan />
+          <span>{analyzeLabel(kind, lang)}</span>
         </button>
       )}
 
@@ -579,6 +581,7 @@ export function PendingActions({
   const { t, lang } = useI18n();
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
+  const [projectsOpen, setProjectsOpen] = useState(false);
 
   const createProject = async (e: FormEvent) => {
     e.preventDefault();
@@ -596,8 +599,13 @@ export function PendingActions({
 
   return (
     <section className="ext-actions" aria-label={t("extProjects")}>
-      <details className="ext-projects-disclosure">
-        <summary>
+      <div className="ext-inline-actions">
+        <button
+          type="button"
+          className={projectsOpen ? "ext-projects-trigger open" : "ext-projects-trigger"}
+          aria-expanded={projectsOpen}
+          onClick={() => setProjectsOpen((open) => !open)}
+        >
           {selectedProjectIds.length > 0
             ? lang === "fr"
               ? `Projets (${selectedProjectIds.length}) ▾`
@@ -605,7 +613,19 @@ export function PendingActions({
             : lang === "fr"
               ? "+ Projet ▾"
               : "+ Project ▾"}
-        </summary>
+        </button>
+
+        <button
+          type="button"
+          className={inQueue ? "secondary queue-on ext-queue-inline" : "secondary ext-queue-inline"}
+          aria-pressed={inQueue}
+          onClick={onToggleQueue}
+        >
+          {inQueue ? `✓ ${t("queueAdded")}` : t("queueAdd")}
+        </button>
+      </div>
+
+      {projectsOpen && (
         <div className="ext-projects-panel">
           <ProjectPicker
             projects={projects}
@@ -630,16 +650,7 @@ export function PendingActions({
             <button type="button" className="chip" onClick={() => setNaming(true)}>{t("extNewProject")}</button>
           )}
         </div>
-      </details>
-
-      <button
-        type="button"
-        className={inQueue ? "secondary queue-on" : "secondary"}
-        aria-pressed={inQueue}
-        onClick={onToggleQueue}
-      >
-        {inQueue ? `✓ ${t("queueAdded")}` : t("queueAdd")}
-      </button>
+      )}
     </section>
   );
 }

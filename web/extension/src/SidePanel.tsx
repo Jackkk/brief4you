@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, authApi, extensionSettingsApi, linksApi, podcastQueueApi, projectsApi, rssFeedsApi } from "../../src/api";
 import { connectEvents, type SyncDomain } from "../../src/events";
 import { useI18n } from "../../src/i18n";
@@ -6,9 +6,10 @@ import type { ExtensionSettings, Link, Me, PodcastQueue, Project, RssFeed } from
 import { isYouTubeChannelUrl } from "../../src/types";
 import { AboutModal } from "../../src/components/AboutModal";
 import { VersionLine } from "../../src/components/LegalPage";
+import { IdleArtisan } from "./IdleArtisan";
 import ItemView, { analyzeLabel, PdfImport, PendingActions, processingMessage } from "./ItemView";
 import { signIn, signOut } from "./auth";
-import { type ExtMessage, busyIds, errorText, isBusyChange, isSignedIn, pageKind, webAppUrl, youtubeVideoId } from "./session";
+import { type ExtMessage, errorText, isSignedIn, pageKind, webAppUrl, youtubeVideoId } from "./session";
 
 interface TabInfo {
   id: number;
@@ -25,7 +26,6 @@ export default function SidePanel() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [queue, setQueue] = useState<PodcastQueue | null>(null);
   const [settings, setSettings] = useState<ExtensionSettings | null>(null);
-  const [recentKey, setRecentKey] = useState(0);
   const [itemRefreshKey, setItemRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
@@ -80,7 +80,7 @@ export default function SidePanel() {
   // Something was added from the right-click menu or the button under a YouTube video.
   useEffect(() => {
     const onMessage = (message: ExtMessage) => {
-      if (message.type === "brief4you:saved") setRecentKey((k) => k + 1);
+      if (message.type === "brief4you:saved") setItemRefreshKey((k) => k + 1);
     };
     chrome.runtime.onMessage.addListener(onMessage);
     return () => chrome.runtime.onMessage.removeListener(onMessage);
@@ -116,7 +116,6 @@ export default function SidePanel() {
         } else if (d === "queue") {
           podcastQueueApi.get().then(setQueue).catch(() => undefined);
         } else if (d === "links") {
-          setRecentKey((k) => k + 1);
           setItemRefreshKey((k) => k + 1);
         } else if (d === "me") {
           authApi.me().then((u) => {
@@ -153,7 +152,7 @@ export default function SidePanel() {
     }
   };
 
-  const refreshRecent = useCallback(() => setRecentKey((k) => k + 1), []);
+  const refreshItem = () => setItemRefreshKey((k) => k + 1);
 
   return (
     <div className="ext">
@@ -199,12 +198,11 @@ export default function SidePanel() {
             onQueueChange={setQueue}
             settings={settings}
             refreshKey={itemRefreshKey}
-            onSaved={refreshRecent}
+            onSaved={refreshItem}
           />
         </main>
       )}
 
-      {signedIn && me && <Recent refreshKey={recentKey} />}
       {signedIn && me && (
         <nav className="ext-quick-nav" aria-label="Brief4you">
           <a href={webAppUrl("page=links")} target="_blank" rel="noreferrer" data-tip={lang === "fr" ? "Ouvrir la bibliothèque" : "Open Library"}>
@@ -259,7 +257,7 @@ interface PageProps {
 }
 
 function Page({ tab, ...props }: PageProps) {
-  const { t, lang } = useI18n();
+  const { lang } = useI18n();
   const [imported, setImported] = useState<Link | null>(null);
   const [savingWeb, setSavingWeb] = useState(false);
   const [webError, setWebError] = useState<string | null>(null);
@@ -401,9 +399,11 @@ function Page({ tab, ...props }: PageProps) {
               ? lang === "fr" ? "CHAÎNE YOUTUBE" : "YOUTUBE CHANNEL"
               : lang === "fr" ? "PAGE WEB" : "ARTICLE / WEBPAGE"}
           </div>
-          <p className="ext-page-title">{tab.title || tab.url}</p>
           {isYtChannel ? (
-            rssCard
+            <>
+              <p className="ext-page-title">{tab.title || tab.url}</p>
+              {rssCard}
+            </>
           ) : (
             <>
               <button
@@ -413,13 +413,8 @@ function Page({ tab, ...props }: PageProps) {
                 onClick={() => void saveAndSummarizeWeb()}
                 disabled={savingWeb || subscribingRss}
               >
-                {savingWeb ? (
-                  <>
-                    <span className="spinner" aria-hidden /> {analyzeLabel("page", lang)}
-                  </>
-                ) : (
-                  analyzeLabel("page", lang)
-                )}
+                <IdleArtisan busy={savingWeb} />
+                <span>{analyzeLabel("page", lang)}</span>
               </button>
               {savingWeb && (
                 <p className="ext-toast ext-toast-processing" role="status">
@@ -445,109 +440,13 @@ function Page({ tab, ...props }: PageProps) {
       )}
 
       {!isYtChannel && (
-        <details className="ext-more-options">
-          <summary>{lang === "fr" ? "Plus d'options (Flux · PDF local)" : "More options (Follow feed · Local PDF)"}</summary>
-          <div className="ext-more-body">
-            {isWebPage && rssCard}
-            <p className="muted small-text">
-              {kind === "local-pdf" ? t("extLocalPdf") : kind === "browser" ? t("extChromePage") : t("extOtherPage")}
-            </p>
-            <PdfImport
-              onImported={(link) => {
-                setImported(link);
-                props.onSaved();
-              }}
-            />
-          </div>
-        </details>
+        <PdfImport
+          onImported={(link) => {
+            setImported(link);
+            props.onSaved();
+          }}
+        />
       )}
     </section>
-  );
-}
-
-// A YouTube video is analysed by the server while it is being saved (about 10 s).
-const SAVING_VIDEO_MS = 60 * 1000;
-
-// Analysing: started by this extension and not finished, or a video still being saved.
-const isAnalysing = (link: Link, busy: number[]) =>
-  link.analysis_status === "none" &&
-  (busy.includes(link.id) || (!!link.video_id && Date.now() - new Date(link.created_at).getTime() < SAVING_VIDEO_MS));
-
-/** The 3 latest items with a live status, and a link to the library. */
-function Recent({ refreshKey }: { refreshKey: number }) {
-  const { t } = useI18n();
-  const [items, setItems] = useState<Link[] | null>(null);
-  const [busy, setBusy] = useState<number[]>([]);
-  const [busyKey, setBusyKey] = useState(0);
-
-  // An analysis started or finished (here or from the right-click menu): read the list again.
-  useEffect(() => {
-    const onChange = (changes: Record<string, unknown>, area: string) => {
-      if (isBusyChange(changes, area)) setBusyKey((k) => k + 1);
-    };
-    chrome.storage.onChanged.addListener(onChange);
-    return () => chrome.storage.onChanged.removeListener(onChange);
-  }, []);
-
-  useEffect(() => {
-    let stop = false;
-    let timer: number | undefined;
-    const load = async () => {
-      try {
-        const [links, ids] = await Promise.all([linksApi.list(3), busyIds()]);
-        if (stop) return;
-        setItems(links);
-        setBusy(ids);
-        // Look again while something is still being analysed.
-        if (links.some((link) => isAnalysing(link, ids))) timer = window.setTimeout(() => void load(), 5000);
-      } catch {
-        // keep the last list
-      }
-    };
-    void load();
-    return () => {
-      stop = true;
-      window.clearTimeout(timer);
-    };
-  }, [refreshKey, busyKey]);
-
-  if (!items) return null;
-  return (
-    <nav className="ext-recent" aria-labelledby="ext-recent-title">
-      <div className="ext-recent-head">
-        <h2 id="ext-recent-title">{t("extRecent")}</h2>
-        <a href={webAppUrl()} target="_blank" rel="noreferrer">
-          {t("extLibrary")}
-        </a>
-      </div>
-      {items.length === 0 ? (
-        <p className="muted small-text">—</p>
-      ) : (
-        <ul>
-          {items.map((link) => {
-            const working = isAnalysing(link, busy);
-            const [label, cls] =
-              link.analysis_status === "done"
-                ? [t("extStatusReady"), "ext-pill ready"]
-                : link.analysis_status === "error"
-                  ? [t("extStatusError"), "ext-pill error"]
-                  : working
-                    ? [t("extStatusAnalysing"), "ext-pill busy"]
-                    : [t("extStatusSaved"), "ext-pill"];
-            return (
-              <li key={link.id}>
-                <a href={webAppUrl(`link=${link.id}`)} target="_blank" rel="noreferrer">
-                  {link.title || link.document?.filename || link.url}
-                </a>
-                <span className={cls}>
-                  {working && <span className="spinner" aria-hidden />}
-                  {label}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </nav>
   );
 }
