@@ -165,6 +165,9 @@ export function computeTimeReclaimed(
         }
         continue;
       }
+      if (s.source_kind === "topic" || s.type === "topic" || s.link_id === null) {
+        continue;
+      }
       const linked = linksById.get(s.link_id);
       if (linked && (!s.url || linked.url === s.url)) {
         sourceSum += estimateOriginalSeconds(linked);

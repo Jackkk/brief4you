@@ -96,6 +96,10 @@ MESSAGES = {
         "en": "My selection",
         "fr": "Ma sélection",
     },
+    "topic_name": {
+        "en": "On-the-fly topic",
+        "fr": "Sujet libre",
+    },
     "not_in_project": {
         "en": "Some selected items are not in this project.",
         "fr": "Certains éléments choisis ne sont pas dans ce projet.",

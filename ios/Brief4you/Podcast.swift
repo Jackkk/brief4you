@@ -44,6 +44,15 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
     /// The lengths the listener can choose, in minutes.
     static let lengths = [5, 10, 15, 20]
 
+    /// The five pre-determined speech speeds offered when creating a podcast.
+    static let speeds: [Double] = [0.8, 0.9, 1.0, 1.1, 1.2]
+
+    static func speedLabel(_ speed: Double) -> String {
+        if abs(speed - 1.0) < 0.01 { return "1×" }
+        let formatted = speed.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.current.locale))
+        return "\(formatted)×"
+    }
+
     /// Spoken podcast languages & regional native accents supported by Fish Audio and Google TTS.
     enum SpokenLanguage: String, Sendable, CaseIterable, Identifiable {
         case french = "fr"
@@ -638,16 +647,22 @@ nonisolated struct PodcastOptions: Decodable, Sendable, Equatable {
     let providers: [ProviderInfo]
     let canGenerate: Bool
     let budget: PodcastBudget?
+    let speeds: [Double]
+    let topicSearchGrounded: Bool
 
-    init(providers: [ProviderInfo], canGenerate: Bool = true, budget: PodcastBudget? = nil) {
+    init(providers: [ProviderInfo], canGenerate: Bool = true, budget: PodcastBudget? = nil,
+         speeds: [Double] = Podcast.speeds, topicSearchGrounded: Bool = false) {
         self.providers = providers
         self.canGenerate = canGenerate
         self.budget = budget
+        self.speeds = speeds
+        self.topicSearchGrounded = topicSearchGrounded
     }
 
     enum CodingKeys: String, CodingKey {
-        case providers, budget
+        case providers, budget, speeds
         case canGenerate = "can_generate"
+        case topicSearchGrounded = "topic_search_grounded"
     }
 
     init(from decoder: Decoder) throws {
@@ -655,6 +670,8 @@ nonisolated struct PodcastOptions: Decodable, Sendable, Equatable {
         providers = (try? container.decodeIfPresent([ProviderInfo].self, forKey: .providers)) ?? []
         canGenerate = (try? container.decodeIfPresent(Bool.self, forKey: .canGenerate)) ?? true
         budget = try? container.decodeIfPresent(PodcastBudget.self, forKey: .budget)
+        speeds = (try? container.decodeIfPresent([Double].self, forKey: .speeds)) ?? Podcast.speeds
+        topicSearchGrounded = (try? container.decodeIfPresent(Bool.self, forKey: .topicSearchGrounded)) ?? false
     }
 
     /// nil when the server didn't say (then the button stays usable and the server decides).
@@ -827,9 +844,21 @@ nonisolated struct PodcastRequest: Encodable, Sendable, Equatable {
     let style: Podcast.Style
     let minutes: Int
     let language: String
+    let speed: Double?
+
+    init(projectID: String?, linkIDs: [String], provider: Podcast.Provider, style: Podcast.Style,
+         minutes: Int, language: String, speed: Double? = nil) {
+        self.projectID = projectID
+        self.linkIDs = linkIDs
+        self.provider = provider
+        self.style = style
+        self.minutes = minutes
+        self.language = language
+        self.speed = speed
+    }
 
     enum CodingKeys: String, CodingKey {
-        case provider, style, language
+        case provider, style, language, speed
         case projectID = "project_id"
         case linkIDs = "link_ids"
         case minutes = "duration_minutes"
@@ -845,6 +874,60 @@ nonisolated struct PodcastRequest: Encodable, Sendable, Equatable {
         try container.encode(style.rawValue, forKey: .style)
         try container.encode(minutes, forKey: .minutes)
         try container.encode(language, forKey: .language)
+        if let speed {
+            try container.encode(speed, forKey: .speed)
+        }
+    }
+}
+
+/// Request body for on-the-fly topic podcasts (`/api/podcasts/topic` & `/estimate`).
+nonisolated struct TopicPodcastRequest: Encodable, Sendable, Equatable {
+    let topic: String
+    let style: Podcast.Style
+    let minutes: Int
+    let language: String
+    let speed: Double
+
+    enum CodingKeys: String, CodingKey {
+        case topic, style, language, speed
+        case minutes = "duration_minutes"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(topic, forKey: .topic)
+        try container.encode(style.rawValue, forKey: .style)
+        try container.encode(minutes, forKey: .minutes)
+        try container.encode(language, forKey: .language)
+        try container.encode(speed, forKey: .speed)
+    }
+}
+
+nonisolated struct TopicPodcastEstimate: Decodable, Sendable, Equatable {
+    let canGenerate: Bool
+    let message: String?
+    let searchGrounded: Bool
+    let estimatedMaxUSD: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case message, cost
+        case canGenerate = "can_generate"
+        case searchGrounded = "search_grounded"
+    }
+
+    private struct Cost: Decodable {
+        let estimatedMaxUSD: Double?
+        enum CodingKeys: String, CodingKey {
+            case estimatedMaxUSD = "estimated_max_usd"
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        canGenerate = (try? container.decodeIfPresent(Bool.self, forKey: .canGenerate)) ?? false
+        message = try? container.decodeIfPresent(String.self, forKey: .message)
+        searchGrounded = (try? container.decodeIfPresent(Bool.self, forKey: .searchGrounded)) ?? false
+        estimatedMaxUSD = (try? container.decodeIfPresent(Cost.self, forKey: .cost))?.estimatedMaxUSD
     }
 }
 

@@ -36,6 +36,18 @@ final class PodcastModel {
     var selections: [String: Set<String>] = [:]
     var style: Podcast.Style = .narrator
     var minutes = 10
+    /// Speech speed multiplier (0.8, 0.9, 1.0, 1.1, 1.2), persisted across sessions.
+    var speed: Double = {
+        let saved = UserDefaults.standard.double(forKey: "brief4you_podcast_speed")
+        return Podcast.speeds.contains(saved) ? saved : 1.0
+    }() {
+        didSet {
+            UserDefaults.standard.set(speed, forKey: "brief4you_podcast_speed")
+        }
+    }
+    /// Controls the on-the-fly topic podcast sheet (also triggered from the widget mic button).
+    var showTopicSheet = false
+    var startTopicWithVoice = false
     /// Spoken language selected for the next podcast (nil = follows the user's profile language).
     var spokenLanguage: Podcast.SpokenLanguage?
     var error: String?
@@ -114,8 +126,16 @@ final class PodcastModel {
             provider: provider,
             style: style,
             minutes: minutes,
-            language: effectiveLanguage(app).rawValue
+            language: effectiveLanguage(app).rawValue,
+            speed: speed
         )
+    }
+
+    func createTopicPodcast(_ request: TopicPodcastRequest, _ app: AppModel) async throws -> Podcast {
+        let podcast = try await LinksAPI.createTopicPodcast(request)
+        store(podcast)
+        pollIfNeeded(app)
+        return podcast
     }
 
     func request(_ provider: Podcast.Provider, project: Project, videos: [String], _ app: AppModel) -> PodcastRequest {
@@ -137,7 +157,12 @@ final class PodcastModel {
         let request = request(provider, projectID: projectID, videos: videos, app)
         do {
             let estimate = try await LinksAPI.estimatePodcast(request)
-            if let budget = estimate.budget { options = options.map { PodcastOptions(providers: $0.providers, canGenerate: $0.canGenerate, budget: budget) } }
+            if let budget = estimate.budget {
+                options = options.map {
+                    PodcastOptions(providers: $0.providers, canGenerate: $0.canGenerate, budget: budget,
+                                   speeds: $0.speeds, topicSearchGrounded: $0.topicSearchGrounded)
+                }
+            }
             if estimate.canGenerate {
                 pending = Pending(request: request, estimate: estimate)
             } else {

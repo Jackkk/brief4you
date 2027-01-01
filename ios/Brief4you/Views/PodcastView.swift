@@ -19,6 +19,7 @@ struct PodcastView: View {
         } else if let id = podcasts.openProjectID, let project = projects.projects.first(where: { $0.id == id }) {
             PodcastProjectView(project: project, podcasts: podcasts, library: library)
         } else {
+            topicPodcastButton
             projectPicker
             PodcastScheduleCardView(projects: projects.projects) {
                 await podcasts.load(model)
@@ -28,6 +29,9 @@ struct PodcastView: View {
         }
 
         Color.clear.frame(height: 0)
+            .sheet(isPresented: Bindable(podcasts).showTopicSheet) {
+                TopicPodcastSheet(podcasts: podcasts, startWithVoice: podcasts.startTopicWithVoice)
+            }
             .alert(
                 L("Retry and maybe pay twice?"),
                 isPresented: Binding(get: { podcasts.retryToConfirm != nil }, set: { if !$0 { podcasts.retryToConfirm = nil } }),
@@ -45,6 +49,38 @@ struct PodcastView: View {
                 if !projects.hasLoaded { await projects.load(model) }
                 if !library.hasLoaded { await library.load(model) }
             }
+    }
+
+    @ViewBuilder
+    private var topicPodcastButton: some View {
+        Button {
+            podcasts.startTopicWithVoice = false
+            podcasts.showTopicSheet = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "mic.badge.plus")
+                    .font(.title3)
+                    .foregroundStyle(Theme.violet)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Podcast on anything"))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.text)
+                    Text(L("Type or speak a topic to create an episode on the fly."))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listBox()
+        .accessibilityIdentifier("topicPodcastButton")
     }
 
     @ViewBuilder
@@ -319,6 +355,19 @@ private struct PodcastProjectView: View {
             }
             .onChange(of: podcasts.minutes) { podcasts.choicesChanged() }
             .onChange(of: podcasts.style) { podcasts.choicesChanged() }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Speech speed"))
+                    .font(.subheadline.weight(.semibold))
+                Picker(L("Speech speed"), selection: Bindable(podcasts).speed) {
+                    ForEach(Podcast.speeds, id: \.self) { speed in
+                        Text(Podcast.speedLabel(speed)).tag(speed)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("speedPicker")
+            }
+            .onChange(of: podcasts.speed) { podcasts.choicesChanged() }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(L("Podcast language"))

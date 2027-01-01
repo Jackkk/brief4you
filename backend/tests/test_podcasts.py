@@ -795,3 +795,91 @@ def test_podcast_queue_size_is_limited(client, monkeypatch):
     client.post("/api/podcast-queue", json={"link_ids": [a]})
     r = client.post("/api/podcast-queue", json={"link_ids": [b]})
     assert r.status_code == 422 and r.json()["code"] == "podcast_queue_full"
+
+
+# ---------- On-the-fly topic podcasts, Google Search grounding by plan, and speed ----------
+
+
+def test_topic_podcast_options_grounding_and_speed(client, pod, monkeypatch):
+    from app import podcast_script, tts
+
+    # Options expose the 5 predetermined speeds and plan-aware grounding flag.
+    opts_admin = client.get("/api/podcasts/options").json()
+    assert opts_admin["speeds"] == [0.8, 0.9, 1.0, 1.1, 1.2]
+    assert opts_admin["topic_search_grounded"] is True
+
+    bob = login(client, "bob@example.com")  # free plan
+    opts_free = client.get("/api/podcasts/options", headers=bob).json()
+    assert opts_free["topic_search_grounded"] is False
+
+    # Capture is_topic and use_search flags passed to write_script.
+    calls = []
+    orig = podcast_script.write_script
+
+    def spy_write(model, request, max_output_tokens, min_segments=0, is_topic=False, use_search=False):
+        calls.append({"is_topic": is_topic, "use_search": use_search, "request": request})
+        return orig(model, request, max_output_tokens, min_segments)
+
+    monkeypatch.setattr(podcast_script, "write_script", spy_write)
+
+    # Free plan: estimate & create without Google Search grounding, with speed 0.8.
+    est_free = client.post(
+        "/api/podcasts/topic/estimate",
+        json={"topic": "How lithium batteries work", "duration_minutes": 5, "style": "narrator",
+              "language": "en", "speed": 0.8},
+        headers=bob,
+    )
+    assert est_free.status_code == 200, est_free.text
+    assert est_free.json()["search_grounded"] is False
+    assert est_free.json()["voices"]["speed"] == 0.8
+
+    r_free = client.post(
+        "/api/podcasts/topic",
+        json={"topic": "How lithium batteries work", "duration_minutes": 5, "style": "narrator",
+              "language": "en", "speed": 0.8},
+        headers=bob,
+    )
+    assert r_free.status_code == 202, r_free.text
+    p_free = r_free.json()
+    assert p_free["status"] == "done"
+    assert p_free["sources"][0]["source_kind"] == "topic"
+    assert p_free["sources"][0]["search_grounded"] is False
+    assert p_free["voices"]["speed"] == 0.8
+    assert calls[-1]["is_topic"] is True and calls[-1]["use_search"] is False
+    assert "<topic>" in calls[-1]["request"]
+
+    # Paid/admin plan: estimate & create WITH Google Search grounding, with speed 1.2.
+    est_admin = client.post(
+        "/api/podcasts/topic/estimate",
+        json={"topic": "Latest breakthroughs in fusion energy", "duration_minutes": 5, "style": "two_hosts",
+              "language": "fr", "speed": 1.2},
+    )
+    assert est_admin.status_code == 200, est_admin.text
+    assert est_admin.json()["search_grounded"] is True
+    assert est_admin.json()["voices"]["speed"] == 1.2
+
+    r_admin = client.post(
+        "/api/podcasts/topic",
+        json={"topic": "Latest breakthroughs in fusion energy", "duration_minutes": 5, "style": "two_hosts",
+              "language": "fr", "speed": 1.2},
+    )
+    assert r_admin.status_code == 202, r_admin.text
+    p_admin = r_admin.json()
+    assert p_admin["status"] == "done"
+    assert p_admin["sources"][0]["source_kind"] == "topic"
+    assert p_admin["sources"][0]["search_grounded"] is True
+    assert p_admin["voices"]["speed"] == 1.2
+    assert calls[-1]["is_topic"] is True and calls[-1]["use_search"] is True
+    assert "Google Search" in calls[-1]["request"]
+
+    # Gemini TTS translates numeric speed to a pace style hint; Fish sends numeric speed directly.
+    voices_fast = {"provider": "google", "language": "en", "speed": 1.2,
+                   "roles": [{"role": "narrator", "name": "Alex", "voice_id": "Kore", "style": "warm"}]}
+    req = tts.gemini_request([{"speaker": "A", "text": "Hello."}], "narrator", "en", voices_fast)
+    style_hint = req["input"][0]["content"][0]["annotations"][0]["style"]
+    assert "warm" in style_hint and "brisk" in style_hint
+
+    # Search-grounded JSON responses wrapped in markdown fences parse cleanly.
+    fenced = '```json\n{"title": "Fusion", "segments": [{"speaker": "A", "text": "Hello world."}]}\n```'
+    parsed = podcast_script.parse_script(fenced, "narrator", "en")
+    assert parsed["title"] == "Fusion" and len(parsed["segments"]) == 1

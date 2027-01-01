@@ -302,10 +302,14 @@ export interface PodcastBudget {
   note: string;
 }
 
+export const PODCAST_SPEEDS = [0.8, 0.9, 1, 1.1, 1.2] as const;
+
 export interface PodcastOptions {
   providers: { id: PodcastProvider; available: boolean; model: string; reason: string | null }[];
   durations: number[];
   styles: PodcastStyle[];
+  speeds?: number[];
+  topic_search_grounded?: boolean;
   storage_configured: boolean;
   can_generate: boolean;
   budget: PodcastBudget;
@@ -318,6 +322,27 @@ export interface PodcastRequest {
   style: PodcastStyle;
   duration_minutes: number;
   language?: PodcastLanguage;
+  speed?: number;
+}
+
+export interface TopicPodcastRequest {
+  topic: string;
+  provider?: PodcastProvider;
+  style: PodcastStyle;
+  duration_minutes: number;
+  language?: PodcastLanguage;
+  speed?: number;
+}
+
+export interface TopicPodcastEstimate {
+  can_generate: boolean;
+  code: string | null;
+  message: string | null;
+  provider: PodcastProvider;
+  search_grounded: boolean;
+  cost: { currency: "USD"; price_known: boolean; estimated_max_usd: number | null };
+  budget: PodcastBudget;
+  voices?: PodcastVoices | null;
 }
 
 export interface PodcastEstimate {
@@ -401,13 +426,14 @@ export interface Podcast {
     uncertain: boolean;
   };
   sources: {
-    link_id: number;
+    link_id: number | null;
     title: string;
     url: string;
-    type?: "video" | "pdf" | "web";
+    type?: "video" | "pdf" | "web" | "topic";
     used: string[];
     truncated: boolean;
-    source_kind?: "link" | "rss";
+    source_kind?: "link" | "rss" | "topic";
+    search_grounded?: boolean;
     rss_post_id?: number | null;
     word_count?: number | null;
     duration_seconds?: number | null;

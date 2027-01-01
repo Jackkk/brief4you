@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import budget, events, podcast_costs, podcast_queue, podcast_script, podcast_voice, podcast_worker, storage, tts
+from . import admin_settings, budget, events, podcast_costs, podcast_queue, podcast_script, podcast_voice, podcast_worker, storage, tts
 from .auth import current_user, require_admin
 from .config import (get_fish_api_key, get_fish_model, get_gemini_api_key, get_gemini_tts_model,
                      get_podcast_daily_limit, get_podcast_max_queued, get_podcast_script_model,
@@ -25,7 +25,7 @@ from .file_response import ranged_file_response
 from .podcast_messages import ApiError, message
 from .pricing import MICROS, usd
 from .schemas import iso8601
-from .users import is_admin
+from .users import is_admin, user_plan
 
 router = APIRouter(prefix="/api", tags=["podcasts"], dependencies=[Depends(current_user)])
 admin_router = APIRouter(prefix="/api", tags=["podcasts"], dependencies=[Depends(require_admin)])
@@ -34,6 +34,7 @@ public_router = APIRouter(prefix="/api", tags=["podcasts"])
 PROVIDERS = ("google", "fish")
 STYLES = ("narrator", "two_hosts")
 DURATIONS = (5, 10, 15, 20)
+SPEEDS = (0.8, 0.9, 1.0, 1.1, 1.2)
 ACTIVE = ("queued", "running")
 URL_SECRET_KEY = "podcast_url_secret"
 
@@ -49,6 +50,7 @@ class PodcastIn(BaseModel):
     style: Literal["narrator", "two_hosts"]
     duration_minutes: Literal[5, 10, 15, 20]
     language: Optional[PodcastLanguage] = None
+    speed: Optional[float] = Field(default=None, ge=podcast_voice.SPEED_MIN, le=podcast_voice.SPEED_MAX)
 
     @field_validator("link_ids")
     @classmethod
@@ -56,6 +58,23 @@ class PodcastIn(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("link_ids must be unique")
         return value
+
+
+class TopicPodcastIn(BaseModel):
+    topic: str = Field(min_length=2, max_length=2000)
+    provider: Optional[Literal["google", "fish"]] = None
+    style: Literal["narrator", "two_hosts"] = "two_hosts"
+    duration_minutes: Literal[5, 10, 15, 20] = 5
+    language: Optional[PodcastLanguage] = None
+    speed: Optional[float] = Field(default=None, ge=podcast_voice.SPEED_MIN, le=podcast_voice.SPEED_MAX)
+
+    @field_validator("topic")
+    @classmethod
+    def strip_topic(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("topic must not be empty")
+        return cleaned
 
 
 class RetryIn(BaseModel):
@@ -147,7 +166,7 @@ def podcast_out(db: Session, p: Podcast, lang: str) -> dict:
             "uncertain": bool(p.uncertain),
         },
         "sources": [{**{k: s.get(k) for k in ("link_id", "title", "url", "used", "truncated")},
-                     **{k: s.get(k) for k in ("source_kind", "rss_post_id", "word_count", "duration_seconds") if s.get(k) is not None},
+                     **{k: s.get(k) for k in ("source_kind", "rss_post_id", "word_count", "duration_seconds", "search_grounded") if s.get(k) is not None},
                      "type": s.get("type") or ("video" if s.get("video_id") else "web")} for s in p.sources or []],
         "missing_sources": [],
         "length": length_out(p, lang),
@@ -253,10 +272,21 @@ def script_reservation(model: str, request: str, duration_minutes: int, wpm: int
     return None if first is None or extend is None else first + extend
 
 
-def plan_voices(db: Session, provider: str, language: str, style: str) -> tuple:
+def plan_voices(db: Session, provider: str, language: str, style: str,
+                speed_override: Optional[float] = None) -> tuple:
     voices = podcast_voice.snapshot(podcast_voice.effective(db), provider, language, style,
                                     podcast_script.speakers(style, language))
+    if speed_override is not None:
+        voices["speed"] = round(float(speed_override), 2)
     return voices, podcast_voice.planned_rate(db, provider, language, style, voices["speed"])
+
+
+def _default_provider() -> str:
+    if not provider_missing("google"):
+        return "google"
+    if not provider_missing("fish"):
+        return "fish"
+    return "google"
 
 
 def _plan(db: Session, user: User, body: PodcastIn, language: str, guidelines: str) -> Plan:
@@ -281,7 +311,7 @@ def _plan(db: Session, user: User, body: PodcastIn, language: str, guidelines: s
     ordered = [by_id[i] for i in body.link_ids]
     sources = podcast_script.collect_sources(db, ordered, language)
     material = podcast_script.build_material([s for s in sources if s.usable])
-    voices, wpm = plan_voices(db, body.provider, language, body.style)
+    voices, wpm = plan_voices(db, body.provider, language, body.style, speed_override=body.speed)
     request = podcast_script.build_request(name, body.style, body.duration_minutes, language, guidelines,
                                            material, wpm)
     script_max = script_reservation(get_podcast_script_model(), request, body.duration_minutes, wpm)
@@ -310,7 +340,8 @@ def options(user: User = Depends(current_user), db: Session = Depends(get_db)):
             reason = "pricing_unknown"
         providers.append({"id": provider, "available": reason is None, "model": tts_model(provider),
                           "styles": list(STYLES), "languages": list(podcast_voice.LANGUAGES), "reason": reason})
-    return {"providers": providers, "durations": list(DURATIONS), "styles": list(STYLES),
+    return {"providers": providers, "durations": list(DURATIONS), "styles": list(STYLES), "speeds": list(SPEEDS),
+            "topic_search_grounded": admin_settings.is_topic_podcast_search_enabled_for_plan(db, user_plan(user)),
             "storage_configured": storage_ok,
             "can_generate": storage_ok and any(p["available"] for p in providers),
             "budget": _budget(db, lang)}
@@ -450,6 +481,100 @@ def create_podcast(body: PodcastIn, user: User = Depends(current_user), db: Sess
     return podcast_out(db, p, lang)
 
 
+def _plan_topic(db: Session, user: User, body: TopicPodcastIn) -> tuple:
+    provider = body.provider or _default_provider()
+    language = body.language or user.language
+    use_search = admin_settings.is_topic_podcast_search_enabled_for_plan(db, user_plan(user))
+    voices, wpm = plan_voices(db, provider, language, body.style, speed_override=body.speed)
+    request = podcast_script.build_topic_request(body.topic, body.style, body.duration_minutes, language,
+                                                 wpm, use_search=use_search)
+    script_max = script_reservation(get_podcast_script_model(), request, body.duration_minutes, wpm)
+    audio_max = podcast_costs.audio_pre_max(provider, tts_model(provider), body.style,
+                                            body.duration_minutes, wpm, voices)
+    total = None if script_max is None or audio_max is None else script_max + audio_max
+    target_words = podcast_script.target_words(body.duration_minutes, wpm)
+    return provider, language, use_search, voices, wpm, script_max, audio_max, total, target_words
+
+
+@router.post("/podcasts/topic/estimate")
+def estimate_topic(body: TopicPodcastIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    lang = user.language
+    provider, _language, use_search, voices, wpm, script_max, audio_max, total, target_words = _plan_topic(db, user, body)
+    budget_now = _budget(db, lang)
+    code = None
+    params = {"provider": provider}
+    if provider_missing(provider):
+        code = "provider_not_configured"
+    elif storage.get_storage() is None:
+        code = "storage_not_configured"
+    elif total is None:
+        code, params["model"] = "pricing_unknown", (
+            get_podcast_script_model() if script_max is None else tts_model(provider))
+    elif total > round(budget_now["remaining_usd"] * MICROS):
+        code = "budget_exhausted"
+        params.update(needed=f"{total / MICROS:.2f}", remaining=f"{budget_now['remaining_usd']:.2f}")
+    return {
+        "can_generate": code is None, "code": code, "message": message(code, lang, **params) if code else None,
+        "provider": provider,
+        "search_grounded": use_search,
+        "cost": {"currency": "USD", "price_known": total is not None, "estimated_max_usd": usd(total),
+                 "script_usd": usd(script_max), "audio_usd": usd(audio_max)},
+        "budget": budget_now,
+        "length": {"target_words": target_words, "words_per_minute": wpm, "source_words": 0,
+                   "warning": None, "message": None},
+        "voices": voices_out(voices),
+    }
+
+
+@router.post("/podcasts/topic", status_code=status.HTTP_202_ACCEPTED)
+def create_topic_podcast(body: TopicPodcastIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    lang = user.language
+    provider, language, use_search, voices, wpm, script_max, audio_max, total, target_words = _plan_topic(db, user, body)
+    _check_setup(provider, lang)
+    if total is None:
+        model = get_podcast_script_model() if script_max is None else tts_model(provider)
+        raise ApiError(503, "pricing_unknown", lang, {"model": model})
+
+    _lock_user(db, user)
+    _check_capacity(db, user, lang)
+    limit = get_podcast_daily_limit()
+    if limit and not is_admin(user):
+        today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        used = db.scalar(select(func.count()).select_from(PodcastRun).where(
+            PodcastRun.user_id == user.id, PodcastRun.created_at >= today))
+        if used >= limit:
+            raise ApiError(429, "daily_limit", lang, {"limit": limit}, limit=limit)
+    month = _reserve_or_402(db, lang, total)
+
+    short_topic = re.sub(r"\s+", " ", body.topic).strip()[:80]
+    topic_label = message("topic_name", language)
+    now = utcnow()
+    p = Podcast(
+        user_id=user.id, project_id=None, project_name=topic_label,
+        title=short_topic, provider=provider, model=tts_model(provider),
+        script_model=get_podcast_script_model(), style=body.style, duration_minutes=body.duration_minutes,
+        language=language, status="queued", stage="queued",
+        sources=[{"link_id": None, "title": short_topic, "url": "", "video_id": None,
+                  "type": "topic", "source_kind": "topic", "used": ["topic"],
+                  "truncated": False, "search_grounded": use_search}],
+        source_material=body.topic, prompt_snapshot="",
+        tts_settings=voices,
+        length_info={"mode": "topic", "use_search": use_search,
+                     "target_words": target_words, "words_per_minute": wpm,
+                     "source_words": 0, "first_words": None, "script_words": None, "expansion": None},
+        storage_prefix=f"podcasts/{uuid.uuid4().hex}", price_known=True,
+        estimated_max_micros=total, reserved_micros=total, budget_month=month,
+        created_at=now, updated_at=now,
+    )
+    db.add(p)
+    db.add(PodcastRun(user_id=user.id))
+    db.commit()
+    podcast_worker.submit(p.id)
+    db.refresh(p)
+    events.notify(user.id, "podcasts")
+    return podcast_out(db, p, lang)
+
+
 @router.get("/podcasts")
 def list_podcasts(project_id: Optional[int] = None, user: User = Depends(current_user),
                   db: Session = Depends(get_db)):
@@ -504,8 +629,12 @@ def retry_podcast(podcast_id: int, body: Optional[RetryIn] = None, user: User = 
                            "words_per_minute": wpm, "source_words": podcast_script.source_words(material),
                            "first_words": None, "script_words": None, "expansion": None}
         wpm = length_info["words_per_minute"]
-        request = podcast_script.build_request(p.project_name, p.style, p.duration_minutes, p.language,
-                                               p.prompt_snapshot, p.source_material or "", wpm)
+        if length_info.get("mode") == "topic":
+            request = podcast_script.build_topic_request(p.source_material or "", p.style, p.duration_minutes,
+                                                         p.language, wpm, use_search=bool(length_info.get("use_search")))
+        else:
+            request = podcast_script.build_request(p.project_name, p.style, p.duration_minutes, p.language,
+                                                   p.prompt_snapshot, p.source_material or "", wpm)
         script_max = script_reservation(p.script_model, request, p.duration_minutes, wpm)
         audio_max = podcast_costs.audio_pre_max(p.provider, p.model, p.style, p.duration_minutes, wpm, voices)
         needed = None if script_max is None or audio_max is None else script_max + audio_max

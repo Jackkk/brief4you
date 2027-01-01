@@ -124,6 +124,7 @@ def default_rss_policies() -> dict:
         "retention_days": {"free": 60, "admin": 180, "owner": None},
         "auto_podcast_plans": {"free": True, "admin": True, "owner": True},
         "auto_analyze_capture_plans": {"free": True, "admin": True, "owner": True},
+        "topic_podcast_search_plans": {"free": False, "admin": True, "owner": True},
     }
 
 
@@ -164,6 +165,10 @@ def get_rss_policies(db: Session) -> dict:
         for tier in PLAN_TIERS:
             if tier in parsed["auto_analyze_capture_plans"]:
                 base["auto_analyze_capture_plans"][tier] = bool(parsed["auto_analyze_capture_plans"][tier])
+    if isinstance(parsed.get("topic_podcast_search_plans"), dict):
+        for tier in PLAN_TIERS:
+            if tier in parsed["topic_podcast_search_plans"]:
+                base["topic_podcast_search_plans"][tier] = bool(parsed["topic_podcast_search_plans"][tier])
     return base
 
 
@@ -187,6 +192,10 @@ def set_rss_policies(db: Session, updates: dict) -> dict:
         for tier in PLAN_TIERS:
             if tier in updates["auto_analyze_capture_plans"]:
                 current["auto_analyze_capture_plans"][tier] = bool(updates["auto_analyze_capture_plans"][tier])
+    if isinstance(updates.get("topic_podcast_search_plans"), dict):
+        for tier in PLAN_TIERS:
+            if tier in updates["topic_podcast_search_plans"]:
+                current["topic_podcast_search_plans"][tier] = bool(updates["topic_podcast_search_plans"][tier])
     row = db.get(AppMeta, RSS_POLICIES_KEY)
     payload = json.dumps(current)
     if row is None:
@@ -215,6 +224,13 @@ def is_auto_podcast_enabled_for_plan(db: Session, plan: str) -> bool:
 def is_auto_analyze_capture_enabled_for_plan(db: Session, plan: str) -> bool:
     pol = get_rss_policies(db)
     return bool(pol["auto_analyze_capture_plans"].get(plan, True))
+
+
+def is_topic_podcast_search_enabled_for_plan(db: Session, plan: str) -> bool:
+    """Google Search grounding for on-the-fly topic podcasts (disabled on free plan, enabled on paid/admin/owner)."""
+    pol = get_rss_policies(db)
+    default = plan != "free"
+    return bool(pol["topic_podcast_search_plans"].get(plan, default))
 
 
 def default_chat_models() -> dict:

@@ -342,6 +342,8 @@ struct Brief4youWidgetView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(playing ? "Pause podcast" : "Play latest podcast")
                 railDivider
+                railButton(icon: "mic.fill", url: "brief4you://create-podcast?voice=1", label: "Speak a podcast topic")
+                railDivider
                 railButton(icon: "plus", url: "brief4you://add", label: "Brief copied link")
                 railDivider
                 railButton(icon: "books.vertical.fill", url: "brief4you://library", label: "Library")
@@ -410,6 +412,8 @@ struct Brief4youWidgetView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(playing ? "Pause podcast" : "Play latest podcast")
+                railDivider
+                railButton(icon: "mic.fill", url: "brief4you://create-podcast?voice=1", label: "Speak a podcast topic")
                 railDivider
                 railButton(icon: "plus", url: "brief4you://add", label: "Brief copied link")
             }

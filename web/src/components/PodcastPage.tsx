@@ -3,6 +3,7 @@ import { apiUrl, podcastQueueApi, podcastsApi, projectsApi, rssApi, type RssConf
 import { useI18n, type Language, type Translate } from "../i18n";
 import {
   PODCAST_LANGUAGES,
+  PODCAST_SPEEDS,
   type Link,
   type Podcast,
   type PodcastEstimate,
@@ -14,7 +15,9 @@ import {
   type PodcastStyle,
   type PodcastVoices,
   type Project,
+  type TopicPodcastEstimate,
 } from "../types";
+import { languageMeta } from "../languages";
 
 import PodcastScheduleCard from "./PodcastScheduleCard";
 import { SparkBurst, VioletArtisan, type ArtisanWork } from "./MicroDelight";
@@ -161,6 +164,374 @@ async function download(id: number) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+const PODCAST_PREFS_KEY = "brief4you_podcast_prefs";
+
+interface PodcastPrefs {
+  duration: number;
+  language?: PodcastLanguage;
+  style: PodcastStyle;
+  speed: number;
+}
+
+function loadPodcastPrefs(defaultLanguage: PodcastLanguage): PodcastPrefs {
+  try {
+    const raw = window.localStorage.getItem(PODCAST_PREFS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PodcastPrefs>;
+      return {
+        duration: [5, 10, 15, 20].includes(Number(parsed.duration)) ? Number(parsed.duration) : 5,
+        language: parsed.language && PODCAST_LANGUAGES.some((l) => l.code === parsed.language)
+          ? parsed.language
+          : defaultLanguage,
+        style: parsed.style === "narrator" || parsed.style === "two_hosts" ? parsed.style : "two_hosts",
+        speed: PODCAST_SPEEDS.includes(Number(parsed.speed) as (typeof PODCAST_SPEEDS)[number])
+          ? Number(parsed.speed)
+          : 1,
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { duration: 5, language: defaultLanguage, style: "two_hosts", speed: 1 };
+}
+
+function savePodcastPrefs(next: Partial<PodcastPrefs>, defaultLanguage: PodcastLanguage): void {
+  try {
+    const merged = { ...loadPodcastPrefs(defaultLanguage), ...next };
+    window.localStorage.setItem(PODCAST_PREFS_KEY, JSON.stringify(merged));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function formatSpeed(speed: number, fr: boolean): string {
+  const s = speed === 1 ? "1" : speed.toFixed(1);
+  return `${fr ? s.replace(".", ",") : s}×`;
+}
+
+/** Compact on-the-fly topic podcast creator with optional speech-to-text and a quick options popup. */
+function TopicPodcastCard({
+  options,
+  defaultLanguage,
+  onCreated,
+  onError,
+}: {
+  options: PodcastOptions | null;
+  defaultLanguage: Language;
+  onCreated: (p: Podcast) => void;
+  onError: (err: unknown) => void;
+}) {
+  const { lang } = useI18n();
+  const fr = lang === "fr";
+  const [topic, setTopic] = useState("");
+  const [popupOpen, setPopupOpen] = useState(false);
+  const [duration, setDuration] = useState(() => loadPodcastPrefs(defaultLanguage).duration);
+  const [language, setLanguage] = useState<PodcastLanguage>(
+    () => loadPodcastPrefs(defaultLanguage).language ?? defaultLanguage,
+  );
+  const [style, setStyle] = useState<PodcastStyle>(() => loadPodcastPrefs(defaultLanguage).style);
+  const [speed, setSpeed] = useState<number>(() => loadPodcastPrefs(defaultLanguage).speed);
+  const [estimate, setEstimate] = useState<TopicPodcastEstimate | null>(null);
+  const [estimating, setEstimating] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+
+  const SpeechCtor =
+    typeof window !== "undefined"
+      ? ((window as unknown as Record<string, unknown>).SpeechRecognition ||
+          (window as unknown as Record<string, unknown>).webkitSpeechRecognition)
+      : null;
+
+  const toggleVoice = () => {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    if (!SpeechCtor || typeof SpeechCtor !== "function") return;
+    const rec = new (SpeechCtor as new () => {
+      lang: string;
+      interimResults: boolean;
+      continuous: boolean;
+      onresult: ((e: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    })();
+    rec.lang = language === "fr" ? "fr-FR" : language === "en-GB" ? "en-GB" : language;
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = (e) => {
+      let text = "";
+      for (let i = 0; i < e.results.length; i++) {
+        text += e.results[i][0].transcript;
+      }
+      setTopic(text.trim());
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  };
+
+  useEffect(() => {
+    if (!popupOpen || topic.trim().length < 2) {
+      setEstimate(null);
+      return;
+    }
+    let stale = false;
+    setEstimating(true);
+    const timer = window.setTimeout(() => {
+      podcastsApi
+        .estimateTopic({ topic: topic.trim(), duration_minutes: duration, style, language, speed })
+        .then((res) => {
+          if (!stale) setEstimate(res);
+        })
+        .catch(() => {
+          if (!stale) setEstimate(null);
+        })
+        .finally(() => {
+          if (!stale) setEstimating(false);
+        });
+    }, 250);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [popupOpen, topic, duration, style, language, speed]);
+
+  const openOptions = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (topic.trim().length < 2) return;
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+    }
+    setPopupOpen(true);
+  };
+
+  const confirmCreate = async () => {
+    if (topic.trim().length < 2 || creating) return;
+    savePodcastPrefs({ duration, language, style, speed }, defaultLanguage);
+    setCreating(true);
+    try {
+      const created = await podcastsApi.createTopic({
+        topic: topic.trim(),
+        duration_minutes: duration,
+        style,
+        language,
+        speed,
+      });
+      setTopic("");
+      setPopupOpen(false);
+      onCreated(created);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const grounded = estimate?.search_grounded ?? options?.topic_search_grounded ?? false;
+
+  return (
+    <section className="card" style={{ marginBottom: 16 }}>
+      <form onSubmit={openOptions} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div>
+          <h3 style={{ margin: 0, fontSize: "1rem" }}>
+            {fr ? "Podcast sur n'importe quel sujet" : "Podcast on anything"}
+          </h3>
+          <p className="muted small-text" style={{ margin: "2px 0 0" }}>
+            {fr
+              ? "Tapez ou dictez un sujet : choisissez la durée, la langue, les narrateurs et la vitesse."
+              : "Type or speak any topic, then pick duration, language, narrators, and speed."}
+          </p>
+        </div>
+        <div className="row" style={{ gap: 8, alignItems: "center" }}>
+          <input
+            type="text"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder={fr ? "Ex. : Explique-moi l'informatique quantique…" : "e.g. Explain quantum computing simply…"}
+            maxLength={2000}
+            style={{ flex: 1 }}
+            aria-label={fr ? "Sujet du podcast" : "Podcast topic"}
+          />
+          {Boolean(SpeechCtor) && (
+            <button
+              type="button"
+              className={listening ? "small" : "secondary small"}
+              onClick={toggleVoice}
+              data-tip={fr ? "Dicter le sujet" : "Speak topic"}
+              aria-label={fr ? "Dicter le sujet" : "Speak topic"}
+              style={listening ? { background: "var(--accent, #5b21b6)", color: "#fff" } : undefined}
+            >
+              {listening ? (fr ? "Stop" : "Stop") : "🎤"}
+            </button>
+          )}
+          <button
+            type="submit"
+            className="small"
+            disabled={topic.trim().length < 2 || options?.can_generate === false}
+          >
+            {fr ? "Créer" : "Send"}
+          </button>
+        </div>
+      </form>
+
+      {popupOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={fr ? "Options du podcast" : "Podcast options"}
+          onClick={() => !creating && setPopupOpen(false)}
+        >
+          <div
+            className="modal card"
+            style={{ maxWidth: 460, width: "100%", display: "flex", flexDirection: "column", gap: 14 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+              <div>
+                <h3 style={{ margin: 0 }}>{fr ? "Configurer l'épisode" : "Episode options"}</h3>
+                <p className="muted small-text" style={{ margin: "4px 0 0" }}>
+                  “{topic.trim()}”
+                </p>
+              </div>
+              <button
+                type="button"
+                className="secondary small"
+                disabled={creating}
+                onClick={() => setPopupOpen(false)}
+                aria-label={fr ? "Fermer" : "Close"}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="chip-picker" role="group" aria-label={fr ? "Durée" : "Duration"}>
+              <span className="muted small-text">{fr ? "Durée" : "Duration"}</span>
+              {(options?.durations ?? [5, 10, 15, 20]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={duration === d ? "chip active" : "chip"}
+                  onClick={() => {
+                    setDuration(d);
+                    savePodcastPrefs({ duration: d }, defaultLanguage);
+                  }}
+                >
+                  {d} min
+                </button>
+              ))}
+            </div>
+
+            <div className="chip-picker" role="group" aria-label={fr ? "Langue" : "Language"} style={{ flexWrap: "wrap" }}>
+              <span className="muted small-text">{fr ? "Langue" : "Language"}</span>
+              {PODCAST_LANGUAGES.map((l) => {
+                const meta = languageMeta(l.code);
+                return (
+                  <button
+                    key={l.code}
+                    type="button"
+                    className={language === l.code ? "chip active" : "chip"}
+                    data-tip={fr ? l.labelFr : l.labelEn}
+                    aria-label={fr ? l.labelFr : l.labelEn}
+                    onClick={() => {
+                      setLanguage(l.code);
+                      savePodcastPrefs({ language: l.code }, defaultLanguage);
+                    }}
+                  >
+                    {meta.flag} {meta.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="chip-picker" role="group" aria-label={fr ? "Narrateurs" : "Narrators"}>
+              <span className="muted small-text">{fr ? "Narrateurs" : "Narrators"}</span>
+              <button
+                type="button"
+                className={style === "narrator" ? "chip active" : "chip"}
+                onClick={() => {
+                  setStyle("narrator");
+                  savePodcastPrefs({ style: "narrator" }, defaultLanguage);
+                }}
+              >
+                {fr ? "1 narrateur" : "1 narrator"}
+              </button>
+              <button
+                type="button"
+                className={style === "two_hosts" ? "chip active" : "chip"}
+                onClick={() => {
+                  setStyle("two_hosts");
+                  savePodcastPrefs({ style: "two_hosts" }, defaultLanguage);
+                }}
+              >
+                {fr ? "2 narrateurs" : "2 hosts"}
+              </button>
+            </div>
+
+            <div className="chip-picker" role="group" aria-label={fr ? "Vitesse" : "Speed"}>
+              <span className="muted small-text">{fr ? "Vitesse" : "Speed"}</span>
+              {(options?.speeds ?? [...PODCAST_SPEEDS]).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={speed === s ? "chip active" : "chip"}
+                  onClick={() => {
+                    setSpeed(s);
+                    savePodcastPrefs({ speed: s }, defaultLanguage);
+                  }}
+                >
+                  {formatSpeed(s, fr)}
+                </button>
+              ))}
+            </div>
+
+            <div className="small-text muted" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <span>
+                {grounded
+                  ? (fr ? "🔎 Recherche web activée" : "🔎 Web search grounding enabled")
+                  : (fr ? "Mode connaissances (sans recherche web)" : "Knowledge mode (upgrade for web search)")}
+              </span>
+              <span>
+                {estimating
+                  ? (fr ? "Estimation…" : "Estimating…")
+                  : estimate?.cost.estimated_max_usd != null
+                    ? `≤ $${estimate.cost.estimated_max_usd.toFixed(2)}`
+                    : null}
+              </span>
+            </div>
+
+            {estimate?.message && !estimate.can_generate && (
+              <p className="error small-text" style={{ margin: 0 }}>{estimate.message}</p>
+            )}
+
+            <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="secondary small" disabled={creating} onClick={() => setPopupOpen(false)}>
+                {fr ? "Annuler" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                className="small"
+                disabled={creating || (estimate != null && !estimate.can_generate)}
+                onClick={() => void confirmCreate()}
+              >
+                {creating ? (fr ? "Lancement…" : "Starting…") : (fr ? "Générer le podcast" : "Generate podcast")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
 }
 
 /** My podcast list or a project → pick videos → create; plus the user's podcasts (followed until ready). */
@@ -312,6 +683,15 @@ export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedul
           {fr ? "Planification" : "Schedule"}
         </button>
       </div>
+
+      {podTab === "episodes" && (
+        <TopicPodcastCard
+          options={options}
+          defaultLanguage={defaultLanguage}
+          onCreated={created}
+          onError={onError}
+        />
+      )}
 
       {podTab === "create" && (
         queueOpen ? (
@@ -475,6 +855,7 @@ export function PodcastBuilder({
   const [style, setStyle] = useState<PodcastStyle>("two_hosts");
   const [duration, setDuration] = useState(10);
   const [language, setLanguage] = useState<PodcastLanguage>(defaultLanguage);
+  const [speed, setSpeed] = useState<number>(() => loadPodcastPrefs(defaultLanguage).speed);
   const [estimates, setEstimates] = useState<Partial<Record<PodcastProvider, PodcastEstimate>>>({});
   const [creating, setCreating] = useState<PodcastProvider | null>(null);
 
@@ -493,9 +874,9 @@ export function PodcastBuilder({
   // Re-estimate both providers when the choice changes (nothing is reserved by an estimate).
   const request = useCallback(
     (provider: PodcastProvider): PodcastRequest => ({
-      project_id: projectId, link_ids: selected, provider, style, duration_minutes: duration, language,
+      project_id: projectId, link_ids: selected, provider, style, duration_minutes: duration, language, speed,
     }),
-    [projectId, selected, style, duration, language],
+    [projectId, selected, style, duration, language, speed],
   );
   useEffect(() => {
     setEstimates({});
@@ -645,6 +1026,20 @@ export function PodcastBuilder({
               ))}
             </select>
           </div>
+          <div className="chip-picker" role="group" aria-label={lang === "fr" ? "Vitesse" : "Speed"}>
+            <span className="muted small-text">{lang === "fr" ? "Vitesse" : "Speed"}</span>
+            {(options?.speeds ?? [...PODCAST_SPEEDS]).map((s) =>
+              choice(
+                s,
+                speed,
+                (val) => {
+                  setSpeed(val);
+                  savePodcastPrefs({ speed: val }, defaultLanguage);
+                },
+                formatSpeed(s, lang === "fr"),
+              ),
+            )}
+          </div>
         </div>
 
         {selected.length === 0 ? (
@@ -741,15 +1136,19 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
     }
   };
 
+  const isTopic = p.sources.some((s) => s.source_kind === "topic" || s.type === "topic");
+  const isSearchGrounded = p.sources.some((s) => s.search_grounded);
   const meta = [
+    isTopic ? (lang === "fr" ? (isSearchGrounded ? "Sujet · Web" : "Sujet") : (isSearchGrounded ? "Topic · Web" : "Topic")) : null,
     p.style === "two_hosts" ? t("styleTwoHosts") : t("styleNarrator"),
     p.audio
       ? t("podcastLengthOf", { actual: minutes(p.audio.duration_seconds), target: p.duration_minutes })
       : t("minutesShort", { count: p.duration_minutes }),
     p.language.toUpperCase(),
+    p.voices?.speed && p.voices.speed !== 1 ? formatSpeed(p.voices.speed, lang === "fr") : null,
     p.provider === "google" ? "Google" : "Fish Audio",
     new Date(p.created_at).toLocaleDateString(lang),
-  ];
+  ].filter(Boolean);
   const active = ACTIVE.has(p.status);
   const prevStatus = useRef(p.status);
   const [celebrate, setCelebrate] = useState(false);

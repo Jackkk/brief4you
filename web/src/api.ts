@@ -2,7 +2,8 @@ import type {
   AdminDashboard, AdminPerfDbProbe, AdminPerformanceSnapshot, AdminUser, ChatHistory, ChatModelsConfig, DashboardPeriod, MessagesResponse, OwnerSettings, PodcastSchedule, PricingConfig,
   RssDiscoveredFeed, RssFeed, RssPolicies, RssPostDetail, RssPostHeader, UserMessage, VersionInfo,
   AppConfig, Chapters, DisplaySettings, ExtensionSettings, Link, PodcastQueue, LinkInput, Me, Podcast, PodcastEstimate, PodcastLanguage, PodcastOptions, PodcastPrompt, PodcastProvider,
-  PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TtsSettings, TtsSettingsResponse,
+  PodcastRequest, Project, Prompt, PromptInput, TokenResponse, TopicPodcastEstimate, TopicPodcastRequest,
+  TtsSettings, TtsSettingsResponse,
   UiTextChangeInput, UiTextHistoryItem, UiTextListResponse, UiTextSaveResponse, VoiceEntry,
   SourceTextResponse, VoiceOption,
 } from "./types";
@@ -251,6 +252,10 @@ export const podcastsApi = {
       body: JSON.stringify({ accept_possible_recharge: acceptPossibleRecharge }),
     }),
   remove: (id: number) => request<void>(`/api/podcasts/${id}`, { method: "DELETE" }),
+  estimateTopic: (body: TopicPodcastRequest) =>
+    request<TopicPodcastEstimate>("/api/podcasts/topic/estimate", { method: "POST", body: JSON.stringify(body) }),
+  createTopic: (body: TopicPodcastRequest) =>
+    request<Podcast>("/api/podcasts/topic", { method: "POST", body: JSON.stringify(body) }),
   /** A private link valid 30 minutes, usable by <audio> and downloads (no header needed). */
   audioUrl: (id: number, download = false) =>
     request<{ url: string; expires_at: string }>(`/api/podcasts/${id}/audio-url?download=${download ? 1 : 0}`, {

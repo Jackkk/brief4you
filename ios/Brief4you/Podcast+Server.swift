@@ -15,6 +15,14 @@ extension LinksAPI {
         try decode(await send("POST", "/api/podcasts", body: request))
     }
 
+    static func estimateTopicPodcast(_ request: TopicPodcastRequest) async throws -> TopicPodcastEstimate {
+        try decode(await send("POST", "/api/podcasts/topic/estimate", body: request))
+    }
+
+    static func createTopicPodcast(_ request: TopicPodcastRequest) async throws -> Podcast {
+        try decode(await send("POST", "/api/podcasts/topic", body: request))
+    }
+
     static func podcasts() async throws -> [Podcast] {
         try decode(await send("GET", "/api/podcasts"))
     }

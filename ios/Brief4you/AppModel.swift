@@ -88,6 +88,15 @@ final class AppModel {
             return
         }
 
+        if host == "create-podcast" {
+            let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            let voice = components?.queryItems?.first(where: { $0.name == "voice" })?.value
+            page = .podcast
+            podcasts.startTopicWithVoice = (voice == "1" || voice == "true")
+            podcasts.showTopicSheet = true
+            return
+        }
+
         if host == "play-latest" || host == "play" {
             let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
             pendingPlayPodcastID = components?.queryItems?.first(where: { $0.name == "id" })?.value

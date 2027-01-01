@@ -37,17 +37,33 @@ def chunk_text_bytes(segments: List[dict], style: str, voices: dict) -> int:
 
 # ---------- Google Gemini TTS ----------
 
+def _pace_hint(speed: Optional[float]) -> str:
+    """Translate a numeric speed multiplier into a gentle delivery cue for Gemini TTS (no numeric API field)."""
+    if speed is None or abs(speed - 1.0) < 0.05:
+        return ""
+    if speed <= 0.85:
+        return "slow, deliberate pace"
+    if speed < 1.0:
+        return "slightly slower, relaxed pace"
+    if speed >= 1.15:
+        return "brisk, energetic pace"
+    return "slightly brisk pace"
+
+
 def gemini_request(segments: List[dict], style: str, language: str, voices: dict) -> dict:
     """The `input` and `generation_config` of one Gemini TTS request (shown to the admin as a preview)."""
     roles = role_map(voices)
     lang = GEMINI_LANGUAGES.get(language, language)
+    pace = "" if voices.get("legacy") else _pace_hint(voices.get("speed"))
 
     def item(text: str, role: dict, with_speaker: bool) -> dict:
         meta = {"type": "speech_metadata"}
         if with_speaker:
             meta["speaker"] = role["name"]
-        if clean_style(role.get("style")):
-            meta["style"] = clean_style(role["style"])
+        base_style = clean_style(role.get("style"))
+        combined_style = ", ".join(part for part in (base_style, pace) if part)
+        if combined_style:
+            meta["style"] = combined_style
         out = {"type": "text", "text": text}
         if len(meta) > 1:
             out["annotations"] = [meta]

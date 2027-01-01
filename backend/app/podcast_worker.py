@@ -229,8 +229,14 @@ def _script_step(podcast_id: int, token: str) -> bool:
         p = _owned(db, podcast_id, token)
         info = dict(p.length_info or {})
         wpm = info.get("words_per_minute") or podcast_script.WORDS_PER_MINUTE
-        request = podcast_script.build_request(p.project_name, p.style, p.duration_minutes, p.language,
-                                               p.prompt_snapshot, p.source_material or "", wpm)
+        is_topic = info.get("mode") == "topic"
+        use_search = bool(is_topic and info.get("use_search"))
+        if is_topic:
+            request = podcast_script.build_topic_request(p.source_material or "", p.style, p.duration_minutes,
+                                                         p.language, wpm, use_search=use_search)
+        else:
+            request = podcast_script.build_request(p.project_name, p.style, p.duration_minutes, p.language,
+                                                   p.prompt_snapshot, p.source_material or "", wpm)
         max_out = podcast_script.script_max_output_tokens(p.duration_minutes, wpm)
         step_max = podcast_costs.script_step_max(p.script_model, len(request), max_out) or p.reserved_micros
         model = p.script_model
@@ -245,7 +251,12 @@ def _script_step(podcast_id: int, token: str) -> bool:
         db.commit()
 
     try:
-        result = _call_with_busy_retry(lambda: podcast_script.write_script(model, request, max_out, min_segments))
+        if is_topic or use_search:
+            result = _call_with_busy_retry(
+                lambda: podcast_script.write_script(model, request, max_out, min_segments,
+                                                    is_topic=is_topic, use_search=use_search))
+        else:
+            result = _call_with_busy_retry(lambda: podcast_script.write_script(model, request, max_out, min_segments))
         error = None
     except JobError as exc:
         result, error = None, exc
@@ -284,13 +295,15 @@ def _script_step(podcast_id: int, token: str) -> bool:
     log.info("podcast %s script: %s words for a target of %s", podcast_id, words, target_words)
 
     if extend:
-        _extend_step(podcast_id, token, request, script, model, max_out, min_segments, wanted_words)
+        _extend_step(podcast_id, token, request, script, model, max_out, min_segments, wanted_words,
+                     is_topic=is_topic, use_search=use_search)
     return _reserve_audio(podcast_id, token)
 
 
-def _extend_step(podcast_id, token, request, script, model, max_out, min_segments, wanted_words) -> None:
+def _extend_step(podcast_id, token, request, script, model, max_out, min_segments, wanted_words,
+                 is_topic: bool = False, use_search: bool = False) -> None:
     """At most ONE extra call when the script is too short. Its failure never fails the podcast."""
-    ext_request = podcast_script.build_extend_request(request, script, wanted_words)
+    ext_request = podcast_script.build_extend_request(request, script, wanted_words, is_topic=is_topic)
     step_max = podcast_costs.script_step_max(model, len(ext_request), max_out)
     with SessionLocal() as db:
         p = _owned(db, podcast_id, token)
@@ -304,7 +317,12 @@ def _extend_step(podcast_id, token, request, script, model, max_out, min_segment
         db.commit()
 
     try:
-        result = _call_with_busy_retry(lambda: podcast_script.write_script(model, ext_request, max_out, min_segments))
+        if is_topic or use_search:
+            result = _call_with_busy_retry(
+                lambda: podcast_script.write_script(model, ext_request, max_out, min_segments,
+                                                    is_topic=is_topic, use_search=use_search))
+        else:
+            result = _call_with_busy_retry(lambda: podcast_script.write_script(model, ext_request, max_out, min_segments))
         error = None
     except JobError as exc:
         result, error = None, exc

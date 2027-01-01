@@ -18,6 +18,10 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Brief4you uses the microphone to transcribe your podcast topic when you speak.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Brief4you converts your spoken topic into text to create an on-the-fly podcast.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
