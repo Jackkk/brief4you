@@ -458,7 +458,7 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
       <div className="texts-sticky-bar card">
         <div className="texts-toolbar-top">
           <div className="texts-lang-group" role="group" aria-label={fr ? "Langues affichées" : "Visible languages"}>
-            <span className="texts-bar-label">{fr ? "Langues :" : "Languages:"}</span>
+            <span className="texts-bar-label" style={{ paddingBottom: 7 }}>{fr ? "Langues :" : "Languages:"}</span>
             {languages.map((lg) => {
               const active = selectedLangs.includes(lg);
               const meta = languageMeta(lg);
@@ -467,29 +467,37 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
               return (
                 <div key={lg} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
                   {lg !== "en" && (
-                    <button
-                      type="button"
-                      className="texts-pill small"
-                      disabled={checking}
-                      data-tip={
-                        fr
-                          ? "Vérifie par IA si les textes utilisent des mots et expressions naturels dans cette langue (résolus / signalés)."
-                          : "AI checks whether texts use regular words and expressions in this language (resolved / flagged)."
-                      }
-                      onClick={() => void handleRunReview(lg)}
-                      style={{ fontSize: "0.7rem", padding: "1px 6px" }}
-                    >
-                      {checking
-                        ? (
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                            <span className="spinner" aria-hidden style={{ width: 10, height: 10, borderWidth: 1.5 }} />
-                            {reviewProgressPct > 0 ? `${reviewProgressPct}%` : (fr ? "Vérif…" : "Checking…")}
-                          </span>
-                        )
-                        : sum && sum.total > 0
-                          ? `${fr ? "À revoir" : "Review"} ${sum.resolved}/${sum.total}`
-                          : fr ? "À revoir" : "Review"}
-                    </button>
+                    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
+                      <span
+                        className="muted"
+                        style={{ fontSize: "0.62rem", fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", lineHeight: 1 }}
+                      >
+                        {fr ? "Check" : "Check"}
+                      </span>
+                      <button
+                        type="button"
+                        className="texts-pill small"
+                        disabled={checking}
+                        data-tip={
+                          fr
+                            ? "Vérifie par IA si les textes utilisent des mots et expressions naturels dans cette langue (résolus / signalés)."
+                            : "AI checks whether texts use regular words and expressions in this language (resolved / flagged)."
+                        }
+                        onClick={() => void handleRunReview(lg)}
+                        style={{ fontSize: "0.7rem", padding: "1px 6px" }}
+                      >
+                        {checking
+                          ? (
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                              <span className="spinner" aria-hidden style={{ width: 10, height: 10, borderWidth: 1.5 }} />
+                              {reviewProgressPct > 0 ? `${reviewProgressPct}%` : (fr ? "Vérif…" : "Checking…")}
+                            </span>
+                          )
+                          : sum && sum.total > 0
+                            ? `${fr ? "À revoir" : "Review"} ${sum.resolved}/${sum.total}`
+                            : fr ? "À revoir" : "Review"}
+                      </button>
+                    </div>
                   )}
                   <button
                     type="button"
