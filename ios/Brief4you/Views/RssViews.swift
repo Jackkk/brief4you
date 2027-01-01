@@ -1018,194 +1018,445 @@ struct MessagesView: View {
 
 // MARK: - Podcast Schedule Configuration Card (in Podcast tab)
 
+private enum ScheduleSourceMode: String, CaseIterable, Identifiable {
+    case allFeeds
+    case selectedFeeds
+    case byProject
+
+    var id: String { rawValue }
+}
+
 struct PodcastScheduleCardView: View {
     @Environment(AppModel.self) private var model
     let projects: [Project]
     let onPodcastTriggered: () async -> Void
 
-    @State private var isExpanded = false
-    @State private var config: PodcastScheduleConfig?
-    @State private var newTimeDate = Calendar.current.date(from: DateComponents(hour: 7, minute: 30)) ?? .now
+    @State private var saved: PodcastScheduleConfig?
+    @State private var draft: PodcastScheduleConfig?
+    @State private var sourceMode: ScheduleSourceMode = .allFeeds
+    @State private var isEditing = false
+    @State private var showAdvanced = false
+    @State private var showDeleteConfirm = false
+    @State private var newTimeDate = Calendar.current.date(from: DateComponents(hour: 18, minute: 30)) ?? .now
     @State private var isSaving = false
+    @State private var isDeleting = false
     @State private var isRunning = false
-    @State private var showPrioritiesHelp = false
     @State private var updatingFeedID: Int?
     @State private var feedback: String?
+    @State private var feedbackIsError = false
     @State private var error: String?
 
     private let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "calendar.badge.clock")
-                            .foregroundStyle(Theme.accent)
-                        Text(L("Automated RSS Podcast Schedule"))
+        Group {
+            if let saved {
+                if isEditing, draft != nil {
+                    editorView(saved: saved)
+                } else if saved.exists == true {
+                    summaryView(cfg: saved)
+                } else {
+                    emptyView(cfg: saved)
+                }
+            } else {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text(L("Loading schedule…"))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .card()
+        .task {
+            await loadSchedule()
+            if model.rss.openScheduleRequested {
+                openEditorIfNeeded()
+                model.rss.openScheduleRequested = false
+            }
+        }
+        .onChange(of: model.rss.openScheduleRequested) { _, requested in
+            if requested {
+                openEditorIfNeeded()
+                model.rss.openScheduleRequested = false
+            }
+        }
+        .confirmationDialog(
+            L("Delete this schedule?"),
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button(L("Delete"), role: .destructive) {
+                Task { await deleteSchedule() }
+            }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("Automatic generation will stop. Your existing episodes and RSS feeds will not be deleted."))
+        }
+    }
+
+    // MARK: Empty state
+
+    private func emptyView(cfg: PodcastScheduleConfig) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: "clock")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 42, height: 42)
+                .background(Theme.accentSoft, in: Circle())
+
+            Text(L("Automated podcasts"))
+                .font(.headline)
+                .foregroundStyle(Theme.text)
+
+            Text(L("Receive an audio briefing at your chosen times from new articles and videos in your RSS feeds."))
+                .font(.caption)
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+
+            if !cfg.planAllowed {
+                Text(L("Automated podcast schedules are not enabled for your current plan."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+            } else {
+                Button {
+                    startEditing()
+                } label: {
+                    Label(L("Create a schedule"), systemImage: "plus")
+                }
+                .buttonStyle(.web(.primary, small: true))
+                .padding(.top, 2)
+            }
+
+            if let feedback {
+                Text(feedback)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(feedbackIsError ? Theme.danger : Theme.muted)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+    }
+
+    // MARK: Summary view (saved schedule)
+
+    private func summaryView(cfg: PodcastScheduleConfig) -> some View {
+        let mode = inferSourceMode(cfg)
+        let selectedFeeds = model.rss.feeds.filter { cfg.feedIDs.contains($0.id) }
+        let selectedProjects = projects.filter { Int($0.id).map(cfg.projectIDs.contains) == true }
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(L("Automated podcasts"))
                             .font(.headline)
-                        if let config {
-                            Badge(text: config.enabled ? L("Active") : L("Off"), kind: config.enabled ? .success : .neutral)
-                        }
+                            .foregroundStyle(Theme.text)
+                        Badge(text: cfg.enabled ? L("Active") : L("Paused"), kind: cfg.enabled ? .success : .neutral)
                     }
-                    Text(L("Morning or evening briefings from your RSS feeds, in your local timezone."))
+                    Text(cfg.enabled ? L("Running automatically in your timezone.") : L("Saved and currently paused."))
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Button(isExpanded ? L("Hide") : L("Configure")) {
-                    withAnimation { isExpanded.toggle() }
-                }
-                .buttonStyle(.web(.secondary, small: true))
+                Toggle(L("Active"), isOn: Binding(
+                    get: { cfg.enabled },
+                    set: { next in Task { await toggleEnabledOptimistic(next) } }
+                ))
+                .labelsHidden()
+                .tint(Theme.accent)
+                .disabled(!cfg.planAllowed)
             }
 
-            if isExpanded, let cfg = config {
-                Divider().overlay(Theme.border)
+            Divider().overlay(Theme.border)
 
-                Toggle(L("Enable scheduled auto-podcasts"), isOn: Binding(
-                    get: { cfg.enabled },
-                    set: { config?.enabled = $0 }
-                ))
-                .disabled(!cfg.planAllowed)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L("Local timezone")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                    HStack(spacing: 6) {
-                        TextField("Europe/Paris", text: Binding(
-                            get: { cfg.timezone },
-                            set: { config?.timezone = $0 }
-                        ))
-                        .webField()
-                        Button(L("Detect")) {
-                            config?.timezone = TimeZone.current.identifier
-                        }
-                        .buttonStyle(.web(.secondary, small: true))
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L("Delivery times (local)")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+            VStack(alignment: .leading, spacing: 12) {
+                summaryRow(label: L("Cadence")) {
                     FlowLayout(spacing: 6) {
                         ForEach(cfg.times, id: \.self) { slot in
-                            HStack(spacing: 4) {
-                                Text("⏰ \(slot)").font(.caption.weight(.bold))
-                                if cfg.times.count > 1 {
-                                    Button {
-                                        config?.times.removeAll { $0 == slot }
-                                    } label: {
-                                        Image(systemName: "xmark.circle.fill").font(.caption)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .foregroundStyle(Theme.accent)
-                            .background(Theme.accentSoft, in: Capsule())
-                        }
-                    }
-                    HStack {
-                        DatePicker("", selection: $newTimeDate, displayedComponents: .hourAndMinute)
-                            .labelsHidden()
-                        Button(L("+ Add time")) {
-                            let comps = Calendar.current.dateComponents([.hour, .minute], from: newTimeDate)
-                            let slot = String(format: "%02d:%02d", comps.hour ?? 7, comps.minute ?? 30)
-                            if !(config?.times.contains(slot) ?? true), (config?.times.count ?? 0) < 4 {
-                                config?.times.append(slot)
-                                config?.times.sort()
-                            }
-                        }
-                        .buttonStyle(.web(.secondary, small: true))
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(L("Episode grouping")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                    Picker(L("Grouping"), selection: Binding(
-                        get: { cfg.groupingMode },
-                        set: { config?.groupingMode = $0 }
-                    )) {
-                        Text(L("Global (1 podcast)")).tag("global")
-                        Text(L("Per project")).tag("per_project")
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(L("Projects & days")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                    Picker(L("Day mode"), selection: Binding(
-                        get: { cfg.dayMode },
-                        set: { config?.dayMode = $0 }
-                    )) {
-                        Text(L("Same every day")).tag("same_every_day")
-                        Text(L("Per day of week")).tag("per_day")
-                    }
-                    .pickerStyle(.segmented)
-
-                    if cfg.dayMode == "same_every_day" {
-                        FlowLayout(spacing: 6) {
-                            ForEach(0..<7, id: \.self) { idx in
-                                let on = cfg.activeDays.contains(idx)
-                                Button(L(String.LocalizationValue(dayNames[idx]))) {
-                                    if on { config?.activeDays.removeAll { $0 == idx } }
-                                    else { config?.activeDays.append(idx); config?.activeDays.sort() }
-                                }
-                                .font(.caption.weight(.semibold))
+                            Text(slot)
+                                .font(.caption.weight(.semibold).monospacedDigit())
                                 .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .foregroundStyle(on ? .white : Theme.text)
-                                .background(on ? Theme.accent : Theme.background, in: Capsule())
-                            }
+                                .padding(.vertical, 3)
+                                .foregroundStyle(Theme.accent)
+                                .background(Theme.accentSoft, in: Capsule())
                         }
-                        FlowLayout(spacing: 6) {
-                            ForEach(projects) { p in
-                                if let pid = Int(p.id) {
-                                    let on = cfg.projectIDs.contains(pid)
-                                    Button(p.name) {
-                                        if on { config?.projectIDs.removeAll { $0 == pid } }
-                                        else { config?.projectIDs.append(pid) }
-                                    }
-                                    .font(.caption.weight(.medium))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .foregroundStyle(on ? .white : Theme.text)
-                                    .background(on ? Theme.violet : Theme.background, in: Capsule())
-                                }
-                            }
+                    }
+                    Text("\(cfg.dayMode == "per_day" ? L("Custom per day") : formatDays(cfg.activeDays)) · \(cfg.timezone)")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+
+                summaryRow(label: L("Sources")) {
+                    switch mode {
+                    case .selectedFeeds:
+                        Text(selectedFeeds.isEmpty
+                             ? L("Selected feeds unavailable")
+                             : L("\(selectedFeeds.count) selected RSS feed(s)"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                        if !selectedFeeds.isEmpty {
+                            Text(selectedFeeds.prefix(4).map(\.title).joined(separator: ", "))
+                                .font(.caption)
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(2)
                         }
+                    case .byProject:
+                        Text(cfg.groupingMode == "per_project" ? L("One episode per project") : L("Selected projects"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                        Text(selectedProjects.isEmpty
+                             ? L("All projects with RSS feeds")
+                             : selectedProjects.map(\.name).joined(separator: ", "))
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(2)
+                    case .allFeeds:
+                        Text(L("All enabled RSS feeds"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                        let activeCount = model.rss.feeds.filter(\.enabled).count
+                        Text(L("\(activeCount) feeds included"))
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+
+                summaryRow(label: L("Format")) {
+                    let langLabel = Podcast.SpokenLanguage.from(cfg.language ?? model.language.rawValue).displayLabel
+                    let voices = cfg.style == "two_hosts" ? L("Two hosts") : L("Single narrator")
+                    let engine = cfg.provider == "fish" ? "Fish Audio" : "Google Gemini TTS"
+                    Text("\(cfg.durationMinutes) min · \(voices)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                    Text("\(langLabel) · \(engine)")
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+
+                summaryRow(label: L("Last run")) {
+                    if let lastRun = cfg.lastRunAt {
+                        Text(lastRun.formatted(date: .abbreviated, time: .shortened))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.text)
                     } else {
-                        ForEach(0..<7, id: \.self) { idx in
-                            let key = String(idx)
-                            let chosen = cfg.dayProjects[key] ?? []
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(dayNames[idx]).font(.caption.bold()).foregroundStyle(Theme.accent)
-                                FlowLayout(spacing: 6) {
-                                    ForEach(projects) { p in
-                                        if let pid = Int(p.id) {
-                                            let on = chosen.contains(pid)
-                                            Button(p.name) {
-                                                var list = config?.dayProjects[key] ?? []
-                                                if on { list.removeAll { $0 == pid } } else { list.append(pid) }
-                                                config?.dayProjects[key] = list
-                                            }
-                                            .font(.caption2.weight(.semibold))
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 4)
-                                            .foregroundStyle(on ? .white : Theme.text)
-                                            .background(on ? Theme.violet : Theme.background, in: Capsule())
+                        Text(L("Not yet run"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.text)
+                    }
+                    Text(L("Max \(cfg.maxPostsPerEpisode) stories · ≥ \(cfg.minPostWords) words"))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+
+            Divider().overlay(Theme.border)
+
+            if let error {
+                Text(error).font(.caption).foregroundStyle(Theme.danger)
+            }
+            if let feedback {
+                Text(feedback)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(feedbackIsError ? Theme.danger : Theme.success)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    Task { await runNow() }
+                } label: {
+                    HStack(spacing: 5) {
+                        if isRunning { ProgressView().tint(.white).controlSize(.mini) }
+                        else { Image(systemName: "play.fill").font(.caption2) }
+                        Text(L("Run now"))
+                    }
+                }
+                .buttonStyle(.web(.primary, small: true))
+                .disabled(isRunning || !cfg.planAllowed)
+
+                Button {
+                    startEditing()
+                } label: {
+                    Label(L("Edit"), systemImage: "pencil")
+                }
+                .buttonStyle(.web(.secondary, small: true))
+
+                Spacer()
+
+                Button {
+                    showDeleteConfirm = true
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.danger)
+                        .padding(8)
+                }
+                .buttonStyle(.plain)
+                .disabled(isDeleting)
+                .accessibilityLabel(L("Delete schedule"))
+            }
+        }
+    }
+
+    private func summaryRow<Content: View>(label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label.uppercased())
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(Theme.muted)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Editor view (3 calm sections + collapsible advanced)
+
+    private func editorView(saved: PodcastScheduleConfig) -> some View {
+        guard let cfg = draft else { return AnyView(EmptyView()) }
+        return AnyView(
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(saved.exists == true ? L("Edit schedule") : L("New schedule"))
+                            .font(.headline)
+                            .foregroundStyle(Theme.text)
+                        Text(L("Set your cadence, select your RSS feeds, and pick the audio format."))
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+                    }
+                    Spacer()
+                    Button(L("Cancel")) {
+                        cancelEditing()
+                    }
+                    .buttonStyle(.web(.secondary, small: true))
+                }
+
+                // Section 1: Cadence
+                Divider().overlay(Theme.border)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L("Cadence")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L("Delivery times")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                        FlowLayout(spacing: 6) {
+                            ForEach(cfg.times, id: \.self) { slot in
+                                HStack(spacing: 5) {
+                                    Text(slot).font(.caption.weight(.semibold).monospacedDigit())
+                                    if cfg.times.count > 1 {
+                                        Button {
+                                            draft?.times.removeAll { $0 == slot }
+                                        } label: {
+                                            Image(systemName: "xmark").font(.caption2.weight(.bold))
                                         }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(L("Remove time"))
                                     }
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .foregroundStyle(Theme.accent)
+                                .background(Theme.accentSoft, in: Capsule())
+                            }
+                        }
+                        HStack(spacing: 8) {
+                            DatePicker("", selection: $newTimeDate, displayedComponents: .hourAndMinute)
+                                .labelsHidden()
+                            Button {
+                                let comps = Calendar.current.dateComponents([.hour, .minute], from: newTimeDate)
+                                let slot = String(format: "%02d:%02d", comps.hour ?? 7, comps.minute ?? 30)
+                                if !(draft?.times.contains(slot) ?? true), (draft?.times.count ?? 0) < 4 {
+                                    draft?.times.append(slot)
+                                    draft?.times.sort()
+                                }
+                            } label: {
+                                Label(L("Add"), systemImage: "plus")
+                            }
+                            .buttonStyle(.web(.secondary, small: true))
+                            .disabled(cfg.times.count >= 4)
+                        }
+                    }
+
+                    if sourceMode != .byProject || cfg.dayMode == "same_every_day" {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L("Active days")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                            FlowLayout(spacing: 6) {
+                                ForEach(0..<7, id: \.self) { idx in
+                                    let on = cfg.activeDays.contains(idx)
+                                    Button(L(String.LocalizationValue(dayNames[idx]))) {
+                                        if on { draft?.activeDays.removeAll { $0 == idx } }
+                                        else { draft?.activeDays.append(idx); draft?.activeDays.sort() }
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .foregroundStyle(on ? Theme.accent : Theme.muted)
+                                    .background(on ? Theme.accentSoft : Theme.background, in: Capsule())
+                                    .overlay(Capsule().stroke(on ? Theme.accent.opacity(0.35) : Theme.border, lineWidth: 1))
                                 }
                             }
                         }
                     }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("Timezone")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                        HStack(spacing: 6) {
+                            TextField("Europe/Paris", text: Binding(
+                                get: { cfg.timezone },
+                                set: { draft?.timezone = $0 }
+                            ))
+                            .webField()
+                            Button(L("Detect")) {
+                                draft?.timezone = TimeZone.current.identifier
+                            }
+                            .buttonStyle(.web(.secondary, small: true))
+                        }
+                    }
                 }
 
+                // Section 2: Sources (All feeds / Selected feeds / By project)
+                Divider().overlay(Theme.border)
                 VStack(alignment: .leading, spacing: 10) {
+                    Text(L("Sources")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+
+                    Picker(L("Sources"), selection: $sourceMode) {
+                        Text(L("All feeds")).tag(ScheduleSourceMode.allFeeds)
+                        Text(L("Selected feeds")).tag(ScheduleSourceMode.selectedFeeds)
+                        Text(L("By project")).tag(ScheduleSourceMode.byProject)
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: sourceMode) { _, mode in
+                        if mode == .selectedFeeds, (draft?.feedIDs.isEmpty ?? true), !model.rss.feeds.isEmpty {
+                            draft?.feedIDs = model.rss.feeds.filter(\.enabled).map(\.id)
+                        }
+                    }
+
+                    switch sourceMode {
+                    case .allFeeds:
+                        let activeCount = model.rss.feeds.filter(\.enabled).count
+                        Text(activeCount > 0
+                             ? L("All \(activeCount) enabled RSS feeds will be included automatically.")
+                             : L("No RSS feeds yet. Add some from the Feeds tab."))
+                            .font(.caption)
+                            .foregroundStyle(Theme.muted)
+
+                    case .selectedFeeds:
+                        selectedFeedsSection(cfg: cfg)
+
+                    case .byProject:
+                        byProjectSection(cfg: cfg)
+                    }
+                }
+
+                // Section 3: Audio format
+                Divider().overlay(Theme.border)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L("Audio format")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
+
                     HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(L("Audio engine")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                            Picker(L("Audio engine"), selection: Binding(get: { cfg.provider }, set: { config?.provider = $0 })) {
+                            Picker(L("Audio engine"), selection: Binding(get: { cfg.provider }, set: { draft?.provider = $0 })) {
                                 Text("Google").tag("google")
                                 Text("Fish Audio").tag("fish")
                             }
@@ -1213,7 +1464,7 @@ struct PodcastScheduleCardView: View {
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(L("Voices")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                            Picker(L("Voices"), selection: Binding(get: { cfg.style }, set: { config?.style = $0 })) {
+                            Picker(L("Voices"), selection: Binding(get: { cfg.style }, set: { draft?.style = $0 })) {
                                 Text(L("Two hosts")).tag("two_hosts")
                                 Text(L("Narrator")).tag("narrator")
                             }
@@ -1223,12 +1474,12 @@ struct PodcastScheduleCardView: View {
 
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(L("Podcast language")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                            Text(L("Language")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
                             let selectedLang = Podcast.SpokenLanguage.from(cfg.language ?? model.language.rawValue)
                             Menu {
                                 ForEach(Podcast.SpokenLanguage.allCases) { lang in
                                     Button {
-                                        config?.language = lang.rawValue
+                                        draft?.language = lang.rawValue
                                     } label: {
                                         if selectedLang == lang {
                                             Label(lang.displayLabel, systemImage: "checkmark")
@@ -1248,7 +1499,7 @@ struct PodcastScheduleCardView: View {
                                         .foregroundStyle(Theme.muted)
                                 }
                                 .padding(.horizontal, 10)
-                                .frame(height: 32)
+                                .frame(height: 34)
                                 .foregroundStyle(Theme.text)
                                 .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
@@ -1257,11 +1508,11 @@ struct PodcastScheduleCardView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
 
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(L("Length")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                            Text(L("Duration")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
                             Menu {
                                 ForEach([5, 10, 15, 20], id: \.self) { m in
                                     Button {
-                                        config?.durationMinutes = m
+                                        draft?.durationMinutes = m
                                     } label: {
                                         if cfg.durationMinutes == m {
                                             Label(L("\(m) min"), systemImage: "checkmark")
@@ -1279,7 +1530,7 @@ struct PodcastScheduleCardView: View {
                                         .foregroundStyle(Theme.muted)
                                 }
                                 .padding(.horizontal, 10)
-                                .frame(height: 32)
+                                .frame(height: 34)
                                 .foregroundStyle(Theme.text)
                                 .background(Theme.background, in: RoundedRectangle(cornerRadius: 8))
                                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
@@ -1288,96 +1539,65 @@ struct PodcastScheduleCardView: View {
                     }
                 }
 
-                if !model.rss.feeds.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
-                            Text(L("Feed priorities"))
+                // Section 4: Collapsible advanced options
+                Divider().overlay(Theme.border)
+                DisclosureGroup(L("Advanced filtering & AI prioritization"), isExpanded: $showAdvanced) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L("Skip short posts (< words)"))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.muted)
+                                TextField("80", value: Binding(
+                                    get: { cfg.minPostWords },
+                                    set: { draft?.minPostWords = max(10, min(1000, $0)) }
+                                ), format: .number)
+                                .keyboardType(.numberPad)
+                                .webField()
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L("Max stories"))
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.muted)
+                                TextField("8", value: Binding(
+                                    get: { cfg.maxPostsPerEpisode },
+                                    set: { draft?.maxPostsPerEpisode = max(1, min(20, $0)) }
+                                ), format: .number)
+                                .keyboardType(.numberPad)
+                                .webField()
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("Custom AI prioritization prompt (on headers)"))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Theme.muted)
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.18)) {
-                                    showPrioritiesHelp.toggle()
-                                }
-                            } label: {
-                                Image(systemName: showPrioritiesHelp ? "info.circle.fill" : "info.circle")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Theme.accent)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L("About feed priorities"))
-                            Spacer()
-                        }
-
-                        if showPrioritiesHelp {
-                            HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: "sparkles")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(Theme.violet)
-                                    .padding(.top, 2)
-                                Text(L("When more new RSS posts arrive than fit in one episode, AI picks the best stories from their headlines. High-priority feeds are favored over Normal and Low feeds during selection. When only a few posts arrive, all of them are included."))
-                                    .font(.caption)
-                                    .foregroundStyle(Theme.text)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Button {
-                                    withAnimation(.easeInOut(duration: 0.18)) { showPrioritiesHelp = false }
-                                } label: {
-                                    Image(systemName: "xmark")
-                                        .font(.caption2.weight(.bold))
-                                        .foregroundStyle(Theme.muted)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                            .padding(10)
-                            .background(Theme.violetBackground, in: RoundedRectangle(cornerRadius: 10))
-                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.violet.opacity(0.25)))
-                        }
-
-                        VStack(spacing: 6) {
-                            ForEach(model.rss.feeds) { feed in
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: feed.kind == "youtube" ? "play.rectangle.fill" : "dot.radiowaves.up.forward")
-                                            .font(.caption2)
-                                            .foregroundStyle(feed.kind == "youtube" ? Color(hex: 0xE11D48) : Theme.accent)
-                                        Text(feed.title)
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(Theme.text)
-                                            .lineLimit(1)
-                                        Spacer()
-                                        if updatingFeedID == feed.id {
-                                            ProgressView().controlSize(.mini)
-                                        }
-                                    }
-                                    HStack(spacing: 6) {
-                                        priorityButton(feed: feed, weight: 1, title: L("Low"), tint: Theme.muted, activeBg: Color(hex: 0x475569))
-                                        priorityButton(feed: feed, weight: 2, title: L("Normal"), tint: Theme.accent, activeBg: Theme.accent)
-                                        priorityButton(feed: feed, weight: 3, title: L("High"), tint: Theme.violet, activeBg: Theme.violet)
-                                    }
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 8)
-                                .background(Theme.background, in: RoundedRectangle(cornerRadius: 10))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
-                            }
+                            TextField(L("E.g. Prioritize deep technical posts; skip promos…"), text: Binding(
+                                get: { cfg.priorityPrompt },
+                                set: { draft?.priorityPrompt = $0 }
+                            ), axis: .vertical)
+                            .lineLimit(2...4)
+                            .webField()
                         }
                     }
+                    .padding(.top, 8)
                 }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.text)
+                .tint(Theme.accent)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L("Custom AI prioritization prompt (on headers)")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
-                    TextField(L("E.g. Prioritize deep technical posts; skip promos…"), text: Binding(
-                        get: { cfg.priorityPrompt },
-                        set: { config?.priorityPrompt = $0 }
-                    ), axis: .vertical)
-                    .lineLimit(2...5)
-                    .webField()
-                }
+                Divider().overlay(Theme.border)
+
+                Toggle(L("Active on save"), isOn: Binding(
+                    get: { cfg.enabled },
+                    set: { draft?.enabled = $0 }
+                ))
+                .font(.subheadline)
+                .tint(Theme.accent)
+                .disabled(!saved.planAllowed)
 
                 if let error {
                     Text(error).font(.caption).foregroundStyle(Theme.danger)
-                }
-                if let feedback {
-                    Text(feedback).font(.caption.weight(.semibold)).foregroundStyle(Theme.success)
                 }
 
                 HStack(spacing: 8) {
@@ -1385,46 +1605,175 @@ struct PodcastScheduleCardView: View {
                         Task { await save() }
                     } label: {
                         HStack(spacing: 6) {
-                            if isSaving { ProgressView().tint(.white) }
+                            if isSaving { ProgressView().tint(.white).controlSize(.mini) }
                             Text(L("Save schedule"))
                         }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.web(.primary, small: true))
-                    .disabled(isSaving)
-
-                    Button {
-                        Task { await runNow() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if isRunning { ProgressView() }
-                            Text(L("Run now"))
-                        }
-                    }
-                    .buttonStyle(.web(.secondary, small: true))
-                    .disabled(isRunning || !cfg.planAllowed)
+                    .disabled(isSaving || (sourceMode == .selectedFeeds && !model.rss.feeds.isEmpty && cfg.feedIDs.isEmpty))
                 }
             }
-        }
-        .card()
-        .task {
-            await loadSchedule()
-            if model.rss.openScheduleRequested {
-                isExpanded = true
-                model.rss.openScheduleRequested = false
-            }
-        }
-        .onChange(of: model.rss.openScheduleRequested) { _, requested in
-            if requested {
-                isExpanded = true
-                model.rss.openScheduleRequested = false
+        )
+    }
+
+    private func selectedFeedsSection(cfg: PodcastScheduleConfig) -> some View {
+        Group {
+            if model.rss.feeds.isEmpty {
+                Text(L("No RSS feeds available yet. Subscribe to a site or YouTube channel in the Feeds tab."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(L("\(cfg.feedIDs.count) / \(model.rss.feeds.count) selected"))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(Theme.muted)
+                        Spacer()
+                        Button(L("Select all")) {
+                            draft?.feedIDs = model.rss.feeds.map(\.id)
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .buttonStyle(.plain)
+
+                        Button(L("Clear")) {
+                            draft?.feedIDs = []
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.muted)
+                        .buttonStyle(.plain)
+                        .padding(.leading, 10)
+                    }
+
+                    VStack(spacing: 0) {
+                        ForEach(model.rss.feeds) { feed in
+                            let checked = cfg.feedIDs.contains(feed.id)
+                            HStack(spacing: 10) {
+                                Button {
+                                    if checked { draft?.feedIDs.removeAll { $0 == feed.id } }
+                                    else { draft?.feedIDs.append(feed.id) }
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(checked ? Theme.accent : Theme.muted)
+                                        Image(systemName: feed.kind == "youtube" ? "play.rectangle.fill" : "dot.radiowaves.up.forward")
+                                            .font(.caption2)
+                                            .foregroundStyle(feed.kind == "youtube" ? Theme.danger : Theme.accent)
+                                        Text(feed.title)
+                                            .font(.subheadline)
+                                            .foregroundStyle(Theme.text)
+                                            .lineLimit(1)
+                                        Spacer()
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+
+                                if updatingFeedID == feed.id {
+                                    ProgressView().controlSize(.mini)
+                                } else {
+                                    Menu {
+                                        priorityMenuItem(feed: feed, weight: 1, title: L("Low"))
+                                        priorityMenuItem(feed: feed, weight: 2, title: L("Normal"))
+                                        priorityMenuItem(feed: feed, weight: 3, title: L("High"))
+                                    } label: {
+                                        Text(priorityLabel(feed.priorityWeight))
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(feed.priorityWeight == 3 ? Theme.violet : Theme.muted)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 4)
+                                            .background(Theme.background, in: Capsule())
+                                            .overlay(Capsule().stroke(Theme.border, lineWidth: 1))
+                                    }
+                                }
+                            }
+                            .padding(.vertical, 8)
+                            .padding(.horizontal, 6)
+                            .background(checked ? Theme.accentSoft.opacity(0.6) : Color.clear)
+                            Divider().overlay(Theme.border)
+                        }
+                    }
+                }
             }
         }
     }
 
-    private func priorityButton(feed: RssFeed, weight: Int, title: String, tint: Color, activeBg: Color) -> some View {
-        let isSelected = feed.priorityWeight == weight
-        return Button {
-            guard !isSelected, updatingFeedID != feed.id else { return }
+    private func byProjectSection(cfg: PodcastScheduleConfig) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker(L("Grouping"), selection: Binding(
+                get: { cfg.groupingMode },
+                set: { draft?.groupingMode = $0 }
+            )) {
+                Text(L("Global (1 episode)")).tag("global")
+                Text(L("Per project")).tag("per_project")
+            }
+            .pickerStyle(.segmented)
+
+            Picker(L("Day mode"), selection: Binding(
+                get: { cfg.dayMode },
+                set: { draft?.dayMode = $0 }
+            )) {
+                Text(L("Same every day")).tag("same_every_day")
+                Text(L("Per day of week")).tag("per_day")
+            }
+            .pickerStyle(.segmented)
+
+            if projects.isEmpty {
+                Text(L("Create a project first, or switch to Selected feeds."))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+            } else if cfg.dayMode == "same_every_day" {
+                FlowLayout(spacing: 6) {
+                    ForEach(projects) { p in
+                        if let pid = Int(p.id) {
+                            let on = cfg.projectIDs.contains(pid)
+                            Button(p.name) {
+                                if on { draft?.projectIDs.removeAll { $0 == pid } }
+                                else { draft?.projectIDs.append(pid) }
+                            }
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .foregroundStyle(on ? Theme.accent : Theme.muted)
+                            .background(on ? Theme.accentSoft : Theme.background, in: Capsule())
+                            .overlay(Capsule().stroke(on ? Theme.accent.opacity(0.35) : Theme.border, lineWidth: 1))
+                        }
+                    }
+                }
+            } else {
+                ForEach(0..<7, id: \.self) { idx in
+                    let key = String(idx)
+                    let chosen = cfg.dayProjects[key] ?? []
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(dayNames[idx]).font(.caption.bold()).foregroundStyle(Theme.accent)
+                        FlowLayout(spacing: 6) {
+                            ForEach(projects) { p in
+                                if let pid = Int(p.id) {
+                                    let on = chosen.contains(pid)
+                                    Button(p.name) {
+                                        var list = draft?.dayProjects[key] ?? []
+                                        if on { list.removeAll { $0 == pid } } else { list.append(pid) }
+                                        draft?.dayProjects[key] = list
+                                    }
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .foregroundStyle(on ? Theme.accent : Theme.muted)
+                                    .background(on ? Theme.accentSoft : Theme.background, in: Capsule())
+                                    .overlay(Capsule().stroke(on ? Theme.accent.opacity(0.35) : Theme.border, lineWidth: 1))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func priorityMenuItem(feed: RssFeed, weight: Int, title: String) -> some View {
+        Button {
+            guard feed.priorityWeight != weight else { return }
             updatingFeedID = feed.id
             Task {
                 defer { updatingFeedID = nil }
@@ -1432,64 +1781,187 @@ struct PodcastScheduleCardView: View {
                 await model.rss.load(model)
             }
         } label: {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .foregroundStyle(isSelected ? .white : tint)
-                .background(isSelected ? activeBg : .white, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7)
-                        .stroke(isSelected ? activeBg : Theme.border, lineWidth: 1)
-                )
-                .contentShape(Rectangle())
+            if feed.priorityWeight == weight {
+                Label(title, systemImage: "checkmark")
+            } else {
+                Text(title)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func priorityLabel(_ weight: Int) -> String {
+        switch weight {
+        case 1: return L("Low")
+        case 3: return L("High")
+        default: return L("Normal")
+        }
+    }
+
+    // MARK: Helpers & Actions
+
+    private func inferSourceMode(_ cfg: PodcastScheduleConfig) -> ScheduleSourceMode {
+        if !cfg.feedIDs.isEmpty { return .selectedFeeds }
+        if cfg.dayMode == "per_day" || cfg.groupingMode == "per_project" || !cfg.projectIDs.isEmpty {
+            return .byProject
+        }
+        return .allFeeds
+    }
+
+    private func formatDays(_ days: [Int]) -> String {
+        let sorted = Array(Set(days)).sorted()
+        if sorted.count == 7 { return L("Every day") }
+        if sorted == [0, 1, 2, 3, 4] { return L("Mon – Fri") }
+        if sorted == [5, 6] { return L("Weekends") }
+        if sorted.isEmpty { return L("No days") }
+        return sorted.compactMap { $0 >= 0 && $0 < dayNames.count ? dayNames[$0] : nil }.joined(separator: ", ")
+    }
+
+    private func openEditorIfNeeded() {
+        if saved != nil, !isEditing {
+            startEditing()
+        }
+    }
+
+    private func startEditing() {
+        guard var base = saved else { return }
+        if base.exists != true {
+            base.enabled = true
+            if base.timezone == "UTC" {
+                base.timezone = TimeZone.current.identifier
+            }
+            if !model.rss.feeds.isEmpty {
+                base.feedIDs = model.rss.feeds.filter(\.enabled).map(\.id)
+                sourceMode = .selectedFeeds
+            } else {
+                sourceMode = .allFeeds
+            }
+        } else {
+            sourceMode = inferSourceMode(base)
+        }
+        draft = base
+        error = nil
+        feedback = nil
+        withAnimation(.easeInOut(duration: 0.18)) {
+            isEditing = true
+        }
+    }
+
+    private func cancelEditing() {
+        draft = saved
+        error = nil
+        withAnimation(.easeInOut(duration: 0.18)) {
+            isEditing = false
+        }
     }
 
     private func loadSchedule() async {
         do {
             var loaded = try await LinksAPI.podcastSchedule()
-            if loaded.timezone == "UTC" && TimeZone.current.identifier != "UTC" {
+            if loaded.timezone == "UTC", loaded.lastRunAt == nil, TimeZone.current.identifier != "UTC" {
                 loaded.timezone = TimeZone.current.identifier
             }
-            config = loaded
-            if model.rss.feeds.isEmpty { await model.rss.load(model) }
+            saved = loaded
+            if !isEditing {
+                draft = loaded
+                sourceMode = inferSourceMode(loaded)
+            }
+            if model.rss.feeds.isEmpty {
+                await model.rss.load(model)
+            }
         } catch {
             // ignore on older servers
         }
     }
 
+    private func toggleEnabledOptimistic(_ next: Bool) async {
+        guard var prev = saved else { return }
+        let old = prev
+        prev.enabled = next
+        saved = prev
+        draft?.enabled = next
+        error = nil
+        do {
+            let updated = try await LinksAPI.savePodcastSchedule(prev)
+            saved = updated
+            draft = updated
+            feedbackIsError = false
+            feedback = next ? L("Schedule activated") : L("Schedule paused")
+        } catch {
+            saved = old
+            draft = old
+            self.error = LinksAPI.message(for: error)
+        }
+    }
+
     private func save() async {
-        guard let config else { return }
+        guard var payload = draft else { return }
+        switch sourceMode {
+        case .allFeeds:
+            payload.feedIDs = []
+            payload.projectIDs = []
+            payload.dayMode = "same_every_day"
+            payload.groupingMode = "global"
+        case .selectedFeeds:
+            payload.projectIDs = []
+            payload.dayMode = "same_every_day"
+            payload.groupingMode = "global"
+        case .byProject:
+            payload.feedIDs = []
+        }
+
         isSaving = true
         error = nil
         feedback = nil
         defer { isSaving = false }
         do {
-            self.config = try await LinksAPI.savePodcastSchedule(config)
-            feedback = L("Schedule saved ✓")
+            let updated = try await LinksAPI.savePodcastSchedule(payload)
+            saved = updated
+            draft = updated
+            sourceMode = inferSourceMode(updated)
+            feedbackIsError = false
+            feedback = L("Schedule saved")
+            withAnimation(.easeInOut(duration: 0.18)) {
+                isEditing = false
+            }
+        } catch {
+            self.error = LinksAPI.message(for: error)
+        }
+    }
+
+    private func deleteSchedule() async {
+        isDeleting = true
+        error = nil
+        feedback = nil
+        defer { isDeleting = false }
+        do {
+            try await LinksAPI.deletePodcastSchedule()
+            await loadSchedule()
+            feedbackIsError = false
+            feedback = L("Schedule deleted")
+            withAnimation(.easeInOut(duration: 0.18)) {
+                isEditing = false
+            }
         } catch {
             self.error = LinksAPI.message(for: error)
         }
     }
 
     private func runNow() async {
-        guard let config else { return }
         isRunning = true
         error = nil
         feedback = nil
         defer { isRunning = false }
         do {
-            self.config = try await LinksAPI.savePodcastSchedule(config)
             let res = try await LinksAPI.runPodcastScheduleNow()
             if !res.created_podcast_ids.isEmpty {
-                feedback = L("RSS briefing started ✓")
+                feedbackIsError = false
+                feedback = L("RSS briefing started")
                 await onPodcastTriggered()
             } else {
+                feedbackIsError = false
                 feedback = L("No new eligible RSS posts right now.")
             }
+            await loadSchedule()
             await model.rss.refreshMessages()
         } catch {
             self.error = LinksAPI.message(for: error)

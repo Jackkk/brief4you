@@ -67,6 +67,14 @@ def _owned_project_ids(db: Session, user: User, project_ids: Optional[List[int]]
     return [pid for pid in clean if pid in owned]
 
 
+def _owned_feed_ids(db: Session, user: User, feed_ids: Optional[List[int]]) -> List[int]:
+    if not feed_ids:
+        return []
+    clean = list(dict.fromkeys(int(fid) for fid in feed_ids))
+    owned = set(db.scalars(select(RssFeed.id).where(RssFeed.user_id == user.id, RssFeed.id.in_(clean))).all())
+    return [fid for fid in clean if fid in owned]
+
+
 def set_feed_projects(db: Session, feed: RssFeed, user: User, project_ids: List[int]) -> None:
     valid_ids = set(_owned_project_ids(db, user, project_ids))
     current = {pf.project_id: pf for pf in list(feed.project_feeds)}
@@ -618,8 +626,12 @@ def _post_to_podcast_source(db: Session, user: User, post: RssPost, feed: Option
     return src if src.usable else None
 
 
+def get_schedule(db: Session, user: User) -> Optional[PodcastSchedule]:
+    return db.scalar(select(PodcastSchedule).where(PodcastSchedule.user_id == user.id))
+
+
 def get_or_create_schedule(db: Session, user: User) -> PodcastSchedule:
-    sched = db.scalar(select(PodcastSchedule).where(PodcastSchedule.user_id == user.id))
+    sched = get_schedule(db, user)
     if sched is None:
         sched = PodcastSchedule(
             user_id=user.id,
@@ -630,6 +642,7 @@ def get_or_create_schedule(db: Session, user: User) -> PodcastSchedule:
             day_mode="same_every_day",
             active_days=[0, 1, 2, 3, 4, 5, 6],
             project_ids=[],
+            feed_ids=[],
             day_projects={},
             provider="google",
             style="two_hosts",
@@ -644,9 +657,33 @@ def get_or_create_schedule(db: Session, user: User) -> PodcastSchedule:
     return sched
 
 
-def schedule_out(db: Session, user: User, sched: PodcastSchedule) -> dict:
+def schedule_out(db: Session, user: User, sched: Optional[PodcastSchedule]) -> dict:
     allowed = admin_settings.is_auto_podcast_enabled_for_plan(db, user_plan(user))
+    if sched is None:
+        return {
+            "exists": False,
+            "enabled": False,
+            "plan_allowed": allowed,
+            "timezone": "UTC",
+            "times": ["07:30"],
+            "grouping_mode": "global",
+            "day_mode": "same_every_day",
+            "active_days": [0, 1, 2, 3, 4, 5, 6],
+            "project_ids": [],
+            "feed_ids": [],
+            "day_projects": {},
+            "provider": "google",
+            "style": "two_hosts",
+            "duration_minutes": 10,
+            "language": user.language or "en",
+            "priority_prompt": "",
+            "min_post_words": 80,
+            "max_posts_per_episode": 8,
+            "last_slot_ran": None,
+            "last_run_at": None,
+        }
     return {
+        "exists": True,
         "enabled": sched.enabled,
         "plan_allowed": allowed,
         "timezone": sched.timezone,
@@ -655,6 +692,7 @@ def schedule_out(db: Session, user: User, sched: PodcastSchedule) -> dict:
         "day_mode": sched.day_mode,
         "active_days": sched.active_days if sched.active_days is not None else [0, 1, 2, 3, 4, 5, 6],
         "project_ids": sched.project_ids or [],
+        "feed_ids": sched.feed_ids or [],
         "day_projects": sched.day_projects or {},
         "provider": sched.provider,
         "style": sched.style,
@@ -780,6 +818,7 @@ def execute_schedule_run(
         return {"created_podcast_ids": [], "skipped_reason": "no_feeds"}
 
     feed_map = {f.id: f for f in all_feeds}
+    selected_feed_ids = [int(fid) for fid in (sched.feed_ids or []) if int(fid) in feed_map]
 
     # Determine target projects for today
     user_projects = {
@@ -788,7 +827,7 @@ def execute_schedule_run(
     if sched.day_mode == "per_day":
         raw_pids = (sched.day_projects or {}).get(str(weekday), [])
         target_pids = [int(pid) for pid in raw_pids if int(pid) in user_projects]
-        if not target_pids:
+        if not target_pids and not selected_feed_ids:
             return {"created_podcast_ids": [], "skipped_reason": "no_projects_today"}
     else:
         if weekday not in (sched.active_days or []):
@@ -799,17 +838,25 @@ def execute_schedule_run(
             # Empty project_ids = all projects that have RSS feeds (or all feeds if global)
             target_pids = list(user_projects.keys())
 
-    # Map project -> feed IDs
-    proj_to_feeds: Dict[int, List[int]] = {pid: [] for pid in target_pids}
-    for f in all_feeds:
-        for pf in f.project_feeds:
-            if pf.project_id in proj_to_feeds:
-                proj_to_feeds[pf.project_id].append(f.id)
+    if selected_feed_ids:
+        relevant_feed_ids = set(selected_feed_ids)
+        proj_to_feeds: Dict[int, List[int]] = {pid: [] for pid in target_pids}
+        for fid in selected_feed_ids:
+            for pf in feed_map[fid].project_feeds:
+                if pf.project_id in proj_to_feeds:
+                    proj_to_feeds[pf.project_id].append(fid)
+    else:
+        # Map project -> feed IDs
+        proj_to_feeds = {pid: [] for pid in target_pids}
+        for f in all_feeds:
+            for pf in f.project_feeds:
+                if pf.project_id in proj_to_feeds:
+                    proj_to_feeds[pf.project_id].append(f.id)
 
-    relevant_feed_ids = {fid for fids in proj_to_feeds.values() for fid in fids}
-    # If user chose global mode and hasn't assigned feeds to projects yet, include all enabled feeds
-    if sched.grouping_mode == "global" and not sched.project_ids and sched.day_mode == "same_every_day" and not relevant_feed_ids:
-        relevant_feed_ids = set(feed_map.keys())
+        relevant_feed_ids = {fid for fids in proj_to_feeds.values() for fid in fids}
+        # If user chose global mode and hasn't assigned feeds to projects yet, include all enabled feeds
+        if sched.grouping_mode == "global" and not sched.project_ids and sched.day_mode == "same_every_day" and not relevant_feed_ids:
+            relevant_feed_ids = set(feed_map.keys())
 
     if poll_first:
         for fid in relevant_feed_ids:

@@ -87,13 +87,16 @@ def add_rss_columns() -> None:
 
 
 def add_schedule_columns() -> None:
-    """Add `language` column on existing `podcast_schedules` tables (NULL = user's profile language)."""
+    """Add `language` and `feed_ids` columns on existing `podcast_schedules` tables."""
     if not inspect(engine).has_table("podcast_schedules"):
         return
     columns = {c["name"] for c in inspect(engine).get_columns("podcast_schedules")}
-    if "language" not in columns:
-        with engine.begin() as conn:
+    json_type = JSON().compile(dialect=engine.dialect)
+    with engine.begin() as conn:
+        if "language" not in columns:
             conn.execute(text("ALTER TABLE podcast_schedules ADD COLUMN language VARCHAR(10)"))
+        if "feed_ids" not in columns:
+            conn.execute(text(f"ALTER TABLE podcast_schedules ADD COLUMN feed_ids {json_type} NOT NULL DEFAULT '[]'"))
 
 
 def add_transcript_columns() -> None:

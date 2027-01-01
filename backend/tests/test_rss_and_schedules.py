@@ -314,3 +314,68 @@ def test_eleven_native_podcast_languages_and_schedule_language(client):
     res = client.put("/api/podcast-schedule", json={"language": "nl-BE"})
     assert res.status_code == 200
     assert res.json()["language"] == "nl-BE"
+
+
+def test_podcast_schedule_feed_selection_and_delete(client, monkeypatch):
+    monkeypatch.setattr(podcast_worker, "submit", lambda pid: None)
+    monkeypatch.setattr(feed_service.podcast_routes, "provider_missing", lambda prov: False)
+    monkeypatch.setattr(feed_service.storage, "get_storage", lambda: object())
+    monkeypatch.setattr(
+        feed_discovery,
+        "_safe_get",
+        lambda url, **kw: (url, "application/rss+xml", _sample_rss_xml([])),
+    )
+
+    # Initially no schedule exists in DB
+    initial = client.get("/api/podcast-schedule")
+    assert initial.status_code == 200
+    assert initial.json()["exists"] is False
+    assert initial.json()["feed_ids"] == []
+
+    # Subscribe two standalone feeds (no projects attached)
+    f1 = client.post("/api/rss/feeds", json={"url": "https://a.example.com/rss.xml", "title": "Feed A"}).json()
+    f2 = client.post("/api/rss/feeds", json={"url": "https://b.example.com/rss.xml", "title": "Feed B"}).json()
+    me = client.get("/api/me").json()
+    now = utcnow()
+    with SessionLocal() as db:
+        db.add(
+            RssPost(
+                feed_id=f1["id"], user_id=me["id"], guid="a-1", url="https://a.example.com/1",
+                title="Story From A", published_at=now, collected_at=now,
+                content_text="Substantive article content from feed A. " * 25, word_count=150,
+            )
+        )
+        db.add(
+            RssPost(
+                feed_id=f2["id"], user_id=me["id"], guid="b-1", url="https://b.example.com/1",
+                title="Story From B", published_at=now, collected_at=now,
+                content_text="Substantive article content from feed B. " * 25, word_count=150,
+            )
+        )
+        db.commit()
+
+    # Save schedule selecting ONLY Feed B (plus an invalid non-owned feed id that must be ignored)
+    saved = client.put(
+        "/api/podcast-schedule",
+        json={"enabled": True, "timezone": "Europe/Paris", "feed_ids": [f2["id"], 999999]},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["exists"] is True
+    assert saved.json()["feed_ids"] == [f2["id"]]
+
+    # Running uses only Feed B, leaving Feed A's post untouched
+    ran = client.post("/api/podcast-schedule/run-now")
+    assert ran.status_code == 200
+    assert len(ran.json()["created_podcast_ids"]) == 1
+    with SessionLocal() as db:
+        p_a = db.query(RssPost).filter_by(guid="a-1").one()
+        p_b = db.query(RssPost).filter_by(guid="b-1").one()
+        assert p_a.podcasted_at is None
+        assert p_b.podcasted_at is not None
+
+    # Delete removes the schedule row completely
+    deleted = client.delete("/api/podcast-schedule")
+    assert deleted.status_code == 204
+    after = client.get("/api/podcast-schedule")
+    assert after.status_code == 200
+    assert after.json()["exists"] is False

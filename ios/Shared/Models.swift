@@ -585,6 +585,7 @@ nonisolated struct RssPostDetail: Decodable, Sendable, Identifiable {
 }
 
 nonisolated struct PodcastScheduleConfig: Codable, Sendable, Equatable {
+    var exists: Bool?
     var enabled: Bool
     var planAllowed: Bool
     var timezone: String
@@ -593,6 +594,7 @@ nonisolated struct PodcastScheduleConfig: Codable, Sendable, Equatable {
     var dayMode: String // "same_every_day" | "per_day"
     var activeDays: [Int]
     var projectIDs: [Int]
+    var feedIDs: [Int]
     var dayProjects: [String: [Int]]
     var provider: String
     var style: String
@@ -601,19 +603,45 @@ nonisolated struct PodcastScheduleConfig: Codable, Sendable, Equatable {
     var priorityPrompt: String
     var minPostWords: Int
     var maxPostsPerEpisode: Int
+    var lastRunAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case enabled, timezone, times, provider, style, language
+        case exists, enabled, timezone, times, provider, style, language
         case planAllowed = "plan_allowed"
         case groupingMode = "grouping_mode"
         case dayMode = "day_mode"
         case activeDays = "active_days"
         case projectIDs = "project_ids"
+        case feedIDs = "feed_ids"
         case dayProjects = "day_projects"
         case durationMinutes = "duration_minutes"
         case priorityPrompt = "priority_prompt"
         case minPostWords = "min_post_words"
         case maxPostsPerEpisode = "max_posts_per_episode"
+        case lastRunAt = "last_run_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        exists = try c.decodeIfPresent(Bool.self, forKey: .exists)
+        enabled = (try? c.decode(Bool.self, forKey: .enabled)) ?? false
+        planAllowed = (try? c.decode(Bool.self, forKey: .planAllowed)) ?? true
+        timezone = (try? c.decode(String.self, forKey: .timezone)) ?? "UTC"
+        times = (try? c.decode([String].self, forKey: .times)) ?? ["07:30"]
+        groupingMode = (try? c.decode(String.self, forKey: .groupingMode)) ?? "global"
+        dayMode = (try? c.decode(String.self, forKey: .dayMode)) ?? "same_every_day"
+        activeDays = (try? c.decode([Int].self, forKey: .activeDays)) ?? [0, 1, 2, 3, 4, 5, 6]
+        projectIDs = (try? c.decode([Int].self, forKey: .projectIDs)) ?? []
+        feedIDs = (try? c.decode([Int].self, forKey: .feedIDs)) ?? []
+        dayProjects = (try? c.decode([String: [Int]].self, forKey: .dayProjects)) ?? [:]
+        provider = (try? c.decode(String.self, forKey: .provider)) ?? "google"
+        style = (try? c.decode(String.self, forKey: .style)) ?? "two_hosts"
+        durationMinutes = (try? c.decode(Int.self, forKey: .durationMinutes)) ?? 10
+        language = try c.decodeIfPresent(String.self, forKey: .language)
+        priorityPrompt = (try? c.decode(String.self, forKey: .priorityPrompt)) ?? ""
+        minPostWords = (try? c.decode(Int.self, forKey: .minPostWords)) ?? 80
+        maxPostsPerEpisode = (try? c.decode(Int.self, forKey: .maxPostsPerEpisode)) ?? 8
+        lastRunAt = try? c.decodeIfPresent(Date.self, forKey: .lastRunAt)
     }
 }
 

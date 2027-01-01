@@ -761,6 +761,7 @@ class PodcastSchedule(Base):
     day_mode: Mapped[str] = mapped_column(String(20), nullable=False, default="same_every_day")  # "same_every_day" | "per_day"
     active_days: Mapped[List[int]] = mapped_column(JSON, default=lambda: [0, 1, 2, 3, 4, 5, 6], nullable=False)
     project_ids: Mapped[List[int]] = mapped_column(JSON, default=list, nullable=False)  # empty = all RSS projects
+    feed_ids: Mapped[List[int]] = mapped_column(JSON, default=list, nullable=False)  # empty = all enabled RSS feeds
     day_projects: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)  # {"0": [1, 2], ...}
     provider: Mapped[str] = mapped_column(String(20), nullable=False, default="google")
     style: Mapped[str] = mapped_column(String(20), nullable=False, default="two_hosts")

@@ -596,6 +596,7 @@ export interface RssPostDetail extends RssPostHeader {
 }
 
 export interface PodcastSchedule {
+  exists?: boolean;
   enabled: boolean;
   plan_allowed: boolean;
   timezone: string;
@@ -604,6 +605,7 @@ export interface PodcastSchedule {
   day_mode: "same_every_day" | "per_day";
   active_days: number[]; // 0=Mon .. 6=Sun
   project_ids: number[];
+  feed_ids: number[];
   day_projects: Record<string, number[]>;
   provider: PodcastProvider;
   style: PodcastStyle;

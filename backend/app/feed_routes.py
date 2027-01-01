@@ -45,6 +45,7 @@ class ScheduleUpdateIn(BaseModel):
     day_mode: Optional[Literal["same_every_day", "per_day"]] = None
     active_days: Optional[List[int]] = None
     project_ids: Optional[List[int]] = None
+    feed_ids: Optional[List[int]] = None
     day_projects: Optional[Dict[str, List[int]]] = None
     provider: Optional[Literal["google", "fish"]] = None
     style: Optional[Literal["narrator", "two_hosts"]] = None
@@ -241,7 +242,7 @@ def summarize_post(post_id: int, user: User = Depends(current_user), db: Session
 
 @router.get("/podcast-schedule")
 def get_podcast_schedule(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    sched = feed_service.get_or_create_schedule(db, user)
+    sched = feed_service.get_schedule(db, user)
     return feed_service.schedule_out(db, user, sched)
 
 
@@ -266,6 +267,8 @@ def update_podcast_schedule(
         sched.active_days = sorted({int(d) for d in body.active_days if 0 <= int(d) <= 6})
     if body.project_ids is not None:
         sched.project_ids = feed_service._owned_project_ids(db, user, body.project_ids)
+    if body.feed_ids is not None:
+        sched.feed_ids = feed_service._owned_feed_ids(db, user, body.feed_ids)
     if body.day_projects is not None:
         cleaned_dp: Dict[str, List[int]] = {}
         for k, pids in body.day_projects.items():
@@ -289,7 +292,18 @@ def update_podcast_schedule(
     sched.updated_at = utcnow()
     db.commit()
     db.refresh(sched)
+    events.notify(user.id, "podcasts")
     return feed_service.schedule_out(db, user, sched)
+
+
+@router.delete("/podcast-schedule", status_code=status.HTTP_204_NO_CONTENT)
+def delete_podcast_schedule(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    sched = feed_service.get_schedule(db, user)
+    if sched is not None:
+        db.delete(sched)
+        db.commit()
+        events.notify(user.id, "podcasts")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/podcast-schedule/run-now")

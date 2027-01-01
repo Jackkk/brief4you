@@ -464,6 +464,7 @@ export const podcastScheduleApi = {
   get: () => request<PodcastSchedule>("/api/podcast-schedule"),
   save: (body: Partial<PodcastSchedule>) =>
     request<PodcastSchedule>("/api/podcast-schedule", { method: "PUT", body: JSON.stringify(body) }),
+  remove: () => request<void>("/api/podcast-schedule", { method: "DELETE" }),
   runNow: () =>
     request<{ created_podcast_ids: number[]; skipped_reason: string | null }>("/api/podcast-schedule/run-now", {
       method: "POST",

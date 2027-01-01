@@ -775,6 +775,7 @@ export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedul
         <PodcastScheduleCard
           projects={projects}
           autoOpen
+          refreshKey={refreshKey}
           onPodcastTriggered={() => {
             void loadList();
             setPodTab("episodes");
