@@ -847,3 +847,20 @@ class LanguageDemand(Base):
     platform: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # web | ios | android | extension
     lang_code: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class UiTextCheck(Base):
+    """Cached AI naturalness review result per (key, platform, lang), including 'keep' overrides."""
+
+    __tablename__ = "ui_text_checks"
+    __table_args__ = (UniqueConstraint("text_key", "platform", "lang", name="uq_ui_text_checks_key_plat_lang"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    text_key: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    platform: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
+    lang: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="ok")  # ok | flagged | keep | resolved
+    note: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    suggestion: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

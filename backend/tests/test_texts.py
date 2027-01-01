@@ -106,3 +106,78 @@ def test_texts_history_pruned_to_max(client):
             )
         hist = text_service.get_history(db, key="added", platform="web", lang="fr")
         assert len(hist) == text_service.MAX_HISTORY_PER_FIELD
+
+
+def test_add_language_and_delta_review_flow(client, monkeypatch):
+    from app import text_ai_service
+
+    # Mock batch translation for adding Spanish ("es")
+    def fake_translate(target_lang, target_label, items):
+        return {item["id"]: f"[es] {item['en']}" for item in items}
+
+    monkeypatch.setattr(text_ai_service, "call_translate_batch", fake_translate)
+    r_add = client.post("/api/admin/texts/languages", json={"lang": "es", "label": "Español"})
+    assert r_add.status_code == 200, r_add.text
+    assert r_add.json()["lang"] == "es" and r_add.json()["added"] > 0
+
+    # Dynamic language list now includes "es"
+    r_list = client.get("/api/admin/texts")
+    assert "es" in r_list.json()["languages"]
+
+    # Mock review: flag only the first item, accept everything else (like "weekend")
+    review_calls = []
+
+    def fake_review(target_lang, target_label, items):
+        review_calls.append(len(items))
+        if not items:
+            return {}
+        return {
+            items[0]["id"]: {
+                "note": "Unnatural phrase",
+                "suggestion": "Punto clave",
+            }
+        }
+
+    monkeypatch.setattr(text_ai_service, "call_review_batch", fake_review)
+    r_rev = client.post("/api/admin/texts/review", json={"lang": "es", "label": "Español"})
+    assert r_rev.status_code == 200, r_rev.text
+    data = r_rev.json()
+    assert data["total"] >= 1 and data["resolved"] == 0 and data["checked_count"] > 0
+    flagged = data["items"][0]
+
+    # Second check skips unchanged rows (delta hashing!)
+    before = len(review_calls)
+    r_rev2 = client.post("/api/admin/texts/review", json={"lang": "es", "label": "Español"})
+    assert r_rev2.status_code == 200
+    assert r_rev2.json()["checked_count"] == 0
+    assert len(review_calls) == before
+
+    # Toggle "keep like that" -> resolved count increments
+    r_keep = client.post(
+        "/api/admin/texts/review/keep",
+        json={"key": flagged["key"], "platform": flagged["platform"], "lang": "es", "keep": True},
+    )
+    assert r_keep.status_code == 200
+    assert r_keep.json()["resolved"] == 1
+
+    # Toggle off -> back to flagged
+    r_unkeep = client.post(
+        "/api/admin/texts/review/keep",
+        json={"key": flagged["key"], "platform": flagged["platform"], "lang": "es", "keep": False},
+    )
+    assert r_unkeep.status_code == 200
+    assert r_unkeep.json()["resolved"] == 0
+
+    # Translate applies cached suggestion, saves history, marks resolved
+    r_tr = client.post(
+        "/api/admin/texts/review/translate",
+        json={"key": flagged["key"], "platform": flagged["platform"], "lang": "es", "label": "Español"},
+    )
+    assert r_tr.status_code == 200, r_tr.text
+    assert r_tr.json()["value"] == "Punto clave"
+    assert r_tr.json()["review"]["resolved"] == 1
+
+    r_hist = client.get(
+        f"/api/admin/texts/history?key={flagged['key']}&platform={flagged['platform']}&lang=es",
+    )
+    assert r_hist.status_code == 200 and len(r_hist.json()["items"]) == 1

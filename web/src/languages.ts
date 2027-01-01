@@ -38,3 +38,8 @@ export function languageMeta(code: string): LanguageMeta {
 }
 
 export const DEFAULT_BRIEF_LANGUAGES = ["en", "fr"];
+
+/** Standardized language list exposed in Admin -> Texts "Add language" picker. */
+export const STANDARD_LANGUAGES: LanguageMeta[] = Object.values(KNOWN).filter(
+  (meta, idx, arr) => arr.findIndex((m) => m.code === meta.code) === idx,
+);

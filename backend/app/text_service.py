@@ -233,9 +233,19 @@ def list_admin_texts(db: Session) -> dict:
         grouped.values(),
         key=lambda x: (plat_rank.get(x["platform"], 99), x["screen"], x["key"]),
     )
+    # Dynamic language list: always start with base languages ("en", "fr"), then any added languages.
+    seen_langs = set()
+    lang_list: List[str] = []
+    for base in SUPPORTED_LANGUAGES:
+        lang_list.append(base)
+        seen_langs.add(base)
+    for row in rows:
+        if row.lang not in seen_langs:
+            lang_list.append(row.lang)
+            seen_langs.add(row.lang)
     return {
         "version": _get_version_db(db),
-        "languages": list(SUPPORTED_LANGUAGES),
+        "languages": lang_list,
         "platforms": list(PLATFORMS),
         "items": items,
     }

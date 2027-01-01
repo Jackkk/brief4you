@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { textsApi } from "../api";
+import { textsApi, type UiTextReviewItem, type UiTextReviewResponse } from "../api";
 import { useI18n } from "../i18n";
+import { languageMeta, STANDARD_LANGUAGES } from "../languages";
 import type {
   TextPlatform,
   UiTextChangeInput,
@@ -62,6 +63,18 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
   const [historyCache, setHistoryCache] = useState<Record<string, UiTextHistoryItem[]>>({});
   const [historyLoadingId, setHistoryLoadingId] = useState<string | null>(null);
 
+  // Add new language modal
+  const [addLangOpen, setAddLangOpen] = useState(false);
+  const [newLangCode, setNewLangCode] = useState("");
+  const [addingLang, setAddingLang] = useState(false);
+
+  // AI naturalness review state & modal
+  const [reviewSummaries, setReviewSummaries] = useState<Record<string, { total: number; resolved: number }>>({});
+  const [reviewLoadingLang, setReviewLoadingLang] = useState<string | null>(null);
+  const [reviewModal, setReviewModal] = useState<UiTextReviewResponse | null>(null);
+  const [reviewBusyKey, setReviewBusyKey] = useState<string | null>(null);
+  const [modalOpenHistoryId, setModalOpenHistoryId] = useState<string | null>(null);
+
   const load = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true);
@@ -71,6 +84,7 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
         setLanguages(res.languages);
         setPlatforms(res.platforms);
         setVersion(res.version);
+        textsApi.reviewSummaries().then((r) => setReviewSummaries(r.summaries)).catch(() => undefined);
       } catch (err) {
         if (!silent) onError(err);
       } finally {
@@ -273,6 +287,117 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
     setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const availableNewLanguages = useMemo(
+    () => STANDARD_LANGUAGES.filter((l) => !languages.includes(l.code)),
+    [languages],
+  );
+
+  const handleAddLanguage = async () => {
+    const code = newLangCode || availableNewLanguages[0]?.code;
+    if (!code || addingLang) return;
+    const meta = languageMeta(code);
+    setAddingLang(true);
+    try {
+      const res = await textsApi.addLanguage(code, meta.label);
+      setAddLangOpen(false);
+      setNewLangCode("");
+      await load(true);
+      setSelectedLangs((prev) => (prev.includes(res.lang) ? prev : [...prev, res.lang]));
+      setSavedNotice(
+        fr
+          ? `Langue ${meta.flag} ${meta.label} ajoutée (${res.added} textes traduits).`
+          : `Added ${meta.flag} ${meta.label} (${res.added} texts translated).`,
+      );
+      void refreshTexts();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setAddingLang(false);
+    }
+  };
+
+  const handleRunReview = async (lg: string) => {
+    const meta = languageMeta(lg);
+    setReviewLoadingLang(lg);
+    try {
+      const res = await textsApi.reviewLanguage(lg, meta.label);
+      setReviewSummaries((prev) => ({ ...prev, [lg]: { total: res.total, resolved: res.resolved } }));
+      setReviewModal(res);
+      setModalOpenHistoryId(null);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setReviewLoadingLang(null);
+    }
+  };
+
+  const handleReviewKeep = async (it: UiTextReviewItem) => {
+    if (!reviewModal) return;
+    const rk = `${it.platform}::${it.key}`;
+    setReviewBusyKey(rk);
+    try {
+      const nextKeep = it.status !== "keep";
+      const updated = await textsApi.setReviewKeep(it.key, it.platform, reviewModal.lang, nextKeep);
+      setReviewModal(updated);
+      setReviewSummaries((prev) => ({ ...prev, [reviewModal.lang]: { total: updated.total, resolved: updated.resolved } }));
+    } catch (err) {
+      onError(err);
+    } finally {
+      setReviewBusyKey(null);
+    }
+  };
+
+  const handleReviewTranslate = async (it: UiTextReviewItem) => {
+    if (!reviewModal) return;
+    const rk = `${it.platform}::${it.key}`;
+    const meta = languageMeta(reviewModal.lang);
+    setReviewBusyKey(rk);
+    try {
+      const res = await textsApi.translateReviewItem(it.key, it.platform, reviewModal.lang, meta.label);
+      setReviewModal(res.review);
+      setReviewSummaries((prev) => ({
+        ...prev,
+        [reviewModal.lang]: { total: res.review.total, resolved: res.review.resolved },
+      }));
+      // Reflect the updated translation in the main table without forcing a full reload.
+      setItems((prev) =>
+        prev.map((row) =>
+          row.key === it.key && row.platform === it.platform
+            ? {
+                ...row,
+                values: { ...row.values, [reviewModal.lang]: res.value },
+                modified: { ...row.modified, [reviewModal.lang]: res.value !== (row.defaults[reviewModal.lang] ?? "") },
+              }
+            : row,
+        ),
+      );
+      void refreshTexts();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setReviewBusyKey(null);
+    }
+  };
+
+  const toggleModalHistory = async (it: UiTextReviewItem, lg: string) => {
+    const id = fieldId(it.platform, it.key, lg);
+    if (modalOpenHistoryId === id) {
+      setModalOpenHistoryId(null);
+      return;
+    }
+    setModalOpenHistoryId(id);
+    if (historyCache[id]) return;
+    setHistoryLoadingId(id);
+    try {
+      const res = await textsApi.history(it.key, it.platform, lg);
+      setHistoryCache((prev) => ({ ...prev, [id]: res.items }));
+    } catch (err) {
+      onError(err);
+    } finally {
+      setHistoryLoadingId(null);
+    }
+  };
+
   const totalModified = useMemo(
     () => items.filter((i) => Object.values(i.modified).some(Boolean)).length,
     [items],
@@ -287,18 +412,53 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
             <span className="texts-bar-label">{fr ? "Langues :" : "Languages:"}</span>
             {languages.map((lg) => {
               const active = selectedLangs.includes(lg);
+              const meta = languageMeta(lg);
+              const sum = reviewSummaries[lg];
+              const checking = reviewLoadingLang === lg;
               return (
-                <button
-                  key={lg}
-                  type="button"
-                  className={active ? "texts-pill active" : "texts-pill"}
-                  aria-pressed={active}
-                  onClick={() => toggleLang(lg)}
-                >
-                  {lg.toUpperCase()} · {LANG_LABELS[lg] ?? lg}
-                </button>
+                <div key={lg} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
+                  {lg !== "en" && (
+                    <button
+                      type="button"
+                      className="texts-pill small"
+                      disabled={checking}
+                      data-tip={
+                        fr
+                          ? "Vérifie par IA si les textes utilisent des mots et expressions naturels dans cette langue (résolus / signalés)."
+                          : "AI checks whether texts use regular words and expressions in this language (resolved / flagged)."
+                      }
+                      onClick={() => void handleRunReview(lg)}
+                      style={{ fontSize: "0.7rem", padding: "1px 6px" }}
+                    >
+                      {checking
+                        ? "…"
+                        : sum && sum.total > 0
+                          ? `${fr ? "À revoir" : "Review"} ${sum.resolved}/${sum.total}`
+                          : fr ? "À revoir" : "Review"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={active ? "texts-pill active" : "texts-pill"}
+                    aria-pressed={active}
+                    onClick={() => toggleLang(lg)}
+                  >
+                    {meta.flag} {lg.toUpperCase()} · {LANG_LABELS[lg] ?? meta.label}
+                  </button>
+                </div>
               );
             })}
+            <button
+              type="button"
+              className="texts-pill"
+              onClick={() => {
+                setNewLangCode(availableNewLanguages[0]?.code ?? "");
+                setAddLangOpen(true);
+              }}
+              data-tip={fr ? "Ajouter une langue et traduire tous les textes anglais par IA" : "Add a language and AI-translate all English texts"}
+            >
+              + {fr ? "Ajouter une langue" : "Add language"}
+            </button>
           </div>
 
           <div className="texts-save-group">
@@ -608,6 +768,175 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
               </section>
             );
           })}
+        </div>
+      )}
+
+      {/* Add new language modal */}
+      {addLangOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={fr ? "Ajouter une langue" : "Add language"}
+          onClick={() => !addingLang && setAddLangOpen(false)}
+        >
+          <div className="modal card" style={{ maxWidth: 420, width: "100%", display: "flex", flexDirection: "column", gap: 14 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: 0 }}>{fr ? "Ajouter une langue" : "Add a language"}</h3>
+            <p className="muted small-text" style={{ margin: 0 }}>
+              {fr
+                ? "Tous les textes anglais seront traduits automatiquement par IA dans la langue choisie."
+                : "All English UI texts will be automatically translated with AI into the chosen language."}
+            </p>
+            <select
+              value={newLangCode || availableNewLanguages[0]?.code || ""}
+              onChange={(e) => setNewLangCode(e.target.value)}
+              disabled={addingLang}
+              aria-label={fr ? "Langue" : "Language"}
+            >
+              {availableNewLanguages.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.flag} {l.label} ({l.code})
+                </option>
+              ))}
+            </select>
+            <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="secondary small" disabled={addingLang} onClick={() => setAddLangOpen(false)}>
+                {fr ? "Annuler" : "Cancel"}
+              </button>
+              <button type="button" className="small" disabled={addingLang || availableNewLanguages.length === 0} onClick={() => void handleAddLanguage()}>
+                {addingLang
+                  ? fr ? "Traduction en cours…" : "Translating…"
+                  : fr ? "Ajouter et traduire" : "Add & translate"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Review modal */}
+      {reviewModal && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={fr ? "À revoir" : "Review"}
+          onClick={() => setReviewModal(null)}
+        >
+          <div
+            className="modal card"
+            style={{ maxWidth: 820, width: "100%", maxHeight: "85vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <div>
+                <h3 style={{ margin: 0 }}>
+                  {languageMeta(reviewModal.lang).flag} {fr ? "À revoir" : "Review"} — {reviewModal.resolved}/{reviewModal.total}
+                </h3>
+                {reviewModal.checked_count !== undefined && (
+                  <p className="muted small-text" style={{ margin: "2px 0 0" }}>
+                    {fr
+                      ? `${reviewModal.checked_count} vérifié(s) · ${reviewModal.skipped_count ?? 0} inchangé(s) ignoré(s)`
+                      : `${reviewModal.checked_count} checked · ${reviewModal.skipped_count ?? 0} unchanged skipped`}
+                  </p>
+                )}
+              </div>
+              <button type="button" className="secondary small" onClick={() => setReviewModal(null)}>
+                {fr ? "Fermer" : "Close"}
+              </button>
+            </div>
+
+            {reviewModal.items.length === 0 ? (
+              <p className="muted">{fr ? "Aucun texte signalé pour cette langue." : "No flagged texts for this language."}</p>
+            ) : (
+              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+                {reviewModal.items.map((it) => {
+                  const rk = `${it.platform}::${it.key}`;
+                  const isBusy = reviewBusyKey === rk;
+                  const isKeep = it.status === "keep";
+                  const histId = fieldId(it.platform, it.key, reviewModal.lang);
+                  const histOpen = modalOpenHistoryId === histId;
+                  const histItems = historyCache[histId] ?? [];
+                  return (
+                    <li key={rk} className="card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                        <span className="small-text muted">
+                          <strong>{it.platform}</strong> · {it.screen} · <code>{it.key}</code>
+                        </span>
+                        <div className="row" style={{ gap: 6 }}>
+                          <button
+                            type="button"
+                            className="secondary small"
+                            onClick={() => void toggleModalHistory(it, reviewModal.lang)}
+                            data-tip={fr ? "Voir l'historique" : "Show history"}
+                          >
+                            {fr ? "Historique" : "History"}
+                          </button>
+                          <button
+                            type="button"
+                            className="small"
+                            disabled={isBusy}
+                            onClick={() => void handleReviewTranslate(it)}
+                          >
+                            {isBusy ? "…" : fr ? "Traduire" : "Translate"}
+                          </button>
+                          <button
+                            type="button"
+                            className="small"
+                            disabled={isBusy}
+                            onClick={() => void handleReviewKeep(it)}
+                            style={
+                              isKeep
+                                ? { background: "#16a34a", color: "#fff", borderColor: "#16a34a" }
+                                : { background: "transparent", color: "var(--text)", borderColor: "var(--border)" }
+                            }
+                          >
+                            {fr ? "Garder tel quel" : "Keep like that"}
+                          </button>
+                        </div>
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                        <div>
+                          <div className="small-text muted">EN</div>
+                          <div style={{ fontSize: "0.9rem" }}>{it.en}</div>
+                        </div>
+                        <div>
+                          <div className="small-text muted">{reviewModal.lang.toUpperCase()}</div>
+                          <div style={{ fontSize: "0.9rem", fontWeight: 600 }}>{it.target}</div>
+                        </div>
+                      </div>
+                      {it.note && (
+                        <div className="small-text muted" style={{ fontStyle: "italic" }}>
+                          {it.note}
+                          {it.suggestion && it.status === "flagged" ? ` → “${it.suggestion}”` : ""}
+                        </div>
+                      )}
+                      {histOpen && (
+                        <div className="texts-history" style={{ marginTop: 4 }}>
+                          {historyLoadingId === histId ? (
+                            <span className="small-text muted">{fr ? "Chargement…" : "Loading…"}</span>
+                          ) : histItems.length === 0 ? (
+                            <span className="small-text muted">{fr ? "Aucun historique." : "No previous values."}</span>
+                          ) : (
+                            <ul className="texts-history-list">
+                              {histItems.map((h) => (
+                                <li key={h.id} className="texts-history-item">
+                                  <span className="texts-history-val">{h.value}</span>
+                                  <span className="small-text muted">
+                                    {new Date(h.changed_at).toLocaleString(uiLang)}
+                                    {h.changed_by ? ` · ${h.changed_by}` : ""}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       )}
     </div>

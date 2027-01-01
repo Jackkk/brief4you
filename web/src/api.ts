@@ -513,6 +513,27 @@ export const chatApi = {
   clear: (linkId: number) => request<void>(`/api/links/${linkId}/chat`, { method: "DELETE" }),
 };
 
+export interface UiTextReviewItem {
+  key: string;
+  platform: string;
+  screen: string;
+  en: string;
+  target: string;
+  status: "flagged" | "keep" | "resolved";
+  note: string;
+  suggestion: string;
+  updated_at: string | null;
+}
+
+export interface UiTextReviewResponse {
+  lang: string;
+  total: number;
+  resolved: number;
+  checked_count?: number;
+  skipped_count?: number;
+  items: UiTextReviewItem[];
+}
+
 export const textsApi = {
   listAdmin: () => request<UiTextListResponse>("/api/admin/texts"),
   saveAdmin: (changes: UiTextChangeInput[]) =>
@@ -528,5 +549,27 @@ export const textsApi = {
     request<{ updated: number; version: number; value?: string }>("/api/admin/texts/reset", {
       method: "POST",
       body: JSON.stringify({ key, platform, lang }),
+    }),
+  addLanguage: (lang: string, label: string) =>
+    request<{ lang: string; added: number; total: number; version: number }>("/api/admin/texts/languages", {
+      method: "POST",
+      body: JSON.stringify({ lang, label }),
+    }),
+  reviewSummaries: () =>
+    request<{ summaries: Record<string, { total: number; resolved: number }> }>("/api/admin/texts/reviews"),
+  reviewLanguage: (lang: string, label: string) =>
+    request<UiTextReviewResponse>("/api/admin/texts/review", {
+      method: "POST",
+      body: JSON.stringify({ lang, label }),
+    }),
+  setReviewKeep: (key: string, platform: string, lang: string, keep: boolean) =>
+    request<UiTextReviewResponse>("/api/admin/texts/review/keep", {
+      method: "POST",
+      body: JSON.stringify({ key, platform, lang, keep }),
+    }),
+  translateReviewItem: (key: string, platform: string, lang: string, label: string) =>
+    request<{ value: string; review: UiTextReviewResponse }>("/api/admin/texts/review/translate", {
+      method: "POST",
+      body: JSON.stringify({ key, platform, lang, label }),
     }),
 };

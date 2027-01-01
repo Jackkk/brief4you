@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from . import text_service
+from . import text_ai_service, text_service
 from .auth import require_admin
 from .database import get_db
 from .models import User
@@ -34,6 +34,30 @@ class ResetTextIn(BaseModel):
 class LanguageRequestIn(BaseModel):
     platform: str = Field(default="web", max_length=20)
     lang: str = Field(min_length=2, max_length=32)
+
+
+class AddLanguageIn(BaseModel):
+    lang: str = Field(min_length=2, max_length=10)
+    label: str = Field(default="", max_length=60)
+
+
+class ReviewLangIn(BaseModel):
+    lang: str = Field(min_length=2, max_length=10)
+    label: str = Field(default="", max_length=60)
+
+
+class ReviewKeepIn(BaseModel):
+    key: str = Field(min_length=1, max_length=320)
+    platform: str = Field(min_length=1, max_length=30)
+    lang: str = Field(min_length=2, max_length=10)
+    keep: bool
+
+
+class ReviewTranslateIn(BaseModel):
+    key: str = Field(min_length=1, max_length=320)
+    platform: str = Field(min_length=1, max_length=30)
+    lang: str = Field(min_length=2, max_length=10)
+    label: str = Field(default="", max_length=60)
 
 
 @public_router.post("/languages/request", status_code=status.HTTP_204_NO_CONTENT)
@@ -105,3 +129,63 @@ def admin_reset_text(
     if res.get("updated") == 0 and "value" not in res:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Text entry not found")
     return res
+
+
+@admin_router.post("/languages")
+def admin_add_language(
+    payload: AddLanguageIn,
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Add a new UI language by AI-translating all English strings in batches."""
+    actor = user.email or user.name or str(user.id)
+    try:
+        return text_ai_service.add_language_with_ai(db, payload.lang, payload.label, actor=actor)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from None
+
+
+@admin_router.get("/reviews")
+def admin_get_reviews(db: Session = Depends(get_db)):
+    """Cached `{lang: {total, resolved}}` summaries for the Review X/Y badges."""
+    return {"summaries": text_ai_service.get_all_review_summaries(db)}
+
+
+@admin_router.post("/review")
+def admin_review_language(payload: ReviewLangIn, db: Session = Depends(get_db)):
+    """Smart delta AI naturalness check for one language (skips unchanged ok/keep rows)."""
+    try:
+        return text_ai_service.review_language_texts(db, payload.lang, payload.label)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from None
+
+
+@admin_router.post("/review/keep")
+def admin_review_keep(payload: ReviewKeepIn, db: Session = Depends(get_db)):
+    """Toggle `keep` on a flagged review row (persisted in DB)."""
+    try:
+        return text_ai_service.set_review_keep(db, payload.key, payload.platform, payload.lang, payload.keep)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from None
+
+
+@admin_router.post("/review/translate")
+def admin_review_translate(
+    payload: ReviewTranslateIn,
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Apply pre-computed AI suggestion (instant) or fallback to Gemini translate, saving history."""
+    actor = user.email or user.name or str(user.id)
+    try:
+        return text_ai_service.translate_review_item(
+            db, payload.key, payload.platform, payload.lang, payload.label, actor=actor
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from None
