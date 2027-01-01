@@ -27,6 +27,7 @@ from .models import (
     User,
     UserMessage,
     VideoAnalysis,
+    VideoMeta,
     VideoTranscript,
     WebAnalysis,
     WebArticle,
@@ -592,11 +593,17 @@ def _post_to_podcast_source(db: Session, user: User, post: RssPost, feed: Option
         url=post.url,
         video_id=post.video_id,
         kind="video" if post.video_id else "document",
+        source_kind="rss",
+        rss_post_id=post.id,
+        word_count=post.word_count if post.word_count and post.word_count > 0 else None,
     )
     if post.analysis_sections:
         src.analysis = "\n\n".join(f"{s.get('title', '')}:\n{s.get('content', '')}" for s in post.analysis_sections)
         src.analysis_language = user.language
     if post.video_id:
+        meta = db.get(VideoMeta, post.video_id)
+        if meta and meta.length_seconds and meta.length_seconds > 0:
+            src.duration_seconds = int(meta.length_seconds)
         tr_row = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == post.video_id))
         if tr_row and tr_row.text:
             src.transcript = tr_row.text

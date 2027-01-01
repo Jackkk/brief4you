@@ -400,7 +400,18 @@ export interface Podcast {
     charged_to_budget_usd: number | null;
     uncertain: boolean;
   };
-  sources: { link_id: number; title: string; url: string; type?: "video" | "pdf" | "web"; used: string[]; truncated: boolean }[];
+  sources: {
+    link_id: number;
+    title: string;
+    url: string;
+    type?: "video" | "pdf" | "web";
+    used: string[];
+    truncated: boolean;
+    source_kind?: "link" | "rss";
+    rss_post_id?: number | null;
+    word_count?: number | null;
+    duration_seconds?: number | null;
+  }[];
   length?: PodcastLength;
   voices?: PodcastVoices | null; // null for podcasts made before voice settings
 }

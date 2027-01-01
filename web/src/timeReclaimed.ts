@@ -154,10 +154,21 @@ export function computeTimeReclaimed(
     if (window === "month" && !isInCurrentMonth(p.completed_at ?? p.created_at, now)) continue;
     let sourceSum = 0;
     for (const s of p.sources ?? []) {
+      if (Array.isArray(s.used) && s.used.length === 0) continue;
+      if (s.source_kind === "rss" || s.rss_post_id != null) {
+        if (s.duration_seconds && s.duration_seconds > 0) {
+          sourceSum += s.duration_seconds;
+        } else if (s.word_count && s.word_count > 0) {
+          sourceSum += Math.max(60, Math.round((s.word_count / READ_WPM) * 60));
+        } else if (s.type === "video") {
+          sourceSum += DEFAULT_VIDEO_SECONDS;
+        }
+        continue;
+      }
       const linked = linksById.get(s.link_id);
-      if (linked) {
+      if (linked && (!s.url || linked.url === s.url)) {
         sourceSum += estimateOriginalSeconds(linked);
-        podcastSourceIds.add(s.link_id);
+        podcastSourceIds.add(linked.id);
       } else {
         sourceSum += s.type === "pdf" ? 12 * 60 : s.type === "web" ? DEFAULT_WEB_SECONDS : DEFAULT_VIDEO_SECONDS;
       }

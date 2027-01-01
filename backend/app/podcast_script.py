@@ -157,6 +157,10 @@ class Source:
     note: str = ""  # coverage warning given to the script model (e.g. scanned pages not read)
     used: List[str] = field(default_factory=list)
     truncated: bool = False
+    source_kind: str = "link"  # "link" or "rss"
+    rss_post_id: Optional[int] = None
+    word_count: Optional[int] = None
+    duration_seconds: Optional[int] = None
 
     @property
     def usable(self) -> bool:
@@ -290,8 +294,20 @@ def _document_excerpt(text: str, budget: int):
 
 
 def snapshot(sources: List[Source]) -> List[dict]:
-    return [{"link_id": s.link_id, "title": s.title, "url": s.url, "video_id": s.video_id, "type": s.type,
-             "used": s.used, "truncated": s.truncated} for s in sources]
+    out = []
+    for s in sources:
+        item = {"link_id": s.link_id, "title": s.title, "url": s.url, "video_id": s.video_id, "type": s.type,
+                "used": s.used, "truncated": s.truncated}
+        if s.source_kind != "link":
+            item["source_kind"] = s.source_kind
+        if s.rss_post_id is not None:
+            item["rss_post_id"] = s.rss_post_id
+        if s.word_count is not None:
+            item["word_count"] = s.word_count
+        if s.duration_seconds is not None:
+            item["duration_seconds"] = s.duration_seconds
+        out.append(item)
+    return out
 
 
 # ---------- Script request ----------

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .analysis import attach_web_analyses
 from .auth import current_user as get_current_user
 from .database import get_db
-from .models import Link, Podcast, User
+from .models import Link, Podcast, RssPost, User, VideoMeta
 
 router = APIRouter(prefix="/api/stats", tags=["stats"])
 
@@ -82,6 +82,8 @@ def _estimate_original_seconds(link: Link) -> int:
         if link.video_meta and link.video_meta.length_seconds and link.video_meta.length_seconds > 0:
             return int(link.video_meta.length_seconds)
         return DEFAULT_VIDEO_SECONDS
+    if link.source_word_count and link.source_word_count > 0:
+        return max(60, round((link.source_word_count / READ_WPM) * 60))
     if link.source_type == "pdf" and link.document is not None:
         if link.document.text_chars and link.document.text_chars > 0:
             mins = max(3, min(180, round(link.document.text_chars / PDF_CHARS_PER_MIN)))
@@ -89,6 +91,52 @@ def _estimate_original_seconds(link: Link) -> int:
         pages = max(1, link.document.page_count or 1)
         return int(min(180, pages * PDF_MIN_PER_PAGE) * 60)
     return DEFAULT_WEB_SECONDS
+
+
+def _source_was_used(source: dict) -> bool:
+    """True unless the snapshot explicitly records an empty `used` list."""
+    used = source.get("used")
+    if isinstance(used, list):
+        return len(used) > 0
+    return True
+
+
+def _is_rss_source(source: dict) -> bool:
+    return source.get("source_kind") == "rss" or source.get("rss_post_id") is not None
+
+
+def _estimate_rss_source_seconds(
+    source: dict,
+    rss_by_id: Dict[int, Tuple[int, Optional[str]]],
+    rss_by_url: Dict[str, Tuple[int, Optional[str]]],
+    video_lengths: Dict[str, int],
+) -> int:
+    """Estimate reading/watching time from cleaned RssPost.word_count or YouTube length_seconds only."""
+    video_id = source.get("video_id")
+    rss_post_id = source.get("rss_post_id") if isinstance(source.get("rss_post_id"), int) else None
+    url = source.get("url") if isinstance(source.get("url"), str) else ""
+
+    matched = rss_by_id.get(rss_post_id) if rss_post_id is not None else None
+    if matched is None and url:
+        matched = rss_by_url.get(url)
+    if not video_id and matched is not None:
+        video_id = matched[1]
+
+    if video_id:
+        snap_dur = source.get("duration_seconds")
+        if isinstance(snap_dur, (int, float)) and snap_dur > 0:
+            return int(snap_dur)
+        meta_dur = video_lengths.get(video_id)
+        if meta_dur and meta_dur > 0:
+            return int(meta_dur)
+        return DEFAULT_VIDEO_SECONDS
+
+    snap_words = source.get("word_count")
+    if isinstance(snap_words, int) and snap_words > 0:
+        return max(60, round((snap_words / READ_WPM) * 60))
+    if matched is not None and matched[0] > 0:
+        return max(60, round((matched[0] / READ_WPM) * 60))
+    return 0
 
 
 def _analysis_row(link: Link):
@@ -117,8 +165,19 @@ def _in_current_month(dt: Optional[datetime], now: datetime) -> bool:
     return aware.year == now.year and aware.month == now.month
 
 
-def _compute_window(links: List[Link], podcasts: List[Podcast], window: str, now: datetime) -> TimeReclaimedWindowStats:
+def _compute_window(
+    links: List[Link],
+    podcasts: List[Podcast],
+    window: str,
+    now: datetime,
+    rss_by_id: Optional[Dict[int, Tuple[int, Optional[str]]]] = None,
+    rss_by_url: Optional[Dict[str, Tuple[int, Optional[str]]]] = None,
+    video_lengths: Optional[Dict[str, int]] = None,
+) -> TimeReclaimedWindowStats:
     links_by_id: Dict[int, Link] = {l.id: l for l in links}
+    rss_id_map = rss_by_id or {}
+    rss_url_map = rss_by_url or {}
+    vid_len_map = video_lengths or {}
     podcast_source_ids: Set[int] = set()
 
     podcast_count = 0
@@ -134,10 +193,20 @@ def _compute_window(links: List[Link], podcasts: List[Podcast], window: str, now
         for s in (p.sources or []):
             if not isinstance(s, dict):
                 continue
+            if not _source_was_used(s):
+                continue
+            if _is_rss_source(s):
+                source_sum += _estimate_rss_source_seconds(s, rss_id_map, rss_url_map, vid_len_map)
+                continue
             link_id = s.get("link_id")
-            if isinstance(link_id, int) and link_id in links_by_id:
-                source_sum += _estimate_original_seconds(links_by_id[link_id])
-                podcast_source_ids.add(link_id)
+            url = s.get("url") if isinstance(s.get("url"), str) else ""
+            linked = links_by_id.get(link_id) if isinstance(link_id, int) else None
+            # Guard against legacy RSS podcasts whose `link_id` holds an `RssPost.id` colliding with a `Link.id`.
+            if linked is not None and (not url or linked.url == url):
+                source_sum += _estimate_original_seconds(linked)
+                podcast_source_ids.add(linked.id)
+            elif url and url in rss_url_map:
+                source_sum += _estimate_rss_source_seconds(s, rss_id_map, rss_url_map, vid_len_map)
             else:
                 stype = s.get("type")
                 source_sum += 12 * 60 if stype == "pdf" else DEFAULT_WEB_SECONDS if stype == "web" else DEFAULT_VIDEO_SECONDS
@@ -214,10 +283,68 @@ def get_time_reclaimed(
     links = list(db.scalars(select(Link).where(Link.user_id == user.id)))
     attach_web_analyses(db, links)
     podcasts = list(db.scalars(select(Podcast).where(Podcast.user_id == user.id)))
+
+    # Batch-load cleaned RSS post word counts & video lengths referenced by podcasts (no N+1, no content_text load).
+    rss_ids: Set[int] = set()
+    rss_urls: Set[str] = set()
+    rss_video_ids: Set[str] = set()
+    links_by_id = {l.id: l for l in links}
+    for p in podcasts:
+        if p.status != "done" or not p.audio_duration or p.audio_duration <= 0:
+            continue
+        for s in (p.sources or []):
+            if not isinstance(s, dict) or not _source_was_used(s):
+                continue
+            if _is_rss_source(s):
+                if isinstance(s.get("rss_post_id"), int):
+                    rss_ids.add(s["rss_post_id"])
+                if isinstance(s.get("url"), str) and s["url"]:
+                    rss_urls.add(s["url"])
+                if isinstance(s.get("video_id"), str) and s["video_id"]:
+                    rss_video_ids.add(s["video_id"])
+            else:
+                lid = s.get("link_id")
+                url = s.get("url") if isinstance(s.get("url"), str) else ""
+                linked = links_by_id.get(lid) if isinstance(lid, int) else None
+                if url and (linked is None or linked.url != url):
+                    rss_urls.add(url)
+                    if isinstance(s.get("video_id"), str) and s["video_id"]:
+                        rss_video_ids.add(s["video_id"])
+
+    rss_by_id: Dict[int, Tuple[int, Optional[str]]] = {}
+    rss_by_url: Dict[str, Tuple[int, Optional[str]]] = {}
+    if rss_ids:
+        for pid, p_words, p_vid in db.execute(
+            select(RssPost.id, RssPost.word_count, RssPost.video_id).where(
+                RssPost.user_id == user.id, RssPost.id.in_(rss_ids)
+            )
+        ).all():
+            rss_by_id[pid] = (int(p_words or 0), p_vid)
+            if p_vid:
+                rss_video_ids.add(p_vid)
+    if rss_urls:
+        for purl, p_words, p_vid in db.execute(
+            select(RssPost.url, RssPost.word_count, RssPost.video_id).where(
+                RssPost.user_id == user.id, RssPost.url.in_(rss_urls)
+            )
+        ).all():
+            if purl not in rss_by_url or int(p_words or 0) > rss_by_url[purl][0]:
+                rss_by_url[purl] = (int(p_words or 0), p_vid)
+            if p_vid:
+                rss_video_ids.add(p_vid)
+
+    video_lengths: Dict[str, int] = {}
+    if rss_video_ids:
+        for vid, length_s in db.execute(
+            select(VideoMeta.video_id, VideoMeta.length_seconds).where(VideoMeta.video_id.in_(rss_video_ids))
+        ).all():
+            if length_s and length_s > 0:
+                video_lengths[vid] = int(length_s)
+
     now = datetime.now(timezone.utc)
     result = TimeReclaimedResponse(
-        month=_compute_window(links, podcasts, "month", now),
-        all=_compute_window(links, podcasts, "all", now),
+        month=_compute_window(links, podcasts, "month", now, rss_by_id, rss_by_url, video_lengths),
+        all=_compute_window(links, podcasts, "all", now, rss_by_id, rss_by_url, video_lengths),
         computed_at=now,
     )
     with _stats_cache_lock:
