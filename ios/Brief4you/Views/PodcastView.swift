@@ -1428,7 +1428,7 @@ private struct SavePodcastSourceSheet: View {
                                 .frame(maxWidth: .infinity)
                         }
                     }
-                    .buttonStyle(.web(.primary))
+                    .buttonStyle(.web(.primary, small: false))
                     .disabled(isSaving)
                 }
                 .padding(16)
