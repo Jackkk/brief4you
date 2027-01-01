@@ -907,7 +907,7 @@ nonisolated struct TopicPodcastRequest: Encodable, Sendable, Equatable {
     let style: Podcast.Style
     let minutes: Int
     let language: String
-    let speed: Double
+    let speed: Double?
 
     enum CodingKeys: String, CodingKey {
         case topic, style, language, speed
@@ -920,7 +920,9 @@ nonisolated struct TopicPodcastRequest: Encodable, Sendable, Equatable {
         try container.encode(style.rawValue, forKey: .style)
         try container.encode(minutes, forKey: .minutes)
         try container.encode(language, forKey: .language)
-        try container.encode(speed, forKey: .speed)
+        if let speed {
+            try container.encode(speed, forKey: .speed)
+        }
     }
 }
 

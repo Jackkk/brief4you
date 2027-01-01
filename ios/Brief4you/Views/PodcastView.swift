@@ -354,19 +354,6 @@ private struct PodcastProjectView: View {
             .onChange(of: podcasts.style) { podcasts.choicesChanged() }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(L("Speech speed"))
-                    .font(.subheadline.weight(.semibold))
-                Picker(L("Speech speed"), selection: Bindable(podcasts).speed) {
-                    ForEach(Podcast.speeds, id: \.self) { speed in
-                        Text(Podcast.speedLabel(speed)).tag(speed)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("speedPicker")
-            }
-            .onChange(of: podcasts.speed) { podcasts.choicesChanged() }
-
-            VStack(alignment: .leading, spacing: 6) {
                 Text(L("Podcast language"))
                     .font(.subheadline.weight(.semibold))
                 let selectedLanguage = podcasts.effectiveLanguage(model)
@@ -1219,6 +1206,29 @@ struct PlayerBar: View {
                             .frame(width: 30, height: 30)
                     }
                     .accessibilityLabel(L("Forward 15 seconds"))
+
+                    Menu {
+                        ForEach(PodcastPlayer.playbackRates, id: \.self) { rate in
+                            Button {
+                                player.setPlaybackRate(rate)
+                            } label: {
+                                if abs(player.playbackRate - rate) < 0.01 {
+                                    Label(PodcastPlayer.rateLabel(rate), systemImage: "checkmark")
+                                } else {
+                                    Text(PodcastPlayer.rateLabel(rate))
+                                }
+                            }
+                        }
+                    } label: {
+                        Text(PodcastPlayer.rateLabel(player.playbackRate))
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.14), in: Capsule())
+                    }
+                    .accessibilityLabel(L("Playback speed"))
+                    .accessibilityIdentifier("playerSpeedMenu")
 
                     Button { player.stop() } label: {
                         Image(systemName: "xmark")

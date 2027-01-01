@@ -3,8 +3,9 @@ import Speech
 import SwiftUI
 
 /// Speech-to-text helper using Apple's native Speech framework + AVAudioEngine.
-/// Requests BOTH Microphone and Speech Recognition permissions and configures audio
-/// off the main thread so the sheet UI never freezes.
+/// Requests BOTH Microphone and Speech Recognition permissions and runs callback APIs
+/// through `nonisolated static` helpers so Swift 6 never asserts main-queue execution
+/// on CoreAudio or Speech background threads.
 @MainActor
 @Observable
 final class TopicSpeechRecognizer {
@@ -38,7 +39,7 @@ final class TopicSpeechRecognizer {
                 return
             }
 
-            // 2. Request speech recognition permission via a nonisolated helper (callback runs off main thread).
+            // 2. Request speech recognition permission via a nonisolated helper.
             let speechStatus = await Self.requestSpeechAuthorization()
             guard gen == startGeneration else { return }
             guard speechStatus == .authorized else {
@@ -76,8 +77,6 @@ final class TopicSpeechRecognizer {
             self.request = recognitionRequest
             self.audioEngine = engine
 
-            // Install the tap from a nonisolated helper so Swift 6 doesn't assert main-queue execution
-            // on CoreAudio's realtime input thread.
             Self.installAudioTap(on: inputNode, format: format, request: recognitionRequest)
 
             engine.prepare()
@@ -92,8 +91,6 @@ final class TopicSpeechRecognizer {
             }
 
             isRecording = true
-            // Start recognitionTask from a nonisolated helper so Speech's background callback
-            // doesn't trip Swift 6's main-queue assertion.
             task = Self.startRecognitionTask(recognizer: recognizer, request: recognitionRequest) { [weak self] text, done in
                 Task { @MainActor in
                     guard let self, gen == self.startGeneration else { return }
@@ -190,8 +187,9 @@ final class TopicSpeechRecognizer {
     }
 }
 
-/// On-the-fly topic podcast sheet: speak or type any topic, then confirm duration, language flags,
-/// 1 or 2 narrators, and speech speed (all remembered in UserDefaults).
+/// On-the-fly topic podcast sheet (single screen): speak or type any topic, then tweak
+/// duration, podcast output language flags (all visible on screen), and 1 or 2 narrators directly below.
+/// Dictation language is inherited from the user's profile and preferred languages (separate from output language).
 struct TopicPodcastSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -199,7 +197,15 @@ struct TopicPodcastSheet: View {
     let startWithVoice: Bool
 
     @State private var topic = ""
-    @State private var showOptionsStep = false
+    /// Snapshot of `topic` taken when starting a recording session so resumed speech appends cleanly.
+    @State private var dictationBaseText = ""
+    /// Tracks the last text written by the speech recognizer so manual edits can stop the session.
+    @State private var lastAutoText = ""
+    /// User-chosen dictation (input) language code; nil = inherits user profile language.
+    @State private var dictationLanguageCode: String?
+    /// Keeps options visible once the user hits Stop or types a topic (no "Next" button).
+    @State private var hasStoppedOnce = false
+
     @State private var duration: Int = {
         let saved = UserDefaults.standard.integer(forKey: "brief4you_topic_duration")
         return Podcast.lengths.contains(saved) ? saved : 5
@@ -209,10 +215,6 @@ struct TopicPodcastSheet: View {
         let raw = UserDefaults.standard.string(forKey: "brief4you_topic_style") ?? ""
         return Podcast.Style(rawValue: raw) ?? .twoHosts
     }()
-    @State private var speed: Double = {
-        let saved = UserDefaults.standard.double(forKey: "brief4you_podcast_speed")
-        return Podcast.speeds.contains(saved) ? saved : 1.0
-    }()
 
     @State private var speech = TopicSpeechRecognizer()
     @State private var estimate: TopicPodcastEstimate?
@@ -220,25 +222,57 @@ struct TopicPodcastSheet: View {
     @State private var isCreating = false
     @State private var errorMessage: String?
 
-    private var selectedLanguage: Podcast.SpokenLanguage {
+    /// Output language of the generated podcast (remembered separately from dictation language).
+    private var selectedOutputLanguage: Podcast.SpokenLanguage {
         if !languageCode.isEmpty, let exact = Podcast.SpokenLanguage(rawValue: languageCode) {
             return exact
         }
         return podcasts.effectiveLanguage(model)
     }
 
+    /// Input languages offered for dictation, inherited from the user's profile preferred languages.
+    private var dictationLanguages: [Podcast.SpokenLanguage] {
+        let profileCodes = model.me?.preferredLanguages ?? [model.language.rawValue]
+        var seen = Set<String>()
+        var result: [Podcast.SpokenLanguage] = []
+        for code in profileCodes {
+            let lang = Podcast.SpokenLanguage.from(code)
+            if seen.insert(lang.rawValue).inserted {
+                result.append(lang)
+            }
+        }
+        let primary = Podcast.SpokenLanguage.from(model.language.rawValue)
+        if !result.contains(primary) {
+            result.insert(primary, at: 0)
+        }
+        return result
+    }
+
+    /// Active speech-recognition input language (always defaults to user's profile language).
+    private var selectedDictationLanguage: Podcast.SpokenLanguage {
+        if let dictationLanguageCode, let exact = Podcast.SpokenLanguage(rawValue: dictationLanguageCode) {
+            return exact
+        }
+        return Podcast.SpokenLanguage.from(model.language.rawValue)
+    }
+
     private var trimmedTopic: String {
         topic.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var showOptions: Bool {
+        !speech.isRecording && (hasStoppedOnce || trimmedTopic.count >= 2)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if !showOptionsStep {
-                        promptStep
-                    } else {
-                        optionsStep
+                    promptSection
+
+                    if showOptions {
+                        Divider().overlay(Theme.border)
+                        optionsSection
                     }
 
                     if let msg = errorMessage ?? speech.errorMessage {
@@ -249,17 +283,13 @@ struct TopicPodcastSheet: View {
                 }
                 .padding()
             }
-            .navigationTitle(showOptionsStep ? L("Episode options") : L("Podcast on anything"))
+            .navigationTitle(L("Podcast on anything"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(showOptionsStep ? L("Back") : L("Cancel")) {
-                        if showOptionsStep {
-                            showOptionsStep = false
-                        } else {
-                            speech.stop()
-                            dismiss()
-                        }
+                    Button(L("Cancel")) {
+                        speech.stop()
+                        dismiss()
                     }
                     .disabled(isCreating)
                 }
@@ -268,20 +298,32 @@ struct TopicPodcastSheet: View {
                 if startWithVoice {
                     try? await Task.sleep(for: .milliseconds(350))
                     guard !Task.isCancelled else { return }
-                    speech.start(localeID: selectedLanguage.rawValue) { text in
-                        topic = text
-                    }
+                    beginDictation()
                 }
             }
             .onDisappear {
                 speech.stop()
             }
+            .onChange(of: topic) { _, newValue in
+                // If the user manually edits or deletes text while recording, cancel the current
+                // recognition session so old cumulative words are never re-inserted.
+                if speech.isRecording && newValue != lastAutoText {
+                    speech.stop()
+                    dictationBaseText = newValue
+                    lastAutoText = newValue
+                }
+            }
+            .onChange(of: showOptions) { _, visible in
+                if visible && trimmedTopic.count >= 2 {
+                    Task { await fetchEstimate() }
+                }
+            }
         }
     }
 
-    private var promptStep: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(L("Speak or type any topic. Next, choose duration, language, narrators, and speed."))
+    private var promptSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("Speak or type any topic. Parameters appear right below when you stop."))
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
 
@@ -295,22 +337,29 @@ struct TopicPodcastSheet: View {
                         .allowsHitTesting(false)
                 }
                 TextEditor(text: $topic)
-                    .frame(minHeight: 110)
+                    .frame(minHeight: 96)
                     .padding(6)
                     .scrollContentBackground(.hidden)
                     .background(Theme.background, in: RoundedRectangle(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
             }
 
-            HStack(spacing: 12) {
+            // Speaking (dictation) language inherited from profile + Speak / Stop button.
+            HStack(spacing: 10) {
                 Button {
-                    speech.toggle(localeID: selectedLanguage.rawValue) { text in
-                        topic = text
+                    if speech.isRecording {
+                        speech.stop()
+                        hasStoppedOnce = true
+                        if trimmedTopic.count >= 2 {
+                            Task { await fetchEstimate() }
+                        }
+                    } else {
+                        beginDictation()
                     }
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: speech.isRecording ? "stop.circle.fill" : "mic.fill")
-                        Text(speech.isRecording ? L("Stop listening") : L("Speak"))
+                        Text(speech.isRecording ? L("Stop") : L("Speak"))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -318,21 +367,31 @@ struct TopicPodcastSheet: View {
                 .buttonStyle(.web(speech.isRecording ? .primary : .secondary, small: false))
                 .accessibilityIdentifier("topicVoiceButton")
 
-                Button {
-                    speech.stop()
-                    showOptionsStep = true
-                    Task { await fetchEstimate() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(L("Next"))
-                        Image(systemName: "arrow.right")
+                // Compact dictation language flags from user's profile.
+                HStack(spacing: 6) {
+                    ForEach(dictationLanguages) { lang in
+                        let selected = selectedDictationLanguage == lang
+                        Button {
+                            dictationLanguageCode = lang.rawValue
+                            if speech.isRecording {
+                                speech.stop()
+                                beginDictation()
+                            }
+                        } label: {
+                            Text(lang.flag)
+                                .font(.title3)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 6)
+                                .background(selected ? Theme.violetBackground : Theme.background, in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(selected ? Theme.violet : Theme.border, lineWidth: selected ? 1.5 : 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L("Dictate in \(lang.label)"))
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
                 }
-                .buttonStyle(.web(.primary, small: false))
-                .disabled(trimmedTopic.count < 2)
-                .accessibilityIdentifier("topicNextButton")
             }
 
             if speech.isRecording {
@@ -340,7 +399,7 @@ struct TopicPodcastSheet: View {
                     Image(systemName: "waveform")
                         .foregroundStyle(Theme.violet)
                         .symbolEffect(.pulse)
-                    Text(L("Listening…"))
+                    Text(L("Listening in \(selectedDictationLanguage.flag) \(selectedDictationLanguage.label)…"))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Theme.violet)
                 }
@@ -348,13 +407,8 @@ struct TopicPodcastSheet: View {
         }
     }
 
-    private var optionsStep: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("“\(trimmedTopic)”")
-                .font(.subheadline)
-                .foregroundStyle(Theme.muted)
-                .lineLimit(3)
-
+    private var optionsSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
             // Duration
             VStack(alignment: .leading, spacing: 8) {
                 Text(L("Duration"))
@@ -371,29 +425,27 @@ struct TopicPodcastSheet: View {
                 }
             }
 
-            // Language (flags)
+            // Output podcast language flags — all visible on screen (wrapping grid, no horizontal scroll).
             VStack(alignment: .leading, spacing: 8) {
-                Text(L("Language"))
+                Text(L("Podcast language"))
                     .font(.subheadline.weight(.semibold))
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(Podcast.SpokenLanguage.allCases) { lang in
-                            let selected = selectedLanguage == lang
-                            Button {
-                                languageCode = lang.rawValue
-                                UserDefaults.standard.set(lang.rawValue, forKey: "brief4you_topic_lang")
-                                Task { await fetchEstimate() }
-                            } label: {
-                                Text("\(lang.flag) \(lang.rawValue.uppercased())")
-                                    .font(.footnote.weight(selected ? .bold : .medium))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(selected ? Theme.violet : Theme.background, in: Capsule())
-                                    .foregroundStyle(selected ? .white : Theme.text)
-                                    .overlay(Capsule().stroke(selected ? Theme.violet : Theme.border))
-                            }
-                            .buttonStyle(.plain)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], spacing: 8) {
+                    ForEach(Podcast.SpokenLanguage.allCases) { lang in
+                        let selected = selectedOutputLanguage == lang
+                        Button {
+                            languageCode = lang.rawValue
+                            UserDefaults.standard.set(lang.rawValue, forKey: "brief4you_topic_lang")
+                            Task { await fetchEstimate() }
+                        } label: {
+                            Text("\(lang.flag) \(lang.rawValue.uppercased())")
+                                .font(.caption.weight(selected ? .bold : .medium))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(selected ? Theme.violet : Theme.background, in: Capsule())
+                                .foregroundStyle(selected ? .white : Theme.text)
+                                .overlay(Capsule().stroke(selected ? Theme.violet : Theme.border))
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -410,22 +462,6 @@ struct TopicPodcastSheet: View {
                 .pickerStyle(.segmented)
                 .onChange(of: style) {
                     UserDefaults.standard.set(style.rawValue, forKey: "brief4you_topic_style")
-                    Task { await fetchEstimate() }
-                }
-            }
-
-            // Speech speed (0.8, 0.9, 1, 1.1, 1.2)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L("Speech speed"))
-                    .font(.subheadline.weight(.semibold))
-                Picker(L("Speech speed"), selection: $speed) {
-                    ForEach(Podcast.speeds, id: \.self) { s in
-                        Text(Podcast.speedLabel(s)).tag(s)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .onChange(of: speed) {
-                    podcasts.speed = speed
                     Task { await fetchEstimate() }
                 }
             }
@@ -459,8 +495,20 @@ struct TopicPodcastSheet: View {
                 .padding(.vertical, 12)
             }
             .buttonStyle(.web(.primary, small: false))
-            .disabled(isCreating || (estimate != nil && !estimate!.canGenerate))
+            .disabled(isCreating || trimmedTopic.count < 2 || (estimate != nil && !estimate!.canGenerate))
             .accessibilityIdentifier("topicGenerateButton")
+        }
+    }
+
+    private func beginDictation() {
+        dictationBaseText = topic.trimmingCharacters(in: .whitespacesAndNewlines)
+        lastAutoText = topic
+        speech.start(localeID: selectedDictationLanguage.rawValue) { sessionTranscript in
+            let combined = dictationBaseText.isEmpty
+                ? sessionTranscript
+                : "\(dictationBaseText) \(sessionTranscript)"
+            lastAutoText = combined
+            topic = combined
         }
     }
 
@@ -472,8 +520,8 @@ struct TopicPodcastSheet: View {
             topic: trimmedTopic,
             style: style,
             minutes: duration,
-            language: selectedLanguage.rawValue,
-            speed: speed
+            language: selectedOutputLanguage.rawValue,
+            speed: nil
         )
         do {
             estimate = try await LinksAPI.estimateTopicPodcast(req)
@@ -492,16 +540,15 @@ struct TopicPodcastSheet: View {
         isCreating = true
         errorMessage = nil
         defer { isCreating = false }
-        podcasts.speed = speed
         UserDefaults.standard.set(duration, forKey: "brief4you_topic_duration")
-        UserDefaults.standard.set(selectedLanguage.rawValue, forKey: "brief4you_topic_lang")
+        UserDefaults.standard.set(selectedOutputLanguage.rawValue, forKey: "brief4you_topic_lang")
         UserDefaults.standard.set(style.rawValue, forKey: "brief4you_topic_style")
         let req = TopicPodcastRequest(
             topic: trimmedTopic,
             style: style,
             minutes: duration,
-            language: selectedLanguage.rawValue,
-            speed: speed
+            language: selectedOutputLanguage.rawValue,
+            speed: nil
         )
         do {
             _ = try await podcasts.createTopicPodcast(req, model)

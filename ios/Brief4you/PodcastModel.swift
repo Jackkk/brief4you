@@ -126,8 +126,7 @@ final class PodcastModel {
             provider: provider,
             style: style,
             minutes: minutes,
-            language: effectiveLanguage(app).rawValue,
-            speed: speed
+            language: effectiveLanguage(app).rawValue
         )
     }
 

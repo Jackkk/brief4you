@@ -15,10 +15,23 @@ final class PodcastPlayer {
         let fileURL: URL
     }
 
+    static let playbackRates: [Float] = [0.8, 0.9, 1.0, 1.2, 1.5, 2.0]
+    private static let playbackRateKey = "brief4you_playback_speed"
+
+    static func rateLabel(_ rate: Float) -> String {
+        if abs(rate - rate.rounded()) < 0.01 { return "\(Int(rate.rounded()))×" }
+        let formatted = Double(rate).formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.current.locale))
+        return "\(formatted)×"
+    }
+
     private(set) var track: Track?
     private(set) var isPlaying = false
     private(set) var currentTime: TimeInterval = 0
     private(set) var duration: TimeInterval = 0
+    private(set) var playbackRate: Float = {
+        let saved = UserDefaults.standard.float(forKey: "brief4you_playback_speed")
+        return [Float(0.8), 0.9, 1.0, 1.2, 1.5, 2.0].contains(saved) ? saved : 1.0
+    }()
     var error: String?
 
     @ObservationIgnored private var player: AVAudioPlayer?
@@ -41,6 +54,8 @@ final class PodcastPlayer {
                 Task { @MainActor in self?.finished() }
             }
             player.delegate = observer
+            player.enableRate = true
+            player.rate = playbackRate
             player.prepareToPlay()
             finishObserver = observer
             self.player = player
@@ -74,6 +89,16 @@ final class PodcastPlayer {
         seek(to: currentTime + seconds)
     }
 
+    func setPlaybackRate(_ rate: Float) {
+        playbackRate = rate
+        UserDefaults.standard.set(rate, forKey: Self.playbackRateKey)
+        if let player {
+            player.enableRate = true
+            player.rate = rate
+        }
+        updateNowPlaying()
+    }
+
     func seek(to time: TimeInterval) {
         guard let player else { return }
         player.currentTime = min(max(time, 0), max(player.duration - 0.5, 0))
@@ -98,6 +123,8 @@ final class PodcastPlayer {
 
     private func resume(_ player: AVAudioPlayer) {
         if player.currentTime >= player.duration - 0.5 { player.currentTime = 0 }
+        player.enableRate = true
+        player.rate = playbackRate
         player.play()
         isPlaying = true
         startTicker()
@@ -133,7 +160,7 @@ final class PodcastPlayer {
             MPMediaItemPropertyArtist: track.subtitle,
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(playbackRate) : 0.0,
         ]
     }
 
