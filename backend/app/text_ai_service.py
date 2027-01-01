@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from . import events, text_service
 from .config import get_gemini_api_key, get_gemini_model
-from .models import UiText, UiTextCheck, utcnow
+from .models import AppMeta, UiText, UiTextCheck, utcnow
 
 TRANSLATE_BATCH_SIZE = 70
 REVIEW_BATCH_SIZE = 80
@@ -36,6 +36,79 @@ INTERNATIONAL_WORDS = (
     "brief4you", "widget", "widgets", "token", "tokens", "markdown", "json", "xml",
     "podcasting", "design", "focus", "bug", "bugs", "cache", "sync", "tag", "tags",
 )
+
+REVIEW_INTL_WORDS_KEY = "text_review_intl_words"
+REVIEW_PROMPT_KEY = "text_review_prompt"
+
+DEFAULT_REVIEW_PROMPT = (
+    "Flag ONLY strings where `target` contains words or expressions that are NOT regular, natural, "
+    "or accepted usage in everyday {target_label} — for example:\n"
+    "- Accidentally untranslated English words or awkward calques (e.g. 'keypoint' in French).\n"
+    "- Wrong language or clear spelling/grammar mistakes.\n"
+    "DO NOT flag:\n"
+    "- International / widely accepted words: {intl_list}.\n"
+    "  The presence of any of these words is NOT sufficient to trigger a review.\n"
+    "- Format placeholders and printf tokens (%@, %d, %1$@, %s, {name}, {count}, etc.). "
+    "  Never mention or flag these tokens."
+)
+
+
+def get_check_settings(db: Session) -> dict:
+    words_row = db.get(AppMeta, REVIEW_INTL_WORDS_KEY)
+    prompt_row = db.get(AppMeta, REVIEW_PROMPT_KEY)
+    if words_row and words_row.value.strip():
+        try:
+            parsed = json.loads(words_row.value)
+            words = [str(w).strip().lower() for w in parsed if str(w).strip()] if isinstance(parsed, list) else list(INTERNATIONAL_WORDS)
+        except ValueError:
+            words = list(INTERNATIONAL_WORDS)
+    else:
+        words = list(INTERNATIONAL_WORDS)
+    prompt = prompt_row.value.strip() if prompt_row and prompt_row.value.strip() else DEFAULT_REVIEW_PROMPT
+    return {
+        "international_words": words,
+        "default_international_words": list(INTERNATIONAL_WORDS),
+        "prompt": prompt,
+        "default_prompt": DEFAULT_REVIEW_PROMPT,
+        "is_default_words": words == list(INTERNATIONAL_WORDS),
+        "is_default_prompt": prompt == DEFAULT_REVIEW_PROMPT,
+    }
+
+
+def set_check_settings(db: Session, international_words: Optional[List[str]] = None,
+                       prompt: Optional[str] = None) -> dict:
+    if international_words is not None:
+        cleaned: List[str] = []
+        seen = set()
+        for w in international_words:
+            tok = str(w or "").strip().lower()
+            if tok and tok not in seen:
+                seen.add(tok)
+                cleaned.append(tok)
+        row = db.get(AppMeta, REVIEW_INTL_WORDS_KEY)
+        payload = json.dumps(cleaned, ensure_ascii=False)
+        if row is None:
+            db.add(AppMeta(key=REVIEW_INTL_WORDS_KEY, value=payload))
+        else:
+            row.value = payload
+    if prompt is not None:
+        cleaned_prompt = prompt.strip()
+        row = db.get(AppMeta, REVIEW_PROMPT_KEY)
+        if row is None:
+            db.add(AppMeta(key=REVIEW_PROMPT_KEY, value=cleaned_prompt))
+        else:
+            row.value = cleaned_prompt
+    db.commit()
+    return get_check_settings(db)
+
+
+def reset_check_settings(db: Session) -> dict:
+    for key in (REVIEW_INTL_WORDS_KEY, REVIEW_PROMPT_KEY):
+        row = db.get(AppMeta, key)
+        if row is not None:
+            db.delete(row)
+    db.commit()
+    return get_check_settings(db)
 
 # Live in-memory progress while a language review runs: {lang: {checked, total, percent}}.
 _review_progress_lock = threading.Lock()
@@ -59,7 +132,8 @@ def get_review_progress(lang: str) -> Optional[dict]:
         return dict(_review_progress[code]) if code in _review_progress else None
 
 
-def _is_only_international_or_token(en_text: str, target_text: str, note: str) -> bool:
+def _is_only_international_or_token(en_text: str, target_text: str, note: str,
+                                    intl_words: Tuple[str, ...] = INTERNATIONAL_WORDS) -> bool:
     """Deterministic guard: drop flags whose only reason is a format token (%@, %d, {x}) or international word."""
     note_l = (note or "").lower()
     if any(tok in note_l for tok in ("%@", "%d", "%s", "$@", "placeholder", "token")):
@@ -67,9 +141,9 @@ def _is_only_international_or_token(en_text: str, target_text: str, note: str) -
     stripped_target = _PLACEHOLDER_RE.sub(" ", target_text or "").strip().lower()
     if not stripped_target:
         return True
-    # If the note explicitly quotes a single word that is in INTERNATIONAL_WORDS, skip it.
+    intl_set = {w.lower() for w in intl_words}
     quoted = re.findall(r"['\"«»“”]([a-zA-Z0-9-]+)['\"«»“”]", note_l)
-    if quoted and all(q in INTERNATIONAL_WORDS for q in quoted):
+    if quoted and all(q in intl_set for q in quoted):
         return True
     return False
 
@@ -131,23 +205,25 @@ def call_translate_batch(target_lang: str, target_label: str, items: List[dict])
     return out
 
 
-def call_review_batch(target_lang: str, target_label: str, items: List[dict]) -> Dict[str, dict]:
+def call_review_batch(target_lang: str, target_label: str, items: List[dict],
+                      intl_words: Optional[List[str]] = None,
+                      prompt_template: Optional[str] = None) -> Dict[str, dict]:
     """Review a batch of `{id, en, target}` items for naturalness in `target_label`.
     Returns `{id: {"note": str, "suggestion": str}}` ONLY for flagged items.
     Kept separate so tests can mock it.
     """
-    intl_list = ", ".join(INTERNATIONAL_WORDS)
+    active_words = tuple(intl_words) if intl_words is not None else INTERNATIONAL_WORDS
+    intl_list = ", ".join(active_words)
+    template = (prompt_template or DEFAULT_REVIEW_PROMPT).strip()
+    body = (
+        template
+        .replace("{target_label}", target_label)
+        .replace("{target_lang}", target_lang)
+        .replace("{intl_list}", intl_list)
+    )
     system = (
         f"You are a native {target_label} ({target_lang}) UI copy reviewer.\n"
-        "Flag ONLY strings where `target` contains words or expressions that are NOT regular, natural, "
-        f"or accepted usage in everyday {target_label} — for example:\n"
-        "- Accidentally untranslated English words or awkward calques (e.g. 'keypoint' in French).\n"
-        "- Wrong language or clear spelling/grammar mistakes.\n"
-        "DO NOT flag:\n"
-        f"- International / widely accepted words: {intl_list}.\n"
-        "  The presence of any of these words is NOT sufficient to trigger a review.\n"
-        "- Format placeholders and printf tokens (%@, %d, %1$@, %s, {name}, {count}, etc.). "
-        "  Never mention or flag these tokens.\n"
+        f"{body}\n"
         "For each flagged item, provide:\n"
         "- `note`: concise reason (max 120 chars), e.g. \"'keypoint' is not standard French; use 'point clé'.\"\n"
         f"- `suggestion`: natural {target_label} UI translation of `en` preserving all placeholders.\n"
@@ -167,7 +243,7 @@ def call_review_batch(target_lang: str, target_label: str, items: List[dict]) ->
         note = str(entry.get("note") or "").strip()[:300]
         suggestion = str(entry.get("suggestion") or "").strip()
         src = by_id.get(item_id)
-        if src and _is_only_international_or_token(src["en"], src["target"], note):
+        if src and _is_only_international_or_token(src["en"], src["target"], note, active_words):
             continue
         out[item_id] = {"note": note, "suggestion": suggestion}
     return out
@@ -333,13 +409,25 @@ def review_language_texts(db: Session, lang_code: str, lang_label: str) -> dict:
             "target": target_val,
         })
 
+    settings = get_check_settings(db)
     flagged_results: Dict[str, dict] = {}
     total_to_check = len(to_check)
     _set_progress(code, 0, total_to_check)
     try:
         for start in range(0, total_to_check, REVIEW_BATCH_SIZE):
             batch = to_check[start : start + REVIEW_BATCH_SIZE]
-            flagged_results.update(call_review_batch(code, lang_label or code, batch))
+            if settings["is_default_words"] and settings["is_default_prompt"]:
+                flagged_results.update(call_review_batch(code, lang_label or code, batch))
+            else:
+                flagged_results.update(
+                    call_review_batch(
+                        code,
+                        lang_label or code,
+                        batch,
+                        intl_words=settings["international_words"],
+                        prompt_template=settings["prompt"],
+                    )
+                )
             _set_progress(code, min(start + len(batch), total_to_check), total_to_check)
     finally:
         _clear_progress(code)

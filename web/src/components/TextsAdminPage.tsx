@@ -77,6 +77,13 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, string>>({});
   const [modalOpenHistoryId, setModalOpenHistoryId] = useState<string | null>(null);
 
+  // Check parameters modal (INTERNATIONAL_WORDS + check prompt)
+  const [checkParamsOpen, setCheckParamsOpen] = useState(false);
+  const [checkWordsText, setCheckWordsText] = useState("");
+  const [checkPromptText, setCheckPromptText] = useState("");
+  const [checkParamsLoading, setCheckParamsLoading] = useState(false);
+  const [checkParamsSaving, setCheckParamsSaving] = useState(false);
+
   const load = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true);
@@ -318,6 +325,52 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
     }
   };
 
+  const handleOpenCheckParams = async () => {
+    setCheckParamsOpen(true);
+    setCheckParamsLoading(true);
+    try {
+      const s = await textsApi.getReviewSettings();
+      setCheckWordsText(s.international_words.join(", "));
+      setCheckPromptText(s.prompt);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setCheckParamsLoading(false);
+    }
+  };
+
+  const handleSaveCheckParams = async () => {
+    setCheckParamsSaving(true);
+    try {
+      const words = checkWordsText
+        .split(/[,\n]+/)
+        .map((w) => w.trim().toLowerCase())
+        .filter(Boolean);
+      const s = await textsApi.saveReviewSettings({ international_words: words, prompt: checkPromptText });
+      setCheckWordsText(s.international_words.join(", "));
+      setCheckPromptText(s.prompt);
+      setCheckParamsOpen(false);
+      setSavedNotice(fr ? "Paramètres de check enregistrés." : "Check parameters saved.");
+    } catch (err) {
+      onError(err);
+    } finally {
+      setCheckParamsSaving(false);
+    }
+  };
+
+  const handleResetCheckParams = async () => {
+    setCheckParamsSaving(true);
+    try {
+      const s = await textsApi.resetReviewSettings();
+      setCheckWordsText(s.international_words.join(", "));
+      setCheckPromptText(s.prompt);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setCheckParamsSaving(false);
+    }
+  };
+
   const handleOpenReviewModal = async (lg: string) => {
     try {
       const res = await textsApi.reviewItems(lg);
@@ -539,6 +592,14 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
               data-tip={fr ? "Ajouter une langue et traduire tous les textes anglais par IA" : "Add a language and AI-translate all English texts"}
             >
               + {fr ? "Ajouter une langue" : "Add language"}
+            </button>
+            <button
+              type="button"
+              className="texts-pill"
+              onClick={() => void handleOpenCheckParams()}
+              data-tip={fr ? "Modifier les mots internationaux et le prompt de vérification" : "Edit international words and the check prompt"}
+            >
+              {fr ? "Paramètres check" : "Check parameters"}
             </button>
           </div>
 
@@ -1072,6 +1133,96 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
                   );
                 })}
               </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Check parameters modal (INTERNATIONAL_WORDS + check prompt) */}
+      {checkParamsOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={fr ? "Paramètres check" : "Check parameters"}
+          onClick={() => !checkParamsSaving && setCheckParamsOpen(false)}
+        >
+          <div
+            className="modal card"
+            style={{ maxWidth: 680, width: "100%", maxHeight: "85vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 14 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <h3 style={{ margin: 0 }}>{fr ? "Paramètres check" : "Check parameters"}</h3>
+              <button type="button" className="secondary small" disabled={checkParamsSaving} onClick={() => setCheckParamsOpen(false)}>
+                {fr ? "Fermer" : "Close"}
+              </button>
+            </div>
+            {checkParamsLoading ? (
+              <p className="muted">{fr ? "Chargement…" : "Loading…"}</p>
+            ) : (
+              <>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <label className="small-text" style={{ fontWeight: 600 }}>
+                    {fr ? "Mots internationaux (séparés par des virgules)" : "INTERNATIONAL_WORDS (comma-separated)"}
+                  </label>
+                  <p className="muted small-text" style={{ margin: 0 }}>
+                    {fr
+                      ? "La présence de ces mots ne suffit jamais à déclencher un signalement."
+                      : "The presence of these words alone never triggers a review flag."}
+                  </p>
+                  <textarea
+                    value={checkWordsText}
+                    rows={4}
+                    onChange={(e) => setCheckWordsText(e.target.value)}
+                    disabled={checkParamsSaving}
+                  />
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <label className="small-text" style={{ fontWeight: 600 }}>
+                    {fr ? "Prompt de vérification" : "Check prompt"}
+                  </label>
+                  <p className="muted small-text" style={{ margin: 0 }}>
+                    {fr
+                      ? "Variables disponibles : {target_label}, {target_lang}, {intl_list}"
+                      : "Available placeholders: {target_label}, {target_lang}, {intl_list}"}
+                  </p>
+                  <textarea
+                    value={checkPromptText}
+                    rows={8}
+                    onChange={(e) => setCheckPromptText(e.target.value)}
+                    disabled={checkParamsSaving}
+                  />
+                </div>
+                <div className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="secondary small"
+                    disabled={checkParamsSaving}
+                    onClick={() => void handleResetCheckParams()}
+                  >
+                    {fr ? "Réinitialiser par défaut" : "Reset to default"}
+                  </button>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button
+                      type="button"
+                      className="secondary small"
+                      disabled={checkParamsSaving}
+                      onClick={() => setCheckParamsOpen(false)}
+                    >
+                      {fr ? "Annuler" : "Cancel"}
+                    </button>
+                    <button
+                      type="button"
+                      className="small"
+                      disabled={checkParamsSaving}
+                      onClick={() => void handleSaveCheckParams()}
+                    >
+                      {checkParamsSaving ? (fr ? "Enregistrement…" : "Saving…") : (fr ? "Enregistrer" : "Save")}
+                    </button>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         </div>

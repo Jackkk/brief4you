@@ -597,4 +597,34 @@ export const textsApi = {
       method: "POST",
       body: JSON.stringify({ key, platform, lang, label }),
     }),
+  getReviewSettings: () =>
+    request<{
+      international_words: string[];
+      default_international_words: string[];
+      prompt: string;
+      default_prompt: string;
+      is_default_words: boolean;
+      is_default_prompt: boolean;
+    }>("/api/admin/texts/review/settings"),
+  saveReviewSettings: (body: { international_words?: string[]; prompt?: string }) =>
+    request<{
+      international_words: string[];
+      default_international_words: string[];
+      prompt: string;
+      default_prompt: string;
+      is_default_words: boolean;
+      is_default_prompt: boolean;
+    }>("/api/admin/texts/review/settings", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  resetReviewSettings: () =>
+    request<{
+      international_words: string[];
+      default_international_words: string[];
+      prompt: string;
+      default_prompt: string;
+      is_default_words: boolean;
+      is_default_prompt: boolean;
+    }>("/api/admin/texts/review/settings", { method: "DELETE" }),
 };

@@ -67,6 +67,11 @@ class ReviewEditIn(BaseModel):
     value: str = Field(max_length=5000)
 
 
+class ReviewSettingsIn(BaseModel):
+    international_words: Optional[List[str]] = None
+    prompt: Optional[str] = Field(default=None, max_length=8000)
+
+
 @public_router.post("/languages/request", status_code=status.HTTP_204_NO_CONTENT)
 def record_language_request(payload: LanguageRequestIn, db: Session = Depends(get_db)):
     """Anonymous ping recording requested UI language by platform (powers Admin → Languages)."""
@@ -164,6 +169,26 @@ def admin_get_reviews(db: Session = Depends(get_db)):
 def admin_get_review_items(lang: str = Query(min_length=2, max_length=10), db: Session = Depends(get_db)):
     """Instant DB-only load of flagged/reviewed items for a language (zero LLM calls)."""
     return text_ai_service._review_items_for_lang(db, text_ai_service._clean_lang_code(lang))
+
+
+@admin_router.get("/review/settings")
+def admin_get_review_settings(db: Session = Depends(get_db)):
+    """Return configurable INTERNATIONAL_WORDS and check prompt."""
+    return text_ai_service.get_check_settings(db)
+
+
+@admin_router.put("/review/settings")
+def admin_put_review_settings(payload: ReviewSettingsIn, db: Session = Depends(get_db)):
+    return text_ai_service.set_check_settings(
+        db,
+        international_words=payload.international_words,
+        prompt=payload.prompt,
+    )
+
+
+@admin_router.delete("/review/settings")
+def admin_reset_review_settings(db: Session = Depends(get_db)):
+    return text_ai_service.reset_check_settings(db)
 
 
 @admin_router.get("/review/progress")
