@@ -421,7 +421,8 @@ function TopicPodcastCard({
                 <button
                   key={d}
                   type="button"
-                  className={duration === d ? "chip active" : "chip"}
+                  className={duration === d ? "chip on" : "chip"}
+                  aria-pressed={duration === d}
                   onClick={() => {
                     setDuration(d);
                     savePodcastPrefs({ duration: d }, defaultLanguage);
@@ -440,7 +441,8 @@ function TopicPodcastCard({
                   <button
                     key={l.code}
                     type="button"
-                    className={language === l.code ? "chip active" : "chip"}
+                    className={language === l.code ? "chip on" : "chip"}
+                    aria-pressed={language === l.code}
                     data-tip={fr ? l.labelFr : l.labelEn}
                     aria-label={fr ? l.labelFr : l.labelEn}
                     onClick={() => {
@@ -458,7 +460,8 @@ function TopicPodcastCard({
               <span className="muted small-text">{fr ? "Narrateurs" : "Narrators"}</span>
               <button
                 type="button"
-                className={style === "narrator" ? "chip active" : "chip"}
+                className={style === "narrator" ? "chip on" : "chip"}
+                aria-pressed={style === "narrator"}
                 onClick={() => {
                   setStyle("narrator");
                   savePodcastPrefs({ style: "narrator" }, defaultLanguage);
@@ -468,7 +471,8 @@ function TopicPodcastCard({
               </button>
               <button
                 type="button"
-                className={style === "two_hosts" ? "chip active" : "chip"}
+                className={style === "two_hosts" ? "chip on" : "chip"}
+                aria-pressed={style === "two_hosts"}
                 onClick={() => {
                   setStyle("two_hosts");
                   savePodcastPrefs({ style: "two_hosts" }, defaultLanguage);
@@ -484,7 +488,8 @@ function TopicPodcastCard({
                 <button
                   key={s}
                   type="button"
-                  className={speed === s ? "chip active" : "chip"}
+                  className={speed === s ? "chip on" : "chip"}
+                  aria-pressed={speed === s}
                   onClick={() => {
                     setSpeed(s);
                     savePodcastPrefs({ speed: s }, defaultLanguage);
@@ -1138,8 +1143,22 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
 
   const isTopic = p.sources.some((s) => s.source_kind === "topic" || s.type === "topic");
   const isSearchGrounded = p.sources.some((s) => s.search_grounded);
+  const isSearchFallback = p.sources.some((s) => s.search_fallback);
+  const topicLabel = isTopic
+    ? lang === "fr"
+      ? isSearchFallback
+        ? "Sujet · Recherche web désactivée"
+        : isSearchGrounded
+          ? "Sujet · Web"
+          : "Sujet"
+      : isSearchFallback
+        ? "Topic · Web search deactivated"
+        : isSearchGrounded
+          ? "Topic · Web"
+          : "Topic"
+    : null;
   const meta = [
-    isTopic ? (lang === "fr" ? (isSearchGrounded ? "Sujet · Web" : "Sujet") : (isSearchGrounded ? "Topic · Web" : "Topic")) : null,
+    topicLabel,
     p.style === "two_hosts" ? t("styleTwoHosts") : t("styleNarrator"),
     p.audio
       ? t("podcastLengthOf", { actual: minutes(p.audio.duration_seconds), target: p.duration_minutes })

@@ -883,3 +883,33 @@ def test_topic_podcast_options_grounding_and_speed(client, pod, monkeypatch):
     fenced = '```json\n{"title": "Fusion", "segments": [{"speaker": "A", "text": "Hello world."}]}\n```'
     parsed = podcast_script.parse_script(fenced, "narrator", "en")
     assert parsed["title"] == "Fusion" and len(parsed["segments"]) == 1
+
+
+def test_topic_podcast_search_429_falls_back_to_knowledge_mode(client, pod, monkeypatch):
+    from app import podcast_script, podcast_worker
+    from app.podcast_messages import JobError
+
+    monkeypatch.setattr(podcast_worker, "BUSY_RETRY_DELAYS", ())  # skip sleeps in tests
+    orig = podcast_script.write_script
+    seen = []
+
+    def fail_search_with_429(model, request, max_output_tokens, min_segments=0, is_topic=False, use_search=False):
+        seen.append({"is_topic": is_topic, "use_search": use_search})
+        if use_search:
+            raise JobError("provider_rate_limited")
+        return orig(model, request, max_output_tokens, min_segments)
+
+    monkeypatch.setattr(podcast_script, "write_script", fail_search_with_429)
+
+    r = client.post(
+        "/api/podcasts/topic",
+        json={"topic": "Quantum computing basics", "duration_minutes": 5, "style": "narrator",
+              "language": "fr", "speed": 1.0},
+    )
+    assert r.status_code == 202, r.text
+    p = r.json()
+    assert p["status"] == "done"
+    assert p["sources"][0]["source_kind"] == "topic"
+    assert p["sources"][0]["search_grounded"] is False
+    assert p["sources"][0]["search_fallback"] is True
+    assert seen == [{"is_topic": True, "use_search": True}, {"is_topic": True, "use_search": False}]

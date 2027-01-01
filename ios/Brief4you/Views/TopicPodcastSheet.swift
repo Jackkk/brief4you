@@ -225,7 +225,7 @@ struct TopicPodcastSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
                 }
-                .buttonStyle(.web(speech.isRecording ? .primary : .secondary))
+                .buttonStyle(.web(speech.isRecording ? .primary : .secondary, small: false))
                 .accessibilityIdentifier("topicVoiceButton")
 
                 Button {
@@ -240,7 +240,7 @@ struct TopicPodcastSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
                 }
-                .buttonStyle(.web(.primary))
+                .buttonStyle(.web(.primary, small: false))
                 .disabled(trimmedTopic.count < 2)
                 .accessibilityIdentifier("topicNextButton")
             }
@@ -368,7 +368,7 @@ struct TopicPodcastSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
             }
-            .buttonStyle(.web(.primary))
+            .buttonStyle(.web(.primary, small: false))
             .disabled(isCreating || (estimate != nil && !estimate!.canGenerate))
             .accessibilityIdentifier("topicGenerateButton")
         }

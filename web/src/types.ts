@@ -434,6 +434,7 @@ export interface Podcast {
     truncated: boolean;
     source_kind?: "link" | "rss" | "topic";
     search_grounded?: boolean;
+    search_fallback?: boolean;
     rss_post_id?: number | null;
     word_count?: number | null;
     duration_seconds?: number | null;

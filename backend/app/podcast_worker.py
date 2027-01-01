@@ -240,6 +240,8 @@ def _script_step(podcast_id: int, token: str) -> bool:
         max_out = podcast_script.script_max_output_tokens(p.duration_minutes, wpm)
         step_max = podcast_costs.script_step_max(p.script_model, len(request), max_out) or p.reserved_micros
         model = p.script_model
+        topic_text = p.source_material or ""
+        p_style, p_duration, p_language = p.style, p.duration_minutes, p.language
         min_segments = podcast_script.segment_plan(p.style, p.duration_minutes, wpm)[0]
         target_words = podcast_script.target_words(p.duration_minutes, wpm)
         wanted_words = podcast_script.min_words(p.duration_minutes, wpm)
@@ -250,6 +252,7 @@ def _script_step(podcast_id: int, token: str) -> bool:
         p.updated_at = utcnow()
         db.commit()
 
+    search_fallback = False
     try:
         if is_topic or use_search:
             result = _call_with_busy_retry(
@@ -259,7 +262,24 @@ def _script_step(podcast_id: int, token: str) -> bool:
             result = _call_with_busy_retry(lambda: podcast_script.write_script(model, request, max_out, min_segments))
         error = None
     except JobError as exc:
-        result, error = None, exc
+        if is_topic and use_search and not exc.uncertain and exc.code in BUSY_CODES:
+            # Search grounding hit a quota/rate limit (429/503, nothing billed): retry without web search.
+            log.warning("podcast %s search grounding unavailable (%s); falling back to knowledge mode",
+                        podcast_id, exc.code)
+            search_fallback = True
+            use_search = False
+            fallback_request = podcast_script.build_topic_request(
+                topic_text, p_style, p_duration, p_language, wpm, use_search=False)
+            request = fallback_request
+            try:
+                result = _call_with_busy_retry(
+                    lambda: podcast_script.write_script(model, fallback_request, max_out, min_segments,
+                                                        is_topic=True, use_search=False))
+                error = None
+            except JobError as fallback_exc:
+                result, error = None, fallback_exc
+        else:
+            result, error = None, exc
 
     with SessionLocal() as db:
         p = _owned(db, podcast_id, token)
@@ -286,6 +306,16 @@ def _script_step(podcast_id: int, token: str) -> bool:
         words = podcast_script.word_count(script["segments"])
         extend = can_extend and words < podcast_script.EXTEND_BELOW * target_words
         info.update(first_words=words, script_words=words, expansion="pending" if extend else "not_needed")
+        if search_fallback:
+            info["use_search"] = False
+            info["search_fallback"] = True
+            updated_sources = []
+            for s in p.sources or []:
+                if s.get("source_kind") == "topic" or s.get("type") == "topic":
+                    updated_sources.append({**s, "search_grounded": False, "search_fallback": True})
+                else:
+                    updated_sources.append(s)
+            p.sources = updated_sources
         # The first script is saved now: if the server stops during the extension, a retry goes on with it.
         p.script = script
         p.length_info = info
