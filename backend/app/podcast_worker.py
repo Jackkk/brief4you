@@ -233,7 +233,8 @@ def _script_step(podcast_id: int, token: str) -> bool:
         use_search = bool(is_topic and info.get("use_search"))
         if is_topic:
             request = podcast_script.build_topic_request(p.source_material or "", p.style, p.duration_minutes,
-                                                         p.language, wpm, use_search=use_search)
+                                                         p.language, wpm, use_search=use_search,
+                                                         admin_prefix=p.prompt_snapshot or "")
         else:
             request = podcast_script.build_request(p.project_name, p.style, p.duration_minutes, p.language,
                                                    p.prompt_snapshot, p.source_material or "", wpm)
@@ -241,6 +242,7 @@ def _script_step(podcast_id: int, token: str) -> bool:
         step_max = podcast_costs.script_step_max(p.script_model, len(request), max_out) or p.reserved_micros
         model = p.script_model
         topic_text = p.source_material or ""
+        topic_prefix = p.prompt_snapshot or ""
         p_style, p_duration, p_language = p.style, p.duration_minutes, p.language
         min_segments = podcast_script.segment_plan(p.style, p.duration_minutes, wpm)[0]
         target_words = podcast_script.target_words(p.duration_minutes, wpm)
@@ -269,7 +271,8 @@ def _script_step(podcast_id: int, token: str) -> bool:
             search_fallback = True
             use_search = False
             fallback_request = podcast_script.build_topic_request(
-                topic_text, p_style, p_duration, p_language, wpm, use_search=False)
+                topic_text, p_style, p_duration, p_language, wpm, use_search=False,
+                admin_prefix=topic_prefix)
             request = fallback_request
             try:
                 result = _call_with_busy_retry(

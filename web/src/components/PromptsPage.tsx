@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { chapterPromptApi, displaySettingsApi, extensionSettingsApi, podcastPromptApi, promptsApi } from "../api";
+import { chapterPromptApi, displaySettingsApi, extensionSettingsApi, podcastPromptApi, promptsApi, topicPodcastPromptApi } from "../api";
 import type { DisplaySettings, ExtensionSettings, LibraryView, PodcastPrompt, Prompt, PromptInput } from "../types";
 import { publishDisplaySettings } from "../displaySettings";
 import TtsSettingsEditor from "./TtsSettingsEditor";
@@ -69,7 +69,7 @@ function PromptForm({ initial, submitLabel, onSubmit, onCancel }: FormProps) {
 
 /** Add, edit, reorder, enable/disable and delete the prompts sent to Gemini for each video. */
 export default function PromptsPage({ onError }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -188,6 +188,19 @@ export default function PromptsPage({ onError }: Props) {
         intro={t("podcastPromptIntro")}
         confirmReset={t("confirmResetPodcastPrompt")}
       />
+      <InstructionEditor
+        onError={onError}
+        api={topicPodcastPromptApi}
+        title={lang === "fr" ? "Podcasts à la volée (sujet libre)" : "On-the-fly podcasts"}
+        intro={lang === "fr"
+          ? "Texte optionnel ajouté tout en haut du prompt utilisateur avant l'envoi au modèle. Laissez vide pour n'ajouter aucune consigne."
+          : "Optional instruction prepended at the top of the user prompt before sending to the LLM. Leave empty to add nothing."}
+        confirmReset={lang === "fr" ? "Vider ce prompt ?" : "Clear this prompt?"}
+        allowEmpty
+        placeholder={lang === "fr"
+          ? "Ex. : Adopte un ton clair et pédagogique, utilise des analogies concrètes et évite le jargon inutile…"
+          : "e.g. Keep the tone crisp and engaging, favor concrete analogies, and avoid unnecessary jargon…"}
+      />
       <TtsSettingsEditor onError={onError} />
       <InstructionEditor
         onError={onError}
@@ -215,7 +228,9 @@ function InstructionEditor({
   title,
   intro,
   confirmReset,
-}: Props & { api: InstructionApi; title: string; intro: string; confirmReset: string }) {
+  allowEmpty = false,
+  placeholder,
+}: Props & { api: InstructionApi; title: string; intro: string; confirmReset: string; allowEmpty?: boolean; placeholder?: string }) {
   const { t, lang } = useI18n();
   const [prompt, setPrompt] = useState<PodcastPrompt | null>(null);
   const [text, setText] = useState("");
@@ -260,13 +275,14 @@ function InstructionEditor({
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            required
+            required={!allowEmpty}
             maxLength={8000}
-            rows={14}
+            rows={allowEmpty ? 6 : 14}
+            placeholder={placeholder}
             aria-label={title}
           />
           <div className="row">
-            <button type="submit" disabled={saving || !text.trim() || text.trim() === prompt.instruction}>
+            <button type="submit" disabled={saving || (!allowEmpty && !text.trim()) || text.trim() === prompt.instruction}>
               {saving ? t("saving") : t("save")}
             </button>
             <button

@@ -290,6 +290,13 @@ export const podcastPromptApi = {
   reset: () => request<PodcastPrompt>("/api/podcast-prompt", { method: "DELETE" }),
 };
 
+export const topicPodcastPromptApi = {
+  get: () => request<PodcastPrompt>("/api/topic-podcast-prompt"),
+  save: (instruction: string) =>
+    request<PodcastPrompt>("/api/topic-podcast-prompt", { method: "PUT", body: JSON.stringify({ instruction }) }),
+  reset: () => request<PodcastPrompt>("/api/topic-podcast-prompt", { method: "DELETE" }),
+};
+
 /** Admin: voices, delivery direction and speed sent to the text-to-speech providers. */
 export const ttsSettingsApi = {
   get: () => request<TtsSettingsResponse>("/api/podcast-tts-settings"),

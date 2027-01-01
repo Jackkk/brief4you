@@ -85,6 +85,10 @@ class PodcastPromptIn(BaseModel):
     instruction: str = Field(min_length=1, max_length=8000)
 
 
+class TopicPodcastPromptIn(BaseModel):
+    instruction: str = Field(default="", max_length=8000)
+
+
 class VoiceRoleIn(BaseModel):
     voice_id: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9_.\-]+$")
     label: Optional[str] = Field(default=None, max_length=100)
@@ -485,21 +489,22 @@ def _plan_topic(db: Session, user: User, body: TopicPodcastIn) -> tuple:
     provider = body.provider or _default_provider()
     language = body.language or user.language
     use_search = admin_settings.is_topic_podcast_search_enabled_for_plan(db, user_plan(user))
+    admin_prefix = podcast_script.get_topic_prompt(db)["instruction"]
     voices, wpm = plan_voices(db, provider, language, body.style, speed_override=body.speed)
     request = podcast_script.build_topic_request(body.topic, body.style, body.duration_minutes, language,
-                                                 wpm, use_search=use_search)
+                                                 wpm, use_search=use_search, admin_prefix=admin_prefix)
     script_max = script_reservation(get_podcast_script_model(), request, body.duration_minutes, wpm)
     audio_max = podcast_costs.audio_pre_max(provider, tts_model(provider), body.style,
                                             body.duration_minutes, wpm, voices)
     total = None if script_max is None or audio_max is None else script_max + audio_max
     target_words = podcast_script.target_words(body.duration_minutes, wpm)
-    return provider, language, use_search, voices, wpm, script_max, audio_max, total, target_words
+    return provider, language, use_search, admin_prefix, voices, wpm, script_max, audio_max, total, target_words
 
 
 @router.post("/podcasts/topic/estimate")
 def estimate_topic(body: TopicPodcastIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     lang = user.language
-    provider, _language, use_search, voices, wpm, script_max, audio_max, total, target_words = _plan_topic(db, user, body)
+    provider, _language, use_search, _admin_prefix, voices, wpm, script_max, audio_max, total, target_words = _plan_topic(db, user, body)
     budget_now = _budget(db, lang)
     code = None
     params = {"provider": provider}
@@ -529,7 +534,7 @@ def estimate_topic(body: TopicPodcastIn, user: User = Depends(current_user), db:
 @router.post("/podcasts/topic", status_code=status.HTTP_202_ACCEPTED)
 def create_topic_podcast(body: TopicPodcastIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     lang = user.language
-    provider, language, use_search, voices, wpm, script_max, audio_max, total, target_words = _plan_topic(db, user, body)
+    provider, language, use_search, admin_prefix, voices, wpm, script_max, audio_max, total, target_words = _plan_topic(db, user, body)
     _check_setup(provider, lang)
     if total is None:
         model = get_podcast_script_model() if script_max is None else tts_model(provider)
@@ -558,7 +563,7 @@ def create_topic_podcast(body: TopicPodcastIn, user: User = Depends(current_user
         sources=[{"link_id": None, "title": short_topic, "url": "", "video_id": None,
                   "type": "topic", "source_kind": "topic", "used": ["topic"],
                   "truncated": False, "search_grounded": use_search, "prompt": full_topic}],
-        source_material=body.topic, prompt_snapshot="",
+        source_material=body.topic, prompt_snapshot=admin_prefix,
         tts_settings=voices,
         length_info={"mode": "topic", "use_search": use_search,
                      "target_words": target_words, "words_per_minute": wpm,
@@ -632,7 +637,8 @@ def retry_podcast(podcast_id: int, body: Optional[RetryIn] = None, user: User = 
         wpm = length_info["words_per_minute"]
         if length_info.get("mode") == "topic":
             request = podcast_script.build_topic_request(p.source_material or "", p.style, p.duration_minutes,
-                                                         p.language, wpm, use_search=bool(length_info.get("use_search")))
+                                                         p.language, wpm, use_search=bool(length_info.get("use_search")),
+                                                         admin_prefix=p.prompt_snapshot or "")
         else:
             request = podcast_script.build_request(p.project_name, p.style, p.duration_minutes, p.language,
                                                    p.prompt_snapshot, p.source_material or "", wpm)
@@ -769,6 +775,21 @@ def put_podcast_prompt(body: PodcastPromptIn, db: Session = Depends(get_db)):
 @admin_router.delete("/podcast-prompt")
 def reset_podcast_prompt(db: Session = Depends(get_db)):
     return podcast_script.set_prompt(db, None)
+
+
+@admin_router.get("/topic-podcast-prompt")
+def get_topic_podcast_prompt(db: Session = Depends(get_db)):
+    return podcast_script.get_topic_prompt(db)
+
+
+@admin_router.put("/topic-podcast-prompt")
+def put_topic_podcast_prompt(body: TopicPodcastPromptIn, db: Session = Depends(get_db)):
+    return podcast_script.set_topic_prompt(db, body.instruction)
+
+
+@admin_router.delete("/topic-podcast-prompt")
+def reset_topic_podcast_prompt(db: Session = Depends(get_db)):
+    return podcast_script.set_topic_prompt(db, None)
 
 
 # ---------- Admin: what is sent to the text-to-speech providers ----------

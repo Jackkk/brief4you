@@ -915,3 +915,39 @@ def test_topic_podcast_search_429_falls_back_to_knowledge_mode(client, pod, monk
     assert p["sources"][0]["search_grounded"] is False
     assert p["sources"][0]["search_fallback"] is True
     assert seen == [{"is_topic": True, "use_search": True}, {"is_topic": True, "use_search": False}]
+
+
+def test_topic_podcast_admin_prefix_prompt(client, pod, monkeypatch):
+    from app import podcast_script
+
+    # Default is empty.
+    r0 = client.get("/api/topic-podcast-prompt")
+    assert r0.status_code == 200 and r0.json()["instruction"] == "" and r0.json()["is_default"] is True
+
+    # Free user cannot edit.
+    bob = login(client, "bob@example.com")
+    assert client.put("/api/topic-podcast-prompt", json={"instruction": "hack"}, headers=bob).status_code == 403
+
+    # Admin sets a prefix prompt; it appears at the very top of the topic LLM request.
+    prefix = "Use crisp analogies and keep it upbeat."
+    r1 = client.put("/api/topic-podcast-prompt", json={"instruction": prefix})
+    assert r1.status_code == 200 and r1.json()["instruction"] == prefix and r1.json()["is_default"] is False
+
+    seen_requests = []
+    orig = podcast_script.write_script
+
+    def spy_write(model, request, max_output_tokens, min_segments=0, is_topic=False, use_search=False):
+        seen_requests.append(request)
+        return orig(model, request, max_output_tokens, min_segments)
+
+    monkeypatch.setattr(podcast_script, "write_script", spy_write)
+    r2 = client.post(
+        "/api/podcasts/topic",
+        json={"topic": "Why the sky is blue", "duration_minutes": 5, "style": "narrator", "language": "en"},
+    )
+    assert r2.status_code == 202 and r2.json()["status"] == "done"
+    assert seen_requests[-1].startswith(prefix)
+
+    # Reset clears it back to empty.
+    r3 = client.delete("/api/topic-podcast-prompt")
+    assert r3.status_code == 200 and r3.json()["instruction"] == "" and r3.json()["is_default"] is True
