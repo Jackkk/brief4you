@@ -343,6 +343,7 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
     let minutes: Int
     let language: String?
     let linkCount: Int
+    let sources: [SourceItem]
     let topicPrompt: String?
     let searchFallback: Bool
     let audio: Audio?
@@ -355,6 +356,7 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
          createdAt: Date? = nil, completedAt: Date? = nil, status: Status, progress: Double? = nil,
          queuePosition: Int? = nil, error: JobError? = nil, provider: Provider = .google,
          style: Style = .narrator, minutes: Int = 10, language: String? = nil, linkCount: Int = 0,
+         sources: [SourceItem] = [],
          topicPrompt: String? = nil, searchFallback: Bool = false,
          audio: Audio? = nil, cost: CostReport? = nil, length: Length? = nil, voices: Voices? = nil) {
         self.id = id
@@ -372,6 +374,7 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         self.minutes = minutes
         self.language = language
         self.linkCount = linkCount
+        self.sources = sources
         self.topicPrompt = topicPrompt
         self.searchFallback = searchFallback
         self.audio = audio
@@ -398,17 +401,41 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         let percent: Double?
     }
 
-    private struct Source: Decodable {
+    struct SourceItem: Decodable, Sendable, Equatable, Identifiable {
+        let linkID: String?
         let sourceKind: String?
         let type: String?
-        let title: String?
+        let title: String
+        let url: String
+        let videoID: String?
         let prompt: String?
         let searchFallback: Bool?
 
+        var id: String { "\(url)|\(title)" }
+        var isTopic: Bool { sourceKind == "topic" || type == "topic" }
+        var isVideo: Bool {
+            type == "video" || (videoID?.isEmpty == false) || url.isYouTubeURL
+        }
+        var linkURL: URL? { URL(string: url) }
+
         enum CodingKeys: String, CodingKey {
-            case type, title, prompt
+            case type, title, url, prompt
+            case linkID = "link_id"
+            case videoID = "video_id"
             case sourceKind = "source_kind"
             case searchFallback = "search_fallback"
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            linkID = ServerID.single(c, .linkID)
+            sourceKind = try? c.decodeIfPresent(String.self, forKey: .sourceKind)
+            type = try? c.decodeIfPresent(String.self, forKey: .type)
+            title = ((try? c.decodeIfPresent(String.self, forKey: .title)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            url = ((try? c.decodeIfPresent(String.self, forKey: .url)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            videoID = try? c.decodeIfPresent(String.self, forKey: .videoID)
+            prompt = try? c.decodeIfPresent(String.self, forKey: .prompt)
+            searchFallback = try? c.decodeIfPresent(Bool.self, forKey: .searchFallback)
         }
     }
 
@@ -444,10 +471,11 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         style = rawStyle.flatMap(Style.init(rawValue:)) ?? .narrator
         minutes = (try? container.decodeIfPresent(Int.self, forKey: .minutes)) ?? 10
         language = try? container.decodeIfPresent(String.self, forKey: .language)
-        let decodedSources = (try? container.decodeIfPresent([Source].self, forKey: .sources)) ?? []
+        let decodedSources = (try? container.decodeIfPresent([SourceItem].self, forKey: .sources)) ?? []
+        sources = decodedSources
         linkCount = decodedSources.count
-        let topicSrc = decodedSources.first(where: { $0.sourceKind == "topic" || $0.type == "topic" })
-        topicPrompt = topicSrc?.prompt ?? topicSrc?.title
+        let topicSrc = decodedSources.first(where: { $0.isTopic })
+        topicPrompt = (topicSrc?.prompt?.isEmpty == false ? topicSrc?.prompt : nil) ?? topicSrc?.title
         searchFallback = topicSrc?.searchFallback ?? false
         audio = try? container.decodeIfPresent(Audio.self, forKey: .audio)
         cost = try? container.decodeIfPresent(CostReport.self, forKey: .cost)

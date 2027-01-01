@@ -429,6 +429,7 @@ export interface Podcast {
     link_id: number | null;
     title: string;
     url: string;
+    video_id?: string | null;
     type?: "video" | "pdf" | "web" | "topic";
     used: string[];
     truncated: boolean;

@@ -669,6 +669,12 @@ private struct PodcastRow: View {
     @State private var confirmDelete = false
     @State private var showMore = false
     @State private var celebrate = false
+    @State private var sourceToSave: Podcast.SourceItem?
+    @State private var savedSourceURLs: Set<String> = []
+
+    private var linkSources: [Podcast.SourceItem] {
+        podcast.sources.filter { !$0.isTopic && !$0.url.isEmpty }
+    }
 
     private var player: PodcastPlayer { model.player }
     private var isCurrent: Bool { player.track?.id == podcast.id }
@@ -762,6 +768,57 @@ private struct PodcastRow: View {
                                 .font(.caption2)
                                 .foregroundStyle(podcast.cost?.uncertain == true ? Theme.danger : Theme.muted)
                         }
+                        if !linkSources.isEmpty {
+                            Divider().overlay(Theme.border.opacity(0.7))
+                                .padding(.vertical, 2)
+                            Text(L("Sources (\(linkSources.count))"))
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Theme.text)
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(linkSources) { source in
+                                    HStack(alignment: .center, spacing: 8) {
+                                        Image(systemName: source.isVideo ? "play.rectangle.fill" : (source.type == "pdf" ? "doc.text" : "link"))
+                                            .font(.caption)
+                                            .foregroundStyle(source.isVideo ? .red : Theme.accent)
+                                        if let dest = source.linkURL {
+                                            Link(destination: dest) {
+                                                Text(source.title.isEmpty ? source.url : source.title)
+                                                    .font(.caption)
+                                                    .foregroundStyle(Theme.text)
+                                                    .lineLimit(2)
+                                                    .multilineTextAlignment(.leading)
+                                            }
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        } else {
+                                            Text(source.title.isEmpty ? source.url : source.title)
+                                                .font(.caption)
+                                                .foregroundStyle(Theme.text)
+                                                .lineLimit(2)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                        }
+                                        if source.isVideo {
+                                            if savedSourceURLs.contains(source.url) {
+                                                Image(systemName: "checkmark.circle.fill")
+                                                    .font(.caption)
+                                                    .foregroundStyle(Theme.success)
+                                            } else {
+                                                Button {
+                                                    sourceToSave = source
+                                                } label: {
+                                                    Text(L("+ Library"))
+                                                        .font(.caption2.weight(.semibold))
+                                                        .foregroundStyle(Theme.accent)
+                                                        .padding(.horizontal, 7)
+                                                        .padding(.vertical, 3)
+                                                        .background(Theme.accentSoft, in: Capsule())
+                                                }
+                                                .buttonStyle(.plain)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -780,6 +837,13 @@ private struct PodcastRow: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("podcastRow-\(podcast.id)")
+        .sheet(item: $sourceToSave) { source in
+            SavePodcastSourceSheet(
+                source: source,
+                defaultProjectID: podcast.projectID,
+                onSaved: { savedSourceURLs.insert(source.url) }
+            )
+        }
         .confirmationDialog(L("Delete this podcast?"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(L("Delete podcast"), role: .destructive) {
                 Task { await podcasts.delete(podcast, player: player, model) }
@@ -1307,5 +1371,102 @@ extension View {
             .background(.white, in: RoundedRectangle(cornerRadius: 8))
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+    }
+}
+
+private struct SavePodcastSourceSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    let source: Podcast.SourceItem
+    let defaultProjectID: String?
+    let onSaved: () -> Void
+
+    @State private var selectedProjects: Set<String> = []
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(source.title.isEmpty ? source.url : source.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                    Text(source.url)
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(2)
+
+                    if !model.projects.projects.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L("Add to projects"))
+                                .font(.subheadline.weight(.semibold))
+                            ProjectChecklist(
+                                projects: model.projects.projects.map(\.choice),
+                                selection: $selectedProjects,
+                                locked: [],
+                                isDisabled: isSaving
+                            )
+                        }
+                    }
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.danger)
+                    }
+
+                    Button {
+                        save()
+                    } label: {
+                        if isSaving {
+                            ProgressView().tint(.white)
+                                .frame(maxWidth: .infinity)
+                        } else {
+                            Text(L("Save to library"))
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .buttonStyle(.web(.primary))
+                    .disabled(isSaving)
+                }
+                .padding(16)
+            }
+            .navigationTitle(L("Add to library"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Cancel")) { dismiss() }
+                        .disabled(isSaving)
+                }
+            }
+            .onAppear {
+                if let pid = defaultProjectID {
+                    selectedProjects = [pid]
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func save() {
+        isSaving = true
+        errorMessage = nil
+        let projectIDs = Array(selectedProjects)
+        Task {
+            defer { isSaving = false }
+            do {
+                _ = try await LinksAPI.save(source.url, title: source.title, projectIDs: projectIDs)
+                await model.library.load(model, silent: true)
+                if !projectIDs.isEmpty {
+                    await model.projects.load(model, silent: true)
+                }
+                onSaved()
+                dismiss()
+            } catch {
+                errorMessage = model.handle(error)
+            }
+        }
     }
 }

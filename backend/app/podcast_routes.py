@@ -170,7 +170,7 @@ def podcast_out(db: Session, p: Podcast, lang: str) -> dict:
             "uncertain": bool(p.uncertain),
         },
         "sources": [{**{k: s.get(k) for k in ("link_id", "title", "url", "used", "truncated")},
-                     **{k: s.get(k) for k in ("source_kind", "rss_post_id", "word_count", "duration_seconds", "search_grounded", "search_fallback", "prompt") if s.get(k) is not None},
+                     **{k: s.get(k) for k in ("video_id", "source_kind", "rss_post_id", "word_count", "duration_seconds", "search_grounded", "search_fallback", "prompt") if s.get(k) is not None},
                      "type": s.get("type") or ("video" if s.get("video_id") else "web")} for s in p.sources or []],
         "missing_sources": [],
         "length": length_out(p, lang),

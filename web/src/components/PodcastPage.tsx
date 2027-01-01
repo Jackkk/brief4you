@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiUrl, podcastQueueApi, podcastsApi, projectsApi, rssApi, type RssConfig } from "../api";
+import { apiUrl, linksApi, podcastQueueApi, podcastsApi, projectsApi, rssApi, type RssConfig } from "../api";
 import { useI18n, type Language, type Translate } from "../i18n";
 import {
   PODCAST_LANGUAGES,
@@ -803,7 +803,7 @@ export default function PodcastPage({ projects, defaultLanguage, autoOpenSchedul
           ) : (
             <ul className="link-list">
               {shown.map((p) => (
-                <PodcastItem key={p.id} podcast={p} showProject={!project} onChanged={loadList} onError={onError} />
+                <PodcastItem key={p.id} podcast={p} projects={projects} showProject={!project} onChanged={loadList} onError={onError} />
               ))}
             </ul>
           )}
@@ -1075,6 +1075,7 @@ export function PodcastBuilder({
 
 interface ItemProps {
   podcast: Podcast;
+  projects: Project[];
   showProject: boolean;
   onChanged: () => Promise<unknown>;
   onError: (err: unknown) => void;
@@ -1132,10 +1133,48 @@ function PodcastAudioPlayer({ src, fr }: { src: string; fr: boolean }) {
   );
 }
 
-function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps) {
+function PodcastItem({ podcast: p, projects, showProject, onChanged, onError }: ItemProps) {
   const { t, lang } = useI18n();
+  const fr = lang === "fr";
   const [src, setSrc] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showSources, setShowSources] = useState(false);
+  const [pickingIdx, setPickingIdx] = useState<number | null>(null);
+  const [selectedProjIds, setSelectedProjIds] = useState<number[]>([]);
+  const [savingIdx, setSavingIdx] = useState<number | null>(null);
+  const [savedIndices, setSavedIndices] = useState<Record<number, boolean>>({});
+
+  const linkSources = p.sources.filter((s) => s.source_kind !== "topic" && s.type !== "topic" && s.url);
+
+  const openSavePicker = (idx: number) => {
+    if (pickingIdx === idx) {
+      setPickingIdx(null);
+      return;
+    }
+    setPickingIdx(idx);
+    setSelectedProjIds(p.project_id ? [p.project_id] : []);
+  };
+
+  const toggleProject = (pid: number) => {
+    setSelectedProjIds((prev) => (prev.includes(pid) ? prev.filter((id) => id !== pid) : [...prev, pid]));
+  };
+
+  const saveSourceToLibrary = async (idx: number, s: Podcast["sources"][number]) => {
+    setSavingIdx(idx);
+    try {
+      await linksApi.create({
+        url: s.url,
+        title: s.title || null,
+        project_ids: selectedProjIds.length > 0 ? selectedProjIds : undefined,
+      });
+      setSavedIndices((prev) => ({ ...prev, [idx]: true }));
+      setPickingIdx(null);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSavingIdx(null);
+    }
+  };
 
   const act = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -1284,6 +1323,118 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
 
       {src && (
         <PodcastAudioPlayer src={src} fr={lang === "fr"} />
+      )}
+
+      {linkSources.length > 0 && (
+        <div className="podcast-sources-wrap" style={{ marginTop: 8 }}>
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => setShowSources((v) => !v)}
+            aria-expanded={showSources}
+          >
+            {fr ? `Sources (${linkSources.length})` : `Sources (${linkSources.length})`} {showSources ? "▲" : "▼"}
+          </button>
+
+          {showSources && (
+            <ul
+              className="podcast-sources-list"
+              style={{
+                listStyle: "none",
+                margin: "8px 0 0",
+                padding: "8px 10px",
+                borderRadius: 8,
+                border: "1px solid var(--border)",
+                background: "var(--surface-2, var(--bg))",
+                display: "flex",
+                flexDirection: "column",
+                gap: 8,
+              }}
+            >
+              {linkSources.map((s, idx) => {
+                const isVideo = s.type === "video" || Boolean(s.video_id) || /youtube\.com|youtu\.be/i.test(s.url);
+                const isSaved = Boolean(savedIndices[idx]);
+                const isPicking = pickingIdx === idx;
+                return (
+                  <li key={`${s.url}-${idx}`} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                      <a
+                        href={s.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="small-text"
+                        style={{ flex: 1, minWidth: 180, textDecoration: "none", wordBreak: "break-word" }}
+                      >
+                        {isVideo ? "▶ " : s.type === "pdf" ? "📄 " : "🔗 "}
+                        {s.title || s.url}
+                      </a>
+                      {isVideo && (
+                        isSaved ? (
+                          <span className="badge badge-done small-text">
+                            {fr ? "Ajoutée ✓" : "Saved ✓"}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="secondary small"
+                            onClick={() => openSavePicker(idx)}
+                            disabled={savingIdx === idx}
+                            data-tip={fr ? "Ajouter cette vidéo à la bibliothèque et à un projet" : "Add this video to your library and a project"}
+                          >
+                            {fr ? "+ Bibliothèque" : "+ Library"}
+                          </button>
+                        )
+                      )}
+                    </div>
+
+                    {isVideo && isPicking && !isSaved && (
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 6,
+                          padding: "8px 10px",
+                          borderRadius: 8,
+                          border: "1px dashed var(--border)",
+                        }}
+                      >
+                        {projects.length > 0 && (
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                            <span className="muted small-text">{fr ? "Projets :" : "Projects:"}</span>
+                            {projects.map((proj) => {
+                              const on = selectedProjIds.includes(proj.id);
+                              return (
+                                <button
+                                  key={proj.id}
+                                  type="button"
+                                  className={on ? "chip on" : "chip"}
+                                  aria-pressed={on}
+                                  onClick={() => toggleProject(proj.id)}
+                                >
+                                  {proj.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                          <button type="button" className="secondary small" onClick={() => setPickingIdx(null)} disabled={savingIdx === idx}>
+                            {t("cancel")}
+                          </button>
+                          <button type="button" className="small" onClick={() => void saveSourceToLibrary(idx, s)} disabled={savingIdx === idx}>
+                            {savingIdx === idx
+                              ? (fr ? "Ajout…" : "Saving…")
+                              : (fr ? "Enregistrer" : "Save")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       )}
 
       <div className="podcast-footer">
