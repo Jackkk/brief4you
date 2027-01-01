@@ -3229,9 +3229,29 @@ button.secondary.queue-on { background: #f3eeff; border-color: var(--accent); co
   border: 1px dashed #cbd5e1;
 }
 
-/* Podcast Schedule — Calm Summary + Structured Editor */
-.sched-shell {
+/* Podcast Schedule — Multi-schedule List + Calm Summary + Structured Editor */
+.sched-wrapper {
   margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sched-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sched-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sched-shell {
   padding: 22px 24px;
 }
 

@@ -585,6 +585,8 @@ nonisolated struct RssPostDetail: Decodable, Sendable, Identifiable {
 }
 
 nonisolated struct PodcastScheduleConfig: Codable, Sendable, Equatable {
+    var id: Int?
+    var name: String
     var exists: Bool?
     var enabled: Bool
     var planAllowed: Bool
@@ -606,7 +608,7 @@ nonisolated struct PodcastScheduleConfig: Codable, Sendable, Equatable {
     var lastRunAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case exists, enabled, timezone, times, provider, style, language
+        case id, name, exists, enabled, timezone, times, provider, style, language
         case planAllowed = "plan_allowed"
         case groupingMode = "grouping_mode"
         case dayMode = "day_mode"
@@ -621,8 +623,56 @@ nonisolated struct PodcastScheduleConfig: Codable, Sendable, Equatable {
         case lastRunAt = "last_run_at"
     }
 
+    init(
+        id: Int? = nil,
+        name: String = "",
+        exists: Bool? = false,
+        enabled: Bool = true,
+        planAllowed: Bool = true,
+        timezone: String = TimeZone.current.identifier,
+        times: [String] = ["07:30"],
+        groupingMode: String = "global",
+        dayMode: String = "same_every_day",
+        activeDays: [Int] = [0, 1, 2, 3, 4, 5, 6],
+        projectIDs: [Int] = [],
+        feedIDs: [Int] = [],
+        dayProjects: [String: [Int]] = [:],
+        provider: String = "google",
+        style: String = "two_hosts",
+        durationMinutes: Int = 10,
+        language: String? = nil,
+        priorityPrompt: String = "",
+        minPostWords: Int = 80,
+        maxPostsPerEpisode: Int = 8,
+        lastRunAt: Date? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.exists = exists
+        self.enabled = enabled
+        self.planAllowed = planAllowed
+        self.timezone = timezone
+        self.times = times
+        self.groupingMode = groupingMode
+        self.dayMode = dayMode
+        self.activeDays = activeDays
+        self.projectIDs = projectIDs
+        self.feedIDs = feedIDs
+        self.dayProjects = dayProjects
+        self.provider = provider
+        self.style = style
+        self.durationMinutes = durationMinutes
+        self.language = language
+        self.priorityPrompt = priorityPrompt
+        self.minPostWords = minPostWords
+        self.maxPostsPerEpisode = maxPostsPerEpisode
+        self.lastRunAt = lastRunAt
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(Int.self, forKey: .id)
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
         exists = try c.decodeIfPresent(Bool.self, forKey: .exists)
         enabled = (try? c.decode(Bool.self, forKey: .enabled)) ?? false
         planAllowed = (try? c.decode(Bool.self, forKey: .planAllowed)) ?? true

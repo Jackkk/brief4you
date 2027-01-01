@@ -87,7 +87,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 | PDFs | `POST /api/documents`, `POST /api/documents/from-url`, `GET /api/links/{id}/document` |
 | Feeds & Inbox | `/api/rss-feeds...`, `GET /api/rss-posts...`, `GET/POST /api/messages...` |
 | Projects | `/api/projects...` (CRUD with per-project `language`, membership with background translation on cross-language add, `GET /api/projects/{id}/links`, combined summary) |
-| Podcasts & Schedule | `/api/podcast-queue...`, `/api/podcasts...`, `GET /api/podcasts/feed/{token}.xml`, `/api/podcast-schedule...` |
+| Podcasts & Schedule | `/api/podcast-queue...`, `/api/podcasts...`, `GET /api/podcasts/feed/{token}.xml`, `/api/podcast-schedules...` (multi-schedule CRUD + legacy `/api/podcast-schedule`) |
 | Admin / Owner | `/api/prompts...`, `/api/admin/dashboard`, `/api/admin/performance` (`GET`, `/probe`, `/reset`), `/api/admin/users`, `/api/admin/rss-policies`, `/api/admin/pricing`, `/api/admin/chat-models`, `/api/admin/texts...`, `/api/admin/languages`, `/api/languages/request` (public anonymous ping), `/api/texts` (public ETag cache), `/api/extension-settings` |
 
 ## 6. Deployment & Local Validation

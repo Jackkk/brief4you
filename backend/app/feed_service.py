@@ -20,6 +20,7 @@ from .models import (
     Podcast,
     PodcastRun,
     PodcastSchedule,
+    PodcastSchedulePost,
     Project,
     ProjectRssFeed,
     RssFeed,
@@ -626,32 +627,63 @@ def _post_to_podcast_source(db: Session, user: User, post: RssPost, feed: Option
     return src if src.usable else None
 
 
+def list_schedules(db: Session, user: User) -> List[PodcastSchedule]:
+    return list(
+        db.scalars(
+            select(PodcastSchedule)
+            .where(PodcastSchedule.user_id == user.id)
+            .order_by(PodcastSchedule.created_at.asc(), PodcastSchedule.id.asc())
+        ).all()
+    )
+
+
 def get_schedule(db: Session, user: User) -> Optional[PodcastSchedule]:
-    return db.scalar(select(PodcastSchedule).where(PodcastSchedule.user_id == user.id))
+    return db.scalar(
+        select(PodcastSchedule)
+        .where(PodcastSchedule.user_id == user.id)
+        .order_by(PodcastSchedule.created_at.asc(), PodcastSchedule.id.asc())
+    )
+
+
+def get_schedule_by_id(db: Session, user: User, schedule_id: int) -> Optional[PodcastSchedule]:
+    sched = db.get(PodcastSchedule, schedule_id)
+    if sched is None or sched.user_id != user.id:
+        return None
+    return sched
+
+
+def create_schedule(db: Session, user: User, name: str = "") -> PodcastSchedule:
+    now = utcnow()
+    sched = PodcastSchedule(
+        user_id=user.id,
+        name=name.strip()[:120],
+        enabled=False,
+        timezone="UTC",
+        times=["07:30"],
+        grouping_mode="global",
+        day_mode="same_every_day",
+        active_days=[0, 1, 2, 3, 4, 5, 6],
+        project_ids=[],
+        feed_ids=[],
+        day_projects={},
+        provider="google",
+        style="two_hosts",
+        duration_minutes=10,
+        priority_prompt="",
+        min_post_words=80,
+        max_posts_per_episode=8,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(sched)
+    db.flush()
+    return sched
 
 
 def get_or_create_schedule(db: Session, user: User) -> PodcastSchedule:
     sched = get_schedule(db, user)
     if sched is None:
-        sched = PodcastSchedule(
-            user_id=user.id,
-            enabled=False,
-            timezone="UTC",
-            times=["07:30"],
-            grouping_mode="global",
-            day_mode="same_every_day",
-            active_days=[0, 1, 2, 3, 4, 5, 6],
-            project_ids=[],
-            feed_ids=[],
-            day_projects={},
-            provider="google",
-            style="two_hosts",
-            duration_minutes=10,
-            priority_prompt="",
-            min_post_words=80,
-            max_posts_per_episode=8,
-        )
-        db.add(sched)
+        sched = create_schedule(db, user)
         db.commit()
         db.refresh(sched)
     return sched
@@ -661,6 +693,8 @@ def schedule_out(db: Session, user: User, sched: Optional[PodcastSchedule]) -> d
     allowed = admin_settings.is_auto_podcast_enabled_for_plan(db, user_plan(user))
     if sched is None:
         return {
+            "id": None,
+            "name": "",
             "exists": False,
             "enabled": False,
             "plan_allowed": allowed,
@@ -681,8 +715,11 @@ def schedule_out(db: Session, user: User, sched: Optional[PodcastSchedule]) -> d
             "max_posts_per_episode": 8,
             "last_slot_ran": None,
             "last_run_at": None,
+            "created_at": None,
         }
     return {
+        "id": sched.id,
+        "name": sched.name or "",
         "exists": True,
         "enabled": sched.enabled,
         "plan_allowed": allowed,
@@ -703,7 +740,25 @@ def schedule_out(db: Session, user: User, sched: Optional[PodcastSchedule]) -> d
         "max_posts_per_episode": sched.max_posts_per_episode,
         "last_slot_ran": sched.last_slot_ran,
         "last_run_at": iso8601(sched.last_run_at) if sched.last_run_at else None,
+        "created_at": iso8601(sched.created_at) if sched.created_at else None,
     }
+
+
+def _mark_posts_seen_for_schedule(db: Session, schedule_id: int, posts: List[RssPost]) -> None:
+    if not posts:
+        return
+    post_ids = [p.id for p in posts]
+    existing = set(
+        db.scalars(
+            select(PodcastSchedulePost.post_id).where(
+                PodcastSchedulePost.schedule_id == schedule_id,
+                PodcastSchedulePost.post_id.in_(post_ids),
+            )
+        ).all()
+    )
+    for pid in post_ids:
+        if pid not in existing:
+            db.add(PodcastSchedulePost(schedule_id=schedule_id, post_id=pid))
 
 
 def _enqueue_rss_podcast(
@@ -714,14 +769,15 @@ def _enqueue_rss_podcast(
     feed_map: Dict[int, RssFeed],
     project: Optional[Project],
     episode_label: str,
+    title_override: Optional[str] = None,
 ) -> Optional[Podcast]:
-    """Build source material from selected RSS posts, reserve budget, and submit to podcast_worker."""
+    """Build source material from selected RSS posts, reserve budget, and submit to podcast_worker queue.
+
+    Multiple schedules firing at the same time are both safely enqueued; podcast_worker enforces
+    PODCAST_MAX_CONCURRENT and budget.reserve() is atomic.
+    """
     lang = sched.language if sched.language in podcast_voice.LANGUAGES else (user.language or "en")
     if podcast_routes.provider_missing(sched.provider) or storage.get_storage() is None:
-        return None
-    # Skip if user already has an active podcast running
-    active = db.scalar(select(Podcast.id).where(Podcast.user_id == user.id, Podcast.status.in_(podcast_routes.ACTIVE)))
-    if active is not None:
         return None
 
     sources: List[podcast_script.Source] = []
@@ -759,7 +815,7 @@ def _enqueue_rss_podcast(
         user_id=user.id,
         project_id=project.id if project else None,
         project_name=episode_label[:100],
-        title=f"Briefing – {episode_label}"[:300],
+        title=(title_override or f"Briefing – {episode_label}")[:300],
         provider=sched.provider,
         model=podcast_routes.tts_model(sched.provider),
         script_model=get_podcast_script_model(),
@@ -792,6 +848,7 @@ def _enqueue_rss_podcast(
     db.add(PodcastRun(user_id=user.id))
     for post in used_posts:
         post.podcasted_at = now
+    _mark_posts_seen_for_schedule(db, sched.id, used_posts)
     db.commit()
     podcast_worker.submit(p.id)
     db.refresh(p)
@@ -874,19 +931,29 @@ def execute_schedule_run(
     def _eligible_posts(fids: List[int]) -> List[RssPost]:
         if not fids:
             return []
-        rows = db.scalars(
-            select(RssPost)
-            .where(RssPost.user_id == user.id, RssPost.feed_id.in_(fids), RssPost.podcasted_at.is_(None))
-            .order_by(RssPost.published_at.desc(), RssPost.id.desc())
-        ).all()
+        already_seen = set(
+            db.scalars(
+                select(PodcastSchedulePost.post_id).where(PodcastSchedulePost.schedule_id == sched.id)
+            ).all()
+        )
+        query = select(RssPost).where(RssPost.user_id == user.id, RssPost.feed_id.in_(fids))
+        if already_seen:
+            query = query.where(RssPost.id.notin_(already_seen))
+        rows = db.scalars(query.order_by(RssPost.published_at.desc(), RssPost.id.desc())).all()
         # Eliminate posts that are too small (YouTube videos pass because their full spoken transcript is used)
         kept = []
+        skipped = []
         for r in rows:
             if r.video_id or r.word_count >= min_words:
                 kept.append(r)
             else:
-                r.podcasted_at = now  # Mark tiny stub as processed so it doesn't accumulate
+                skipped.append(r)
+        if skipped:
+            _mark_posts_seen_for_schedule(db, sched.id, skipped)
         return kept
+
+    date_tag = local_now.strftime("%d/%m") if (user.language or "en") == "fr" else local_now.strftime("%b %d")
+    sched_name = (sched.name or "").strip()
 
     if sched.grouping_mode == "per_project":
         for pid in target_pids:
@@ -904,16 +971,15 @@ def execute_schedule_run(
                     )
                     overflow_notified = True
                 chosen_set = {c.id for c in chosen}
-                for c in candidates:
-                    if c.id not in chosen_set:
-                        c.podcasted_at = now
+                overflowed = [c for c in candidates if c.id not in chosen_set]
+                _mark_posts_seen_for_schedule(db, sched.id, overflowed)
             else:
                 chosen = candidates
             proj = user_projects[pid]
-            pod = _enqueue_rss_podcast(db, user, sched, chosen, feed_map, proj, proj.name)
+            ep_title = f"{sched_name} — {proj.name} ({date_tag})" if sched_name else f"Briefing – {proj.name}"
+            pod = _enqueue_rss_podcast(db, user, sched, chosen, feed_map, proj, proj.name, title_override=ep_title)
             if pod is not None:
                 created_ids.append(pod.id)
-                break  # One active podcast job per user at a time; next slot handles remaining if queued
     else:
         candidates = _eligible_posts(list(relevant_feed_ids))
         if not candidates:
@@ -927,21 +993,22 @@ def execute_schedule_run(
                 db, user, len(candidates), len(chosen), [feed_map[fid] for fid in relevant_feed_ids if fid in feed_map]
             )
             chosen_set = {c.id for c in chosen}
-            for c in candidates:
-                if c.id not in chosen_set:
-                    c.podcasted_at = now
+            overflowed = [c for c in candidates if c.id not in chosen_set]
+            _mark_posts_seen_for_schedule(db, sched.id, overflowed)
         else:
             chosen = candidates
 
-        label = (
-            f"Briefing RSS ({local_now.strftime('%d/%m')})"
-            if (user.language or "en") == "fr"
-            else f"RSS Briefing ({local_now.strftime('%b %d')})"
-        )
         single_proj = user_projects[target_pids[0]] if len(target_pids) == 1 else None
-        if single_proj:
+        if sched_name:
+            label = sched_name
+            ep_title = f"{sched_name} — {date_tag}"
+        elif single_proj:
             label = single_proj.name
-        pod = _enqueue_rss_podcast(db, user, sched, chosen, feed_map, single_proj, label)
+            ep_title = f"Briefing – {single_proj.name}"
+        else:
+            label = f"Briefing RSS ({date_tag})"
+            ep_title = label
+        pod = _enqueue_rss_podcast(db, user, sched, chosen, feed_map, single_proj, label, title_override=ep_title)
         if pod is not None:
             created_ids.append(pod.id)
 

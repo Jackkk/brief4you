@@ -1031,46 +1031,80 @@ struct PodcastScheduleCardView: View {
     let projects: [Project]
     let onPodcastTriggered: () async -> Void
 
-    @State private var saved: PodcastScheduleConfig?
+    @State private var schedules: [PodcastScheduleConfig] = []
+    @State private var isLoading = true
+    @State private var editingID: Int? = nil
+    @State private var isCreatingNew = false
     @State private var draft: PodcastScheduleConfig?
-    @State private var sourceMode: ScheduleSourceMode = .allFeeds
-    @State private var isEditing = false
+    @State private var sourceMode: ScheduleSourceMode = .selectedFeeds
     @State private var showAdvanced = false
-    @State private var showDeleteConfirm = false
+    @State private var pendingDelete: PodcastScheduleConfig?
     @State private var newTimeDate = Calendar.current.date(from: DateComponents(hour: 18, minute: 30)) ?? .now
     @State private var isSaving = false
     @State private var isDeleting = false
-    @State private var isRunning = false
+    @State private var runningID: Int?
     @State private var updatingFeedID: Int?
     @State private var feedback: String?
-    @State private var feedbackIsError = false
+    @State private var feedbackScheduleID: Int?
     @State private var error: String?
 
     private let dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    private var isEditing: Bool { isCreatingNew || editingID != nil }
+    private var planAllowed: Bool { schedules.first?.planAllowed ?? true }
 
     var body: some View {
-        Group {
-            if let saved {
-                if isEditing, draft != nil {
-                    editorView(saved: saved)
-                } else if saved.exists == true {
-                    summaryView(cfg: saved)
-                } else {
-                    emptyView(cfg: saved)
-                }
-            } else {
+        VStack(alignment: .leading, spacing: 12) {
+            if isLoading && schedules.isEmpty {
                 HStack(spacing: 10) {
                     ProgressView().controlSize(.small)
-                    Text(L("Loading schedule…"))
+                    Text(L("Loading schedules…"))
                         .font(.caption)
                         .foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+            } else {
+                if !schedules.isEmpty {
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L("Automated schedules (\(schedules.count))"))
+                                .font(.headline)
+                                .foregroundStyle(Theme.text)
+                            Text(L("Each schedule has its own times, RSS feeds, and format."))
+                                .font(.caption)
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                        if !isEditing {
+                            Button {
+                                startCreating()
+                            } label: {
+                                Label(L("New"), systemImage: "plus")
+                            }
+                            .buttonStyle(.web(.primary, small: true))
+                            .disabled(!planAllowed)
+                        }
+                    }
+                }
+
+                if schedules.isEmpty && !isEditing {
+                    emptyView
+                        .card()
+                }
+
+                if isEditing, draft != nil {
+                    editorView
+                        .card()
+                }
+
+                ForEach(schedules.filter { $0.id != editingID }, id: \.id) { cfg in
+                    summaryView(cfg: cfg)
+                        .card()
+                }
             }
         }
-        .card()
         .task {
-            await loadSchedule()
+            await loadSchedules()
             if model.rss.openScheduleRequested {
                 openEditorIfNeeded()
                 model.rss.openScheduleRequested = false
@@ -1083,22 +1117,29 @@ struct PodcastScheduleCardView: View {
             }
         }
         .confirmationDialog(
-            L("Delete this schedule?"),
-            isPresented: $showDeleteConfirm,
+            L("Delete “\(pendingDelete?.name.isEmpty == false ? pendingDelete!.name : "Automated podcast")”?"),
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
             titleVisibility: .visible
         ) {
             Button(L("Delete"), role: .destructive) {
-                Task { await deleteSchedule() }
+                if let target = pendingDelete {
+                    Task { await deleteSchedule(target) }
+                }
             }
-            Button(L("Cancel"), role: .cancel) {}
+            Button(L("Cancel"), role: .cancel) {
+                pendingDelete = nil
+            }
         } message: {
-            Text(L("Automatic generation will stop. Your existing episodes and RSS feeds will not be deleted."))
+            Text(L("Automatic generation for this schedule will stop. Your existing episodes and RSS feeds will not be deleted."))
         }
     }
 
     // MARK: Empty state
 
-    private func emptyView(cfg: PodcastScheduleConfig) -> some View {
+    private var emptyView: some View {
         VStack(spacing: 10) {
             Image(systemName: "clock")
                 .font(.title3.weight(.semibold))
@@ -1110,19 +1151,19 @@ struct PodcastScheduleCardView: View {
                 .font(.headline)
                 .foregroundStyle(Theme.text)
 
-            Text(L("Receive an audio briefing at your chosen times from new articles and videos in your RSS feeds."))
+            Text(L("Create one or more schedules (e.g. AI YouTube in the evening, News every morning), each with its own RSS feeds and times."))
                 .font(.caption)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
 
-            if !cfg.planAllowed {
+            if !planAllowed {
                 Text(L("Automated podcast schedules are not enabled for your current plan."))
                     .font(.caption)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
             } else {
                 Button {
-                    startEditing()
+                    startCreating()
                 } label: {
                     Label(L("Create a schedule"), systemImage: "plus")
                 }
@@ -1130,30 +1171,35 @@ struct PodcastScheduleCardView: View {
                 .padding(.top, 2)
             }
 
-            if let feedback {
+            if let feedback, feedbackScheduleID == nil {
                 Text(feedback)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(feedbackIsError ? Theme.danger : Theme.muted)
+                    .foregroundStyle(Theme.muted)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
     }
 
-    // MARK: Summary view (saved schedule)
+    // MARK: Summary view (per schedule)
 
     private func summaryView(cfg: PodcastScheduleConfig) -> some View {
         let mode = inferSourceMode(cfg)
         let selectedFeeds = model.rss.feeds.filter { cfg.feedIDs.contains($0.id) }
         let selectedProjects = projects.filter { Int($0.id).map(cfg.projectIDs.contains) == true }
+        let displayName = cfg.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? L("Automated podcast")
+            : cfg.name
+        let isRunning = cfg.id != nil && runningID == cfg.id
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text(L("Automated podcasts"))
+                        Text(displayName)
                             .font(.headline)
                             .foregroundStyle(Theme.text)
+                            .lineLimit(1)
                         Badge(text: cfg.enabled ? L("Active") : L("Paused"), kind: cfg.enabled ? .success : .neutral)
                     }
                     Text(cfg.enabled ? L("Running automatically in your timezone.") : L("Saved and currently paused."))
@@ -1163,7 +1209,7 @@ struct PodcastScheduleCardView: View {
                 Spacer()
                 Toggle(L("Active"), isOn: Binding(
                     get: { cfg.enabled },
-                    set: { next in Task { await toggleEnabledOptimistic(next) } }
+                    set: { next in Task { await toggleEnabledOptimistic(cfg, next: next) } }
                 ))
                 .labelsHidden()
                 .tint(Theme.accent)
@@ -1254,18 +1300,18 @@ struct PodcastScheduleCardView: View {
 
             Divider().overlay(Theme.border)
 
-            if let error {
+            if let error, feedbackScheduleID == cfg.id {
                 Text(error).font(.caption).foregroundStyle(Theme.danger)
             }
-            if let feedback {
+            if let feedback, feedbackScheduleID == cfg.id {
                 Text(feedback)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(feedbackIsError ? Theme.danger : Theme.success)
+                    .foregroundStyle(Theme.success)
             }
 
             HStack(spacing: 8) {
                 Button {
-                    Task { await runNow() }
+                    Task { await runNow(cfg) }
                 } label: {
                     HStack(spacing: 5) {
                         if isRunning { ProgressView().tint(.white).controlSize(.mini) }
@@ -1277,7 +1323,7 @@ struct PodcastScheduleCardView: View {
                 .disabled(isRunning || !cfg.planAllowed)
 
                 Button {
-                    startEditing()
+                    startEditing(cfg)
                 } label: {
                     Label(L("Edit"), systemImage: "pencil")
                 }
@@ -1286,7 +1332,7 @@ struct PodcastScheduleCardView: View {
                 Spacer()
 
                 Button {
-                    showDeleteConfirm = true
+                    pendingDelete = cfg
                 } label: {
                     Image(systemName: "trash")
                         .font(.subheadline)
@@ -1310,18 +1356,18 @@ struct PodcastScheduleCardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: Editor view (3 calm sections + collapsible advanced)
+    // MARK: Editor view (Name + 3 calm sections + collapsible advanced)
 
-    private func editorView(saved: PodcastScheduleConfig) -> some View {
+    private var editorView: some View {
         guard let cfg = draft else { return AnyView(EmptyView()) }
         return AnyView(
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(saved.exists == true ? L("Edit schedule") : L("New schedule"))
+                        Text(isCreatingNew ? L("New schedule") : L("Edit schedule"))
                             .font(.headline)
                             .foregroundStyle(Theme.text)
-                        Text(L("Set your cadence, select your RSS feeds, and pick the audio format."))
+                        Text(L("Name it, set delivery times, select its RSS feeds, and pick the audio format."))
                             .font(.caption)
                             .foregroundStyle(Theme.muted)
                     }
@@ -1330,6 +1376,16 @@ struct PodcastScheduleCardView: View {
                         cancelEditing()
                     }
                     .buttonStyle(.web(.secondary, small: true))
+                }
+
+                Divider().overlay(Theme.border)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("Schedule name")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                    TextField(L("e.g. AI YouTube, Morning News…"), text: Binding(
+                        get: { cfg.name },
+                        set: { draft?.name = $0 }
+                    ))
+                    .webField()
                 }
 
                 // Section 1: Cadence
@@ -1414,7 +1470,7 @@ struct PodcastScheduleCardView: View {
                     }
                 }
 
-                // Section 2: Sources (All feeds / Selected feeds / By project)
+                // Section 2: Sources
                 Divider().overlay(Theme.border)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(L("Sources")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
@@ -1594,25 +1650,23 @@ struct PodcastScheduleCardView: View {
                 ))
                 .font(.subheadline)
                 .tint(Theme.accent)
-                .disabled(!saved.planAllowed)
+                .disabled(!planAllowed)
 
                 if let error {
                     Text(error).font(.caption).foregroundStyle(Theme.danger)
                 }
 
-                HStack(spacing: 8) {
-                    Button {
-                        Task { await save() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if isSaving { ProgressView().tint(.white).controlSize(.mini) }
-                            Text(L("Save schedule"))
-                        }
-                        .frame(maxWidth: .infinity)
+                Button {
+                    Task { await save() }
+                } label: {
+                    HStack(spacing: 6) {
+                        if isSaving { ProgressView().tint(.white).controlSize(.mini) }
+                        Text(L("Save schedule"))
                     }
-                    .buttonStyle(.web(.primary, small: true))
-                    .disabled(isSaving || (sourceMode == .selectedFeeds && !model.rss.feeds.isEmpty && cfg.feedIDs.isEmpty))
+                    .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.web(.primary, small: true))
+                .disabled(isSaving || (sourceMode == .selectedFeeds && !model.rss.feeds.isEmpty && cfg.feedIDs.isEmpty))
             }
         )
     }
@@ -1817,54 +1871,58 @@ struct PodcastScheduleCardView: View {
     }
 
     private func openEditorIfNeeded() {
-        if saved != nil, !isEditing {
-            startEditing()
+        if !isEditing {
+            if let first = schedules.first {
+                startEditing(first)
+            } else {
+                startCreating()
+            }
         }
     }
 
-    private func startEditing() {
-        guard var base = saved else { return }
-        if base.exists != true {
-            base.enabled = true
-            if base.timezone == "UTC" {
-                base.timezone = TimeZone.current.identifier
-            }
-            if !model.rss.feeds.isEmpty {
-                base.feedIDs = model.rss.feeds.filter(\.enabled).map(\.id)
-                sourceMode = .selectedFeeds
-            } else {
-                sourceMode = .allFeeds
-            }
-        } else {
-            sourceMode = inferSourceMode(base)
-        }
-        draft = base
+    private func startCreating() {
+        let feedIDs = model.rss.feeds.filter(\.enabled).map(\.id)
+        draft = PodcastScheduleConfig(
+            enabled: planAllowed,
+            planAllowed: planAllowed,
+            timezone: TimeZone.current.identifier,
+            feedIDs: feedIDs,
+            language: model.language.rawValue
+        )
+        sourceMode = model.rss.feeds.isEmpty ? .allFeeds : .selectedFeeds
+        editingID = nil
         error = nil
         feedback = nil
         withAnimation(.easeInOut(duration: 0.18)) {
-            isEditing = true
+            isCreatingNew = true
+        }
+    }
+
+    private func startEditing(_ cfg: PodcastScheduleConfig) {
+        guard let id = cfg.id else { return }
+        draft = cfg
+        sourceMode = inferSourceMode(cfg)
+        isCreatingNew = false
+        error = nil
+        feedback = nil
+        withAnimation(.easeInOut(duration: 0.18)) {
+            editingID = id
         }
     }
 
     private func cancelEditing() {
-        draft = saved
+        draft = nil
         error = nil
         withAnimation(.easeInOut(duration: 0.18)) {
-            isEditing = false
+            isCreatingNew = false
+            editingID = nil
         }
     }
 
-    private func loadSchedule() async {
+    private func loadSchedules() async {
+        defer { isLoading = false }
         do {
-            var loaded = try await LinksAPI.podcastSchedule()
-            if loaded.timezone == "UTC", loaded.lastRunAt == nil, TimeZone.current.identifier != "UTC" {
-                loaded.timezone = TimeZone.current.identifier
-            }
-            saved = loaded
-            if !isEditing {
-                draft = loaded
-                sourceMode = inferSourceMode(loaded)
-            }
+            schedules = try await LinksAPI.podcastSchedules()
             if model.rss.feeds.isEmpty {
                 await model.rss.load(model)
             }
@@ -1873,28 +1931,32 @@ struct PodcastScheduleCardView: View {
         }
     }
 
-    private func toggleEnabledOptimistic(_ next: Bool) async {
-        guard var prev = saved else { return }
-        let old = prev
-        prev.enabled = next
-        saved = prev
-        draft?.enabled = next
+    private func toggleEnabledOptimistic(_ cfg: PodcastScheduleConfig, next: Bool) async {
+        guard let id = cfg.id, let idx = schedules.firstIndex(where: { $0.id == id }) else { return }
+        let old = schedules[idx]
+        var optimistic = old
+        optimistic.enabled = next
+        schedules[idx] = optimistic
         error = nil
         do {
-            let updated = try await LinksAPI.savePodcastSchedule(prev)
-            saved = updated
-            draft = updated
-            feedbackIsError = false
+            let updated = try await LinksAPI.updatePodcastSchedule(id: id, optimistic)
+            if let cur = schedules.firstIndex(where: { $0.id == id }) {
+                schedules[cur] = updated
+            }
+            feedbackScheduleID = id
             feedback = next ? L("Schedule activated") : L("Schedule paused")
         } catch {
-            saved = old
-            draft = old
+            if let cur = schedules.firstIndex(where: { $0.id == id }) {
+                schedules[cur] = old
+            }
+            feedbackScheduleID = id
             self.error = LinksAPI.message(for: error)
         }
     }
 
     private func save() async {
         guard var payload = draft else { return }
+        payload.name = payload.name.trimmingCharacters(in: .whitespacesAndNewlines)
         switch sourceMode {
         case .allFeeds:
             payload.feedIDs = []
@@ -1914,56 +1976,71 @@ struct PodcastScheduleCardView: View {
         feedback = nil
         defer { isSaving = false }
         do {
-            let updated = try await LinksAPI.savePodcastSchedule(payload)
-            saved = updated
-            draft = updated
-            sourceMode = inferSourceMode(updated)
-            feedbackIsError = false
-            feedback = L("Schedule saved")
+            if isCreatingNew {
+                let created = try await LinksAPI.createPodcastSchedule(payload)
+                schedules.append(created)
+                feedbackScheduleID = created.id
+                feedback = L("Schedule created")
+            } else if let id = editingID {
+                let updated = try await LinksAPI.updatePodcastSchedule(id: id, payload)
+                if let idx = schedules.firstIndex(where: { $0.id == id }) {
+                    schedules[idx] = updated
+                }
+                feedbackScheduleID = id
+                feedback = L("Schedule saved")
+            }
+            draft = nil
             withAnimation(.easeInOut(duration: 0.18)) {
-                isEditing = false
+                isCreatingNew = false
+                editingID = nil
             }
         } catch {
             self.error = LinksAPI.message(for: error)
         }
     }
 
-    private func deleteSchedule() async {
+    private func deleteSchedule(_ target: PodcastScheduleConfig) async {
+        guard let id = target.id else { return }
         isDeleting = true
         error = nil
         feedback = nil
-        defer { isDeleting = false }
+        defer {
+            isDeleting = false
+            pendingDelete = nil
+        }
         do {
-            try await LinksAPI.deletePodcastSchedule()
-            await loadSchedule()
-            feedbackIsError = false
-            feedback = L("Schedule deleted")
-            withAnimation(.easeInOut(duration: 0.18)) {
-                isEditing = false
+            try await LinksAPI.deletePodcastSchedule(id: id)
+            schedules.removeAll { $0.id == id }
+            if editingID == id {
+                editingID = nil
+                draft = nil
             }
+            feedbackScheduleID = nil
+            feedback = L("Schedule deleted")
         } catch {
             self.error = LinksAPI.message(for: error)
         }
     }
 
-    private func runNow() async {
-        isRunning = true
+    private func runNow(_ cfg: PodcastScheduleConfig) async {
+        guard let id = cfg.id else { return }
+        runningID = id
         error = nil
         feedback = nil
-        defer { isRunning = false }
+        defer { runningID = nil }
         do {
-            let res = try await LinksAPI.runPodcastScheduleNow()
+            let res = try await LinksAPI.runPodcastScheduleNow(id: id)
+            feedbackScheduleID = id
             if !res.created_podcast_ids.isEmpty {
-                feedbackIsError = false
                 feedback = L("RSS briefing started")
                 await onPodcastTriggered()
             } else {
-                feedbackIsError = false
                 feedback = L("No new eligible RSS posts right now.")
             }
-            await loadSchedule()
+            await loadSchedules()
             await model.rss.refreshMessages()
         } catch {
+            feedbackScheduleID = id
             self.error = LinksAPI.message(for: error)
         }
     }

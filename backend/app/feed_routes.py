@@ -38,6 +38,7 @@ class FeedUpdateIn(BaseModel):
 
 
 class ScheduleUpdateIn(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=120)
     enabled: Optional[bool] = None
     timezone: Optional[str] = Field(default=None, max_length=64)
     times: Optional[List[str]] = None
@@ -238,21 +239,9 @@ def summarize_post(post_id: int, user: User = Depends(current_user), db: Session
     return feed_service.post_detail_out(post, feed)
 
 
-# ---------- Podcast Schedule ----------
-
-@router.get("/podcast-schedule")
-def get_podcast_schedule(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    sched = feed_service.get_schedule(db, user)
-    return feed_service.schedule_out(db, user, sched)
-
-
-@router.put("/podcast-schedule")
-def update_podcast_schedule(
-    body: ScheduleUpdateIn,
-    user: User = Depends(current_user),
-    db: Session = Depends(get_db),
-):
-    sched = feed_service.get_or_create_schedule(db, user)
+def _apply_schedule_update(db: Session, user: User, sched, body: ScheduleUpdateIn) -> None:
+    if body.name is not None:
+        sched.name = body.name.strip()[:120]
     if body.enabled is not None:
         sched.enabled = body.enabled
     if body.timezone is not None:
@@ -290,6 +279,93 @@ def update_podcast_schedule(
     if body.max_posts_per_episode is not None:
         sched.max_posts_per_episode = body.max_posts_per_episode
     sched.updated_at = utcnow()
+
+
+def _owned_schedule(db: Session, user: User, schedule_id: int):
+    sched = feed_service.get_schedule_by_id(db, user, schedule_id)
+    if sched is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Podcast schedule not found")
+    return sched
+
+
+# ---------- Podcast Schedules (multi-schedule CRUD) ----------
+
+@router.get("/podcast-schedules")
+def list_podcast_schedules(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = feed_service.list_schedules(db, user)
+    return [feed_service.schedule_out(db, user, s) for s in rows]
+
+
+@router.post("/podcast-schedules", status_code=status.HTTP_201_CREATED)
+def create_podcast_schedule(
+    body: ScheduleUpdateIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    sched = feed_service.create_schedule(db, user, name=body.name or "")
+    _apply_schedule_update(db, user, sched, body)
+    db.commit()
+    db.refresh(sched)
+    events.notify(user.id, "podcasts")
+    return feed_service.schedule_out(db, user, sched)
+
+
+@router.put("/podcast-schedules/{schedule_id}")
+def update_podcast_schedule_by_id(
+    schedule_id: int,
+    body: ScheduleUpdateIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    sched = _owned_schedule(db, user, schedule_id)
+    _apply_schedule_update(db, user, sched, body)
+    db.commit()
+    db.refresh(sched)
+    events.notify(user.id, "podcasts")
+    return feed_service.schedule_out(db, user, sched)
+
+
+@router.delete("/podcast-schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_podcast_schedule_by_id(
+    schedule_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    sched = _owned_schedule(db, user, schedule_id)
+    db.delete(sched)
+    db.commit()
+    events.notify(user.id, "podcasts")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/podcast-schedules/{schedule_id}/run-now")
+def run_podcast_schedule_by_id(
+    schedule_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    sched = _owned_schedule(db, user, schedule_id)
+    res = feed_service.execute_schedule_run(db, user, sched, poll_first=True)
+    events.notify(user.id, "podcasts", "messages", "rss")
+    return res
+
+
+# ---------- Legacy singular Podcast Schedule endpoints (compat) ----------
+
+@router.get("/podcast-schedule")
+def get_podcast_schedule(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    sched = feed_service.get_schedule(db, user)
+    return feed_service.schedule_out(db, user, sched)
+
+
+@router.put("/podcast-schedule")
+def update_podcast_schedule(
+    body: ScheduleUpdateIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    sched = feed_service.get_or_create_schedule(db, user)
+    _apply_schedule_update(db, user, sched, body)
     db.commit()
     db.refresh(sched)
     events.notify(user.id, "podcasts")

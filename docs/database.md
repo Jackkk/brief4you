@@ -20,7 +20,7 @@
 - **RSS:** `rss_posts` includes `analysis_language` so cached post summaries stay matched to the requested language.
 - **Shared Video & Web Cache:** `video_transcripts` (shared YouTube transcripts, used to ground video chat without exposing a user-facing button), `video_meta`, `video_analyses`, `video_chapters`, `web_articles` (cleaned article text + `word_count`, menus/nav/ads stripped), `web_analyses`.
 - **Feeds & Inbox:** `rss_feeds`, `rss_feed_projects`, `rss_posts` (*new posts only* engine, per-plan retention), `user_messages` (unread notifications for scheduled podcasts & alerts).
-- **Podcasts & Cost Control:** `podcast_queue_items`, `podcasts`, `podcast_chunks` (private S3/R2 object keys), `podcast_schedules` (local IANA timezone, optional `feed_ids` JSON list to restrict sources to selected RSS/YouTube feeds), `usage_events` (Gemini / TranscriptAPI / Fish metering).
+- **Podcasts & Cost Control:** `podcast_queue_items`, `podcasts`, `podcast_chunks` (private S3/R2 object keys), `podcast_schedules` (multiple named schedules per user, local IANA timezone, optional `feed_ids` JSON list), `podcast_schedule_posts` (per-schedule tracking so posts can appear in multiple independent schedules), `usage_events` (Gemini / TranscriptAPI / Fish metering).
 - **Prompts & Config:** `prompts`, `app_meta`.
 - **Editable UI Texts:** `ui_texts` (unique `(key, platform, lang)` with `screen`, `value`, `default_value`, `max_length`, `updated_at`, `updated_by`) and `ui_text_history` (previous values pruned to the latest 20 revisions per field).
 
@@ -28,7 +28,7 @@
 
 - Deleting a **project** removes only `project_links` memberships; library `links` remain intact.
 - Deleting a **PDF link** schedules removal of its private object from S3/R2 storage.
-- Deleting a **user account (`DELETE /api/me`)** explicitly deletes all user-owned rows (`app_meta` `rss_token:<uid>`, `chat_messages`, `podcast_queue_items`, `podcast_schedules`, `user_messages`, `rss_feeds`, `podcasts`, `projects`, `links`, `api_tokens`, `mobile_auth_codes`, and `users`) for full SQLite + PostgreSQL compatibility while keeping shared video caches intact.
+- Deleting a **user account (`DELETE /api/me`)** explicitly deletes all user-owned rows (`app_meta` `rss_token:<uid>`, `chat_messages`, `podcast_queue_items`, `podcast_schedule_posts`, `podcast_schedules`, `user_messages`, `rss_feeds`, `podcasts`, `projects`, `links`, `api_tokens`, `mobile_auth_codes`, and `users`) for full SQLite + PostgreSQL compatibility while keeping shared video caches intact.
 
 ## 4. Schema Evolution
 

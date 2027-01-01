@@ -87,16 +87,79 @@ def add_rss_columns() -> None:
 
 
 def add_schedule_columns() -> None:
-    """Add `language` and `feed_ids` columns on existing `podcast_schedules` tables."""
+    """Add `language`, `feed_ids`, `name`, `created_at` on `podcast_schedules` and drop legacy unique user_id."""
     if not inspect(engine).has_table("podcast_schedules"):
         return
-    columns = {c["name"] for c in inspect(engine).get_columns("podcast_schedules")}
+    inspector = inspect(engine)
+    columns = {c["name"] for c in inspector.get_columns("podcast_schedules")}
     json_type = JSON().compile(dialect=engine.dialect)
+    dt_type = DateTime(timezone=True).compile(dialect=engine.dialect)
     with engine.begin() as conn:
         if "language" not in columns:
             conn.execute(text("ALTER TABLE podcast_schedules ADD COLUMN language VARCHAR(10)"))
         if "feed_ids" not in columns:
             conn.execute(text(f"ALTER TABLE podcast_schedules ADD COLUMN feed_ids {json_type} NOT NULL DEFAULT '[]'"))
+        if "name" not in columns:
+            conn.execute(text("ALTER TABLE podcast_schedules ADD COLUMN name VARCHAR(120) NOT NULL DEFAULT ''"))
+        if "created_at" not in columns:
+            conn.execute(text(f"ALTER TABLE podcast_schedules ADD COLUMN created_at {dt_type}"))
+            conn.execute(text("UPDATE podcast_schedules SET created_at = updated_at WHERE created_at IS NULL"))
+        # Drop legacy unique constraint on user_id (Postgres & SQLite) so users can create multiple schedules.
+        if engine.dialect.name == "postgresql":
+            for uq in inspector.get_unique_constraints("podcast_schedules"):
+                if uq.get("column_names") == ["user_id"] and uq.get("name"):
+                    conn.execute(text(f'ALTER TABLE podcast_schedules DROP CONSTRAINT IF EXISTS "{uq["name"]}"'))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_podcast_schedules_user_id ON podcast_schedules (user_id)"))
+        else:
+            # SQLite auto-creates sqlite_autoindex_* for inline UNIQUE; rebuild table only if unique index exists.
+            has_unique_user = any(
+                idx.get("unique") and idx.get("column_names") == ["user_id"]
+                for idx in inspector.get_indexes("podcast_schedules")
+            ) or any(
+                uq.get("column_names") == ["user_id"]
+                for uq in inspector.get_unique_constraints("podcast_schedules")
+            )
+            if has_unique_user:
+                conn.execute(text("ALTER TABLE podcast_schedules RENAME TO _podcast_schedules_old"))
+                conn.execute(text(
+                    "CREATE TABLE podcast_schedules ("
+                    "id INTEGER PRIMARY KEY, "
+                    "user_id VARCHAR NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+                    "name VARCHAR(120) NOT NULL DEFAULT '', "
+                    "enabled BOOLEAN NOT NULL DEFAULT 0, "
+                    "timezone VARCHAR(64) NOT NULL DEFAULT 'UTC', "
+                    "times JSON NOT NULL DEFAULT '[\"07:30\"]', "
+                    "grouping_mode VARCHAR(20) NOT NULL DEFAULT 'global', "
+                    "day_mode VARCHAR(20) NOT NULL DEFAULT 'same_every_day', "
+                    "active_days JSON NOT NULL DEFAULT '[0,1,2,3,4,5,6]', "
+                    "project_ids JSON NOT NULL DEFAULT '[]', "
+                    "feed_ids JSON NOT NULL DEFAULT '[]', "
+                    "day_projects JSON NOT NULL DEFAULT '{}', "
+                    "provider VARCHAR(20) NOT NULL DEFAULT 'google', "
+                    "style VARCHAR(20) NOT NULL DEFAULT 'two_hosts', "
+                    "duration_minutes INTEGER NOT NULL DEFAULT 10, "
+                    "language VARCHAR(10), "
+                    "priority_prompt TEXT NOT NULL DEFAULT '', "
+                    "min_post_words INTEGER NOT NULL DEFAULT 80, "
+                    "max_posts_per_episode INTEGER NOT NULL DEFAULT 8, "
+                    "last_slot_ran VARCHAR(40), "
+                    "last_run_at DATETIME, "
+                    "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+                    "updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+                ))
+                conn.execute(text(
+                    "INSERT INTO podcast_schedules ("
+                    "id, user_id, name, enabled, timezone, times, grouping_mode, day_mode, active_days, "
+                    "project_ids, feed_ids, day_projects, provider, style, duration_minutes, language, "
+                    "priority_prompt, min_post_words, max_posts_per_episode, last_slot_ran, last_run_at, "
+                    "created_at, updated_at) "
+                    "SELECT id, user_id, name, enabled, timezone, times, grouping_mode, day_mode, active_days, "
+                    "project_ids, feed_ids, day_projects, provider, style, duration_minutes, language, "
+                    "priority_prompt, min_post_words, max_posts_per_episode, last_slot_ran, last_run_at, "
+                    "COALESCE(created_at, updated_at), updated_at FROM _podcast_schedules_old"
+                ))
+                conn.execute(text("DROP TABLE _podcast_schedules_old"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_podcast_schedules_user_id ON podcast_schedules (user_id)"))
 
 
 def add_transcript_columns() -> None:

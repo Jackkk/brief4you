@@ -460,6 +460,19 @@ export const rssFeedsApi = {
   summarizePost: (id: number) => request<RssPostDetail>(`/api/rss/posts/${id}/summarize`, { method: "POST" }),
 };
 
+export const podcastSchedulesApi = {
+  list: () => request<PodcastSchedule[]>("/api/podcast-schedules"),
+  create: (body: Partial<PodcastSchedule>) =>
+    request<PodcastSchedule>("/api/podcast-schedules", { method: "POST", body: JSON.stringify(body) }),
+  update: (id: number, body: Partial<PodcastSchedule>) =>
+    request<PodcastSchedule>(`/api/podcast-schedules/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  remove: (id: number) => request<void>(`/api/podcast-schedules/${id}`, { method: "DELETE" }),
+  runNow: (id: number) =>
+    request<{ created_podcast_ids: number[]; skipped_reason: string | null }>(`/api/podcast-schedules/${id}/run-now`, {
+      method: "POST",
+    }),
+};
+
 export const podcastScheduleApi = {
   get: () => request<PodcastSchedule>("/api/podcast-schedule"),
   save: (body: Partial<PodcastSchedule>) =>

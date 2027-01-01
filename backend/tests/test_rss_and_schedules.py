@@ -379,3 +379,76 @@ def test_podcast_schedule_feed_selection_and_delete(client, monkeypatch):
     after = client.get("/api/podcast-schedule")
     assert after.status_code == 200
     assert after.json()["exists"] is False
+
+
+def test_multiple_named_schedules_independent_tracking_and_titles(client, monkeypatch):
+    from app.models import Podcast
+
+    submitted = []
+    monkeypatch.setattr(podcast_worker, "submit", lambda pid: submitted.append(pid))
+    monkeypatch.setattr(feed_service.podcast_routes, "provider_missing", lambda prov: False)
+    monkeypatch.setattr(feed_service.storage, "get_storage", lambda: object())
+    monkeypatch.setattr(
+        feed_discovery,
+        "_safe_get",
+        lambda url, **kw: (url, "application/rss+xml", _sample_rss_xml([])),
+    )
+
+    f_news = client.post("/api/rss/feeds", json={"url": "https://news.example.com/rss.xml", "title": "World News"}).json()
+    f_ai = client.post("/api/rss/feeds", json={"url": "https://ai.example.com/rss.xml", "title": "YouTube IA"}).json()
+    me = client.get("/api/me").json()
+    now = utcnow()
+    with SessionLocal() as db:
+        db.add(
+            RssPost(
+                feed_id=f_news["id"], user_id=me["id"], guid="n-1", url="https://news.example.com/1",
+                title="Morning Headline", published_at=now, collected_at=now,
+                content_text="Detailed journalism content about world events. " * 25, word_count=150,
+            )
+        )
+        db.add(
+            RssPost(
+                feed_id=f_ai["id"], user_id=me["id"], guid="ai-1", url="https://ai.example.com/1",
+                title="AI Deep Dive", published_at=now, collected_at=now,
+                content_text="Deep dive into transformer architectures and agents. " * 25, word_count=150,
+            )
+        )
+        db.commit()
+
+    # Create two independent named schedules (one uses ONLY news, one uses BOTH feeds to verify per-schedule tracking)
+    s1 = client.post(
+        "/api/podcast-schedules",
+        json={"name": "News", "enabled": True, "times": ["07:30"], "feed_ids": [f_news["id"]]},
+    )
+    assert s1.status_code == 201
+    s2 = client.post(
+        "/api/podcast-schedules",
+        json={"name": "YouTube IA", "enabled": True, "times": ["19:00"], "feed_ids": [f_news["id"], f_ai["id"]]},
+    )
+    assert s2.status_code == 201
+
+    listed = client.get("/api/podcast-schedules").json()
+    assert [s["name"] for s in listed] == ["News", "YouTube IA"]
+
+    # Run BOTH back-to-back: both must enqueue even while the first is still queued, AND s2 must STILL pick up n-1!
+    r1 = client.post(f"/api/podcast-schedules/{s1.json()['id']}/run-now").json()
+    r2 = client.post(f"/api/podcast-schedules/{s2.json()['id']}/run-now").json()
+    assert len(r1["created_podcast_ids"]) == 1
+    assert len(r2["created_podcast_ids"]) == 1
+    assert len(submitted) == 2
+
+    with SessionLocal() as db:
+        p1 = db.get(Podcast, r1["created_podcast_ids"][0])
+        p2 = db.get(Podcast, r2["created_podcast_ids"][0])
+        assert p1.title.startswith("News — ")
+        assert p2.title.startswith("YouTube IA — ")
+        assert len(p1.sources) == 1
+        assert len(p2.sources) == 2  # Independent tracking: n-1 was NOT excluded from YouTube IA!
+
+    # Updating and deleting one schedule does not affect the other
+    upd = client.put(f"/api/podcast-schedules/{s1.json()['id']}", json={"name": "Morning News"})
+    assert upd.status_code == 200
+    assert upd.json()["name"] == "Morning News"
+    assert client.delete(f"/api/podcast-schedules/{s1.json()['id']}").status_code == 204
+    remaining = client.get("/api/podcast-schedules").json()
+    assert [s["name"] for s in remaining] == ["YouTube IA"]

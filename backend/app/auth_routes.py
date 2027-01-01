@@ -130,6 +130,7 @@ def delete_my_account(
         Podcast,
         PodcastQueueItem,
         PodcastSchedule,
+        PodcastSchedulePost,
         Project,
         RssFeed,
         UserMessage,
@@ -142,6 +143,9 @@ def delete_my_account(
     # Delete user-owned rows (explicitly for SQLite compatibility and non-FK user_id tables).
     db.execute(delete(ChatMessage).where(ChatMessage.user_id == uid))
     db.execute(delete(PodcastQueueItem).where(PodcastQueueItem.user_id == uid))
+    sched_ids = list(db.scalars(select(PodcastSchedule.id).where(PodcastSchedule.user_id == uid)).all())
+    if sched_ids:
+        db.execute(delete(PodcastSchedulePost).where(PodcastSchedulePost.schedule_id.in_(sched_ids)))
     db.execute(delete(PodcastSchedule).where(PodcastSchedule.user_id == uid))
     db.execute(delete(UserMessage).where(UserMessage.user_id == uid))
     db.execute(delete(RssFeed).where(RssFeed.user_id == uid))

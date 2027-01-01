@@ -354,6 +354,26 @@ nonisolated enum LinksAPI {
         try decode(await send("POST", "/api/rss/posts/\(id)/summarize"))
     }
 
+    static func podcastSchedules() async throws -> [PodcastScheduleConfig] {
+        try decode(await send("GET", "/api/podcast-schedules"))
+    }
+
+    static func createPodcastSchedule(_ config: PodcastScheduleConfig) async throws -> PodcastScheduleConfig {
+        try decode(await send("POST", "/api/podcast-schedules", body: config))
+    }
+
+    static func updatePodcastSchedule(id: Int, _ config: PodcastScheduleConfig) async throws -> PodcastScheduleConfig {
+        try decode(await send("PUT", "/api/podcast-schedules/\(id)", body: config))
+    }
+
+    static func deletePodcastSchedule(id: Int) async throws {
+        _ = try await send("DELETE", "/api/podcast-schedules/\(id)")
+    }
+
+    static func runPodcastScheduleNow(id: Int) async throws -> ScheduleRunResult {
+        try decode(await send("POST", "/api/podcast-schedules/\(id)/run-now"))
+    }
+
     static func podcastSchedule() async throws -> PodcastScheduleConfig {
         try decode(await send("GET", "/api/podcast-schedule"))
     }

@@ -596,6 +596,8 @@ export interface RssPostDetail extends RssPostHeader {
 }
 
 export interface PodcastSchedule {
+  id?: number | null;
+  name?: string;
   exists?: boolean;
   enabled: boolean;
   plan_allowed: boolean;
@@ -616,6 +618,7 @@ export interface PodcastSchedule {
   max_posts_per_episode: number;
   last_slot_ran: string | null;
   last_run_at: string | null;
+  created_at?: string | null;
 }
 
 export interface UserMessage {

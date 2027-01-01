@@ -747,12 +747,13 @@ class RssPost(Base):
 
 
 class PodcastSchedule(Base):
-    """Per-user automated Morning/Evening RSS podcast schedule (in the user's local IANA timezone)."""
+    """Per-user automated RSS podcast schedule (users may own multiple named schedules)."""
 
     __tablename__ = "podcast_schedules"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
     # Local delivery times ("HH:MM"), e.g. ["07:00"] or ["07:00", "18:30"]
@@ -772,7 +773,20 @@ class PodcastSchedule(Base):
     max_posts_per_episode: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
     last_slot_ran: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     last_run_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PodcastSchedulePost(Base):
+    """Per-schedule tracking of RSS posts already processed (included or skipped) so schedules stay independent."""
+
+    __tablename__ = "podcast_schedule_posts"
+    __table_args__ = (UniqueConstraint("schedule_id", "post_id", name="uq_schedule_post"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    schedule_id: Mapped[int] = mapped_column(ForeignKey("podcast_schedules.id", ondelete="CASCADE"), nullable=False, index=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey("rss_posts.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 class UserMessage(Base):
