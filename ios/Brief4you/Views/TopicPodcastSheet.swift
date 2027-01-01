@@ -91,14 +91,14 @@ final class TopicSpeechRecognizer {
             }
 
             isRecording = true
-            task = Self.startRecognitionTask(recognizer: recognizer, request: recognitionRequest) { [weak self] text, done in
+            task = Self.startRecognitionTask(recognizer: recognizer, request: recognitionRequest) { [weak owner = self] text, done in
                 Task { @MainActor in
-                    guard let self, gen == self.startGeneration else { return }
+                    guard let owner, gen == owner.startGeneration else { return }
                     if let text, !text.isEmpty {
                         onText(text)
                     }
                     if done {
-                        self.stop()
+                        owner.stop()
                     }
                 }
             }
