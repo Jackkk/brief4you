@@ -391,6 +391,10 @@ def set_review_keep(db: Session, key: str, platform: str, lang: str, keep: bool)
     if check is None:
         raise ValueError("Review item not found")
     check.status = "keep" if keep else "flagged"
+    if keep:
+        # Clear AI comment permanently once reviewed so toggling off won't bring it back.
+        check.note = None
+        check.suggestion = None
     check.updated_at = utcnow()
     db.commit()
     return _review_items_for_lang(db, code)
@@ -434,6 +438,8 @@ def save_manual_review_edit(db: Session, key: str, platform: str, lang: str, val
         en_val = (en_row.value or en_row.default_value) if en_row else ""
         check.content_hash = content_hash(en_val, new_val)
         check.status = "resolved"
+        check.note = None
+        check.suggestion = None
         check.updated_at = utcnow()
     db.commit()
 
@@ -488,7 +494,8 @@ def translate_review_item(db: Session, key: str, platform: str, lang: str, lang_
     if check is not None:
         check.content_hash = content_hash(en_val, translated)
         check.status = "resolved"
-        check.suggestion = translated
+        check.note = None
+        check.suggestion = None
         check.updated_at = utcnow()
     db.commit()
 

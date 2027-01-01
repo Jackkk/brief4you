@@ -160,6 +160,12 @@ def admin_get_reviews(db: Session = Depends(get_db)):
     return {"summaries": text_ai_service.get_all_review_summaries(db)}
 
 
+@admin_router.get("/review/items")
+def admin_get_review_items(lang: str = Query(min_length=2, max_length=10), db: Session = Depends(get_db)):
+    """Instant DB-only load of flagged/reviewed items for a language (zero LLM calls)."""
+    return text_ai_service._review_items_for_lang(db, text_ai_service._clean_lang_code(lang))
+
+
 @admin_router.get("/review/progress")
 def admin_get_review_progress(lang: str = Query(min_length=2, max_length=10)):
     """Live progress percentage while a language review is running."""

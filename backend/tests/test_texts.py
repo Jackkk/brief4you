@@ -152,29 +152,33 @@ def test_add_language_and_delta_review_flow(client, monkeypatch):
     assert r_rev2.json()["checked_count"] == 0
     assert len(review_calls) == before
 
-    # Toggle "keep like that" -> resolved count increments
+    # Toggle "keep like that" -> resolved count increments and AI note/suggestion are permanently cleared
     r_keep = client.post(
         "/api/admin/texts/review/keep",
         json={"key": flagged["key"], "platform": flagged["platform"], "lang": "es", "keep": True},
     )
     assert r_keep.status_code == 200
     assert r_keep.json()["resolved"] == 1
+    assert r_keep.json()["items"][0]["note"] == "" and r_keep.json()["items"][0]["suggestion"] == ""
 
-    # Toggle off -> back to flagged
+    # Toggle off -> back to flagged, and the cleared AI note does NOT come back
     r_unkeep = client.post(
         "/api/admin/texts/review/keep",
         json={"key": flagged["key"], "platform": flagged["platform"], "lang": "es", "keep": False},
     )
     assert r_unkeep.status_code == 200
     assert r_unkeep.json()["resolved"] == 0
+    assert r_unkeep.json()["items"][0]["note"] == "" and r_unkeep.json()["items"][0]["suggestion"] == ""
 
-    # Translate applies cached suggestion, saves history, marks resolved
+    # Translate falls back to call_translate_batch since cached suggestion was cleared, saves history, marks resolved
+    monkeypatch.setattr(text_ai_service, "call_translate_batch",
+                        lambda lang, label, items: {i["id"]: f"[es-new] {i['en']}" for i in items})
     r_tr = client.post(
         "/api/admin/texts/review/translate",
         json={"key": flagged["key"], "platform": flagged["platform"], "lang": "es", "label": "Español"},
     )
     assert r_tr.status_code == 200, r_tr.text
-    assert r_tr.json()["value"] == "Punto clave"
+    assert r_tr.json()["value"].startswith("[es-new] ")
     assert r_tr.json()["review"]["resolved"] == 1
 
     r_hist = client.get(

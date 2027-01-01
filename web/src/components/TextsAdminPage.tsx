@@ -318,6 +318,18 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
     }
   };
 
+  const handleOpenReviewModal = async (lg: string) => {
+    try {
+      const res = await textsApi.reviewItems(lg);
+      setReviewSummaries((prev) => ({ ...prev, [lg]: { total: res.total, resolved: res.resolved } }));
+      setReviewModal(res);
+      setReviewDrafts({});
+      setModalOpenHistoryId(null);
+    } catch (err) {
+      onError(err);
+    }
+  };
+
   const handleRunReview = async (lg: string) => {
     const meta = languageMeta(lg);
     setReviewLoadingLang(lg);
@@ -467,36 +479,43 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
               return (
                 <div key={lg} style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
                   {lg !== "en" && (
-                    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 1 }}>
-                      <span
-                        className="muted"
-                        style={{ fontSize: "0.62rem", fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", lineHeight: 1 }}
-                      >
-                        {fr ? "Check" : "Check"}
-                      </span>
+                    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
                       <button
                         type="button"
                         className="texts-pill small"
                         disabled={checking}
                         data-tip={
                           fr
-                            ? "Vérifie par IA si les textes utilisent des mots et expressions naturels dans cette langue (résolus / signalés)."
-                            : "AI checks whether texts use regular words and expressions in this language (resolved / flagged)."
+                            ? "Lancer une vérification IA (ignore les textes inchangés et affiche ceux à revoir avec leur statut)."
+                            : "Run an AI check (skips unchanged texts and shows flagged items with their status)."
                         }
                         onClick={() => void handleRunReview(lg)}
-                        style={{ fontSize: "0.7rem", padding: "1px 6px" }}
+                        style={{ fontSize: "0.68rem", padding: "1px 8px", fontWeight: 600 }}
                       >
-                        {checking
-                          ? (
-                            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                              <span className="spinner" aria-hidden style={{ width: 10, height: 10, borderWidth: 1.5 }} />
-                              {reviewProgressPct > 0 ? `${reviewProgressPct}%` : (fr ? "Vérif…" : "Checking…")}
-                            </span>
-                          )
-                          : sum && sum.total > 0
-                            ? `${fr ? "À revoir" : "Review"} ${sum.resolved}/${sum.total}`
-                            : fr ? "À revoir" : "Review"}
+                        {checking ? (
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                            <span className="spinner" aria-hidden style={{ width: 10, height: 10, borderWidth: 1.5 }} />
+                            {reviewProgressPct > 0 ? `${reviewProgressPct}%` : (fr ? "Vérif…" : "Checking…")}
+                          </span>
+                        ) : (
+                          fr ? "Check" : "Check"
+                        )}
                       </button>
+                      {sum && sum.total > 0 && (
+                        <button
+                          type="button"
+                          className="texts-pill small"
+                          data-tip={
+                            fr
+                              ? "Ouvrir la liste des textes signalés (revus / total)."
+                              : "Open the list of flagged texts (reviewed / total)."
+                          }
+                          onClick={() => void handleOpenReviewModal(lg)}
+                          style={{ fontSize: "0.68rem", padding: "1px 6px" }}
+                        >
+                          {`${fr ? "À revoir" : "Review"} ${sum.resolved}/${sum.total}`}
+                        </button>
+                      )}
                     </div>
                   )}
                   <button
@@ -921,60 +940,65 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
                   const histOpen = modalOpenHistoryId === histId;
                   const histItems = historyCache[histId] ?? [];
                   return (
-                    <li key={rk} className="card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <li key={rk} className="card" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                         <span className="small-text muted">
-                          <strong>{it.platform}</strong> · {it.screen} · <code>{it.key}</code>
+                          <strong>{it.platform}</strong> · {it.screen}
                         </span>
-                        <div className="row" style={{ gap: 6 }}>
+                        <label
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 8,
+                            cursor: isBusy ? "wait" : "pointer",
+                            fontSize: "0.82rem",
+                            fontWeight: 600,
+                            color: isReviewed ? "#15803d" : "var(--muted)",
+                            userSelect: "none",
+                          }}
+                        >
+                          <span>{fr ? "Revu" : "Reviewed"}</span>
                           <button
                             type="button"
-                            className="secondary small"
-                            onClick={() => void toggleModalHistory(it, reviewModal.lang)}
-                            data-tip={fr ? "Voir l'historique" : "Show history"}
-                          >
-                            {fr ? "Historique" : "History"}
-                          </button>
-                          {isEdited && (
-                            <button
-                              type="button"
-                              className="small"
-                              disabled={isBusy}
-                              onClick={() => void handleReviewManualSave(it, draftVal)}
-                            >
-                              {isBusy ? "…" : fr ? "Enregistrer" : "Save"}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="small"
+                            role="switch"
+                            aria-checked={isReviewed}
+                            aria-label={fr ? "Revu" : "Reviewed"}
                             disabled={isBusy}
-                            onClick={() => void handleReviewTranslate(it)}
-                          >
-                            {isBusy ? "…" : fr ? "Traduire" : "Translate"}
-                          </button>
-                          <button
-                            type="button"
-                            className="small"
-                            disabled={isBusy}
-                            aria-pressed={isReviewed}
                             onClick={() => void handleReviewKeep(it)}
-                            style={
-                              isReviewed
-                                ? { background: "#16a34a", color: "#fff", borderColor: "#16a34a" }
-                                : { background: "#6b7280", color: "#fff", borderColor: "#6b7280" }
-                            }
+                            style={{
+                              position: "relative",
+                              width: 40,
+                              height: 22,
+                              borderRadius: 999,
+                              border: "none",
+                              padding: 0,
+                              background: isReviewed ? "#16a34a" : "#cbd5e1",
+                              transition: "background 0.16s ease",
+                              cursor: isBusy ? "wait" : "pointer",
+                            }}
                           >
-                            {isReviewed ? (fr ? "Revu" : "Reviewed") : (fr ? "À revoir" : "To review")}
+                            <span
+                              style={{
+                                position: "absolute",
+                                top: 2,
+                                left: isReviewed ? 20 : 2,
+                                width: 18,
+                                height: 18,
+                                borderRadius: "50%",
+                                background: "#fff",
+                                boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                                transition: "left 0.16s ease",
+                              }}
+                            />
                           </button>
-                        </div>
+                        </label>
                       </div>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, alignItems: "start" }}>
                         <div>
-                          <div className="small-text muted">EN</div>
-                          <div style={{ fontSize: "0.9rem" }}>{it.en}</div>
+                          <div className="small-text muted" style={{ marginBottom: 4 }}>EN</div>
+                          <div style={{ fontSize: "0.9rem", lineHeight: 1.4 }}>{it.en}</div>
                         </div>
-                        <div>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                           <div className="small-text muted">{reviewModal.lang.toUpperCase()}</div>
                           <textarea
                             value={draftVal}
@@ -985,14 +1009,42 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
                               if (isEdited) void handleReviewManualSave(it, draftVal);
                             }}
                             style={{ width: "100%", fontSize: "0.9rem", fontWeight: 600 }}
-                            aria-label={`${it.key} (${reviewModal.lang})`}
+                            aria-label={`${it.platform} ${it.screen} (${reviewModal.lang})`}
                           />
+                          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                            <button
+                              type="button"
+                              className="small"
+                              disabled={isBusy}
+                              onClick={() => void handleReviewTranslate(it)}
+                            >
+                              {isBusy ? "…" : fr ? "Traduire depuis l'anglais" : "Translate from English"}
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary small"
+                              onClick={() => void toggleModalHistory(it, reviewModal.lang)}
+                              data-tip={fr ? "Voir l'historique" : "Show history"}
+                            >
+                              {fr ? "Historique" : "History"}
+                            </button>
+                            {isEdited && (
+                              <button
+                                type="button"
+                                className="small"
+                                disabled={isBusy}
+                                onClick={() => void handleReviewManualSave(it, draftVal)}
+                              >
+                                {isBusy ? "…" : fr ? "Enregistrer" : "Save"}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
-                      {it.note && (
+                      {!isReviewed && it.note && (
                         <div className="small-text muted" style={{ fontStyle: "italic" }}>
                           {it.note}
-                          {it.suggestion && it.status === "flagged" ? ` → “${it.suggestion}”` : ""}
+                          {it.suggestion ? ` → “${it.suggestion}”` : ""}
                         </div>
                       )}
                       {histOpen && (

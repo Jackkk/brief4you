@@ -557,6 +557,8 @@ export const textsApi = {
     }),
   reviewSummaries: () =>
     request<{ summaries: Record<string, { total: number; resolved: number }> }>("/api/admin/texts/reviews"),
+  reviewItems: (lang: string) =>
+    request<UiTextReviewResponse>(`/api/admin/texts/review/items?lang=${encodeURIComponent(lang)}`),
   reviewLanguage: (lang: string, label: string) =>
     request<UiTextReviewResponse>("/api/admin/texts/review", {
       method: "POST",
