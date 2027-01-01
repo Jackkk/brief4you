@@ -330,8 +330,9 @@ export default function AddSource({ projects, projectId, existingIds, onAddLink,
               <div className="or-divider"><span>{copy.or}</span></div>
 
               <input
-                type="url"
-                placeholder="https://youtube.com/watch?v=...  or  https://.../document.pdf"
+                type="text"
+                inputMode="url"
+                placeholder="https://youtube.com/watch?v=...  or  @channel  or  https://.../document.pdf"
                 value={url}
                 disabled={busy}
                 onChange={(e) => {

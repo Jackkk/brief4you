@@ -452,3 +452,139 @@ def test_multiple_named_schedules_independent_tracking_and_titles(client, monkey
     assert client.delete(f"/api/podcast-schedules/{s1.json()['id']}").status_code == 204
     remaining = client.get("/api/podcast-schedules").json()
     assert [s["name"] for s in remaining] == ["YouTube IA"]
+
+
+def test_youtube_data_api_discovery_polling_and_rss_fallback(client, monkeypatch):
+    import httpx
+    from app import youtube_data_api
+
+    youtube_data_api.reset_caches()
+    cid = "UCsBjURrPoezykLs9EqgamOA"
+    uploads = "UUsBjURrPoezykLs9EqgamOA"
+    now = utcnow()
+    later = now + timedelta(minutes=10)
+    calls = []
+
+    monkeypatch.setenv("YOUTUBE_DATA_API_KEY", "test-yt-key")
+
+    state = {
+        "quota_error": False,
+        "playlist_items": [
+            {
+                "snippet": {
+                    "title": "Old Video",
+                    "description": "Initial video description.",
+                    "publishedAt": (now - timedelta(days=1)).isoformat().replace("+00:00", "Z"),
+                    "resourceId": {"videoId": "oldvid00001"},
+                },
+                "contentDetails": {
+                    "videoId": "oldvid00001",
+                    "videoPublishedAt": (now - timedelta(days=1)).isoformat().replace("+00:00", "Z"),
+                },
+            }
+        ],
+        "videos": {
+            "oldvid00001": "none",
+            "newvid00002": "none",
+            "livevid0003": "upcoming",
+        },
+    }
+
+    def fake_api_get(endpoint, params, client=None):
+        calls.append((endpoint, dict(params)))
+        if state["quota_error"]:
+            resp = httpx.Response(
+                403,
+                json={"error": {"errors": [{"reason": "quotaExceeded"}]}},
+            )
+            if youtube_data_api._is_quota_error(resp):
+                youtube_data_api._trip_quota_cooldown()
+            return None
+        if endpoint == "channels":
+            return {
+                "items": [
+                    {
+                        "id": cid,
+                        "snippet": {"title": "Fireship API"},
+                        "contentDetails": {"relatedPlaylists": {"uploads": uploads}},
+                    }
+                ]
+            }
+        if endpoint == "playlistItems":
+            return {"items": state["playlist_items"]}
+        if endpoint == "videos":
+            ids = [v for v in params.get("id", "").split(",") if v]
+            return {
+                "items": [
+                    {"id": vid, "snippet": {"liveBroadcastContent": state["videos"].get(vid, "none")}}
+                    for vid in ids
+                ]
+            }
+        return None
+
+    monkeypatch.setattr(youtube_data_api, "_api_get", fake_api_get)
+
+    # Bare @handle is recognized and resolved via YouTube Data API v3 (channels.list + playlistItems.list)
+    assert feed_discovery.is_youtube_channel_url("@fireship")
+    sub = client.post("/api/rss/feeds", json={"url": "@fireship"})
+    assert sub.status_code == 201
+    feed = sub.json()
+    assert feed["title"] == "Fireship API"
+    assert feed["kind"] == "youtube"
+    assert feed["feed_url"] == f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}"
+    assert feed["post_count"] == 0  # watermark keeps old video out
+
+    # New normal video + upcoming live stream arrive; upcoming live must be skipped
+    state["playlist_items"] = [
+        {
+            "snippet": {
+                "title": "Upcoming Live",
+                "description": "Starts tomorrow",
+                "publishedAt": later.isoformat().replace("+00:00", "Z"),
+                "resourceId": {"videoId": "livevid0003"},
+            },
+            "contentDetails": {"videoId": "livevid0003", "videoPublishedAt": later.isoformat().replace("+00:00", "Z")},
+        },
+        {
+            "snippet": {
+                "title": "Brand New Drop",
+                "description": "Deep dive via API",
+                "publishedAt": later.isoformat().replace("+00:00", "Z"),
+                "resourceId": {"videoId": "newvid00002"},
+            },
+            "contentDetails": {"videoId": "newvid00002", "videoPublishedAt": later.isoformat().replace("+00:00", "Z")},
+        },
+    ] + state["playlist_items"]
+
+    polled = client.post(f"/api/rss/feeds/{feed['id']}/poll").json()
+    assert polled["new_posts"] == 1
+    posts = client.get("/api/rss/posts").json()
+    assert [p["title"] for p in posts] == ["Brand New Drop"]
+    assert posts[0]["video_id"] == "newvid00002"
+    # channels.list was only called once (cached); never called search.list
+    assert sum(1 for ep, _ in calls if ep == "channels") == 1
+    assert not any(ep == "search" for ep, _ in calls)
+
+    # Quota exceeded -> seamless fallback to RSS XML without failing the poll
+    state["quota_error"] = True
+    fallback_vid = "fallback004"
+    fallback_xml = _sample_yt_atom_xml(
+        cid,
+        [
+            (fallback_vid, "RSS Fallback Video", (later + timedelta(minutes=5)).isoformat()),
+        ],
+    )
+    monkeypatch.setattr(
+        feed_discovery,
+        "_safe_get",
+        lambda url, **kw: (f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}", "application/atom+xml", fallback_xml),
+    )
+
+    polled_fb = client.post(f"/api/rss/feeds/{feed['id']}/poll").json()
+    assert polled_fb["new_posts"] == 1
+    posts_after = client.get("/api/rss/posts").json()
+    assert any(p["video_id"] == fallback_vid and p["title"] == "RSS Fallback Video" for p in posts_after)
+    assert polled_fb["feed"]["last_error"] is None
+
+    youtube_data_api.reset_caches()
+

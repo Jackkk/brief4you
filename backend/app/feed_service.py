@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import admin_settings, analysis, article, budget, events, feed_discovery, gemini, podcast_costs, podcast_routes, podcast_script, podcast_voice, podcast_worker, storage, usage
+from . import admin_settings, analysis, article, budget, events, feed_discovery, gemini, podcast_costs, podcast_routes, podcast_script, podcast_voice, podcast_worker, storage, usage, youtube_data_api
 from .config import get_gemini_api_key, get_gemini_model, get_podcast_script_model
 from .errors import AnalysisError
 from .models import (
@@ -167,8 +167,15 @@ def poll_feed(db: Session, feed: RssFeed, owner: Optional[User] = None) -> int:
         return 0
     now = utcnow()
     try:
-        _, _, xml_bytes = feed_discovery._safe_get(feed.feed_url)
-        parsed = feed_discovery.parse_feed_xml(xml_bytes, feed.feed_url, fallback_site_url=feed.site_url)
+        parsed = None
+        if feed.kind == "youtube" and youtube_data_api.is_configured():
+            parsed = youtube_data_api.fetch_channel_feed(
+                feed.feed_url,
+                fallback_title=feed.title,
+            )
+        if parsed is None:
+            _, _, xml_bytes = feed_discovery._safe_get(feed.feed_url)
+            parsed = feed_discovery.parse_feed_xml(xml_bytes, feed.feed_url, fallback_site_url=feed.site_url)
     except AnalysisError as exc:
         feed.last_checked_at = now
         feed.last_error = str(exc)[:300]

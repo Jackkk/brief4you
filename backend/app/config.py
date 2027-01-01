@@ -86,6 +86,10 @@ def get_transcript_api_key() -> str:
     return os.getenv("TRANSCRIPT_API_KEY", "").strip()
 
 
+def get_youtube_data_api_key() -> str:
+    return os.getenv("YOUTUBE_DATA_API_KEY", "").strip()
+
+
 def get_gemini_api_key() -> str:
     return os.getenv("GEMINI_API_KEY", "").strip()
 

@@ -852,9 +852,12 @@ extension String {
         return String(text[range])
     }
 
-    /// True when the URL points to a YouTube channel (`/@handle`, `/channel/UC...`, `/c/...`, `/user/...`) rather than a video.
+    /// True when the input points to a YouTube channel (`@handle`, `/@handle`, `/channel/UC...`, `/c/...`, `/user/...`) rather than a video.
     nonisolated var isYouTubeChannelURL: Bool {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.range(of: #"^@[A-Za-z0-9._-]{3,30}$"#, options: .regularExpression) != nil {
+            return true
+        }
         guard !trimmed.isYouTubeURL, let u = URL(string: trimmed), let host = u.host?.lowercased() else { return false }
         guard host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com" else { return false }
         let p = u.path

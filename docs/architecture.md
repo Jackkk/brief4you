@@ -32,8 +32,9 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - Web articles use SSRF-safe fetching (`safe_fetch.py` + `article.py`). Unlisted shareable briefs (`/s/<slug>`) cover video & web articles only.
 
 ### Feeds (RSS & YouTube Channels)
-- `feed_discovery.py` auto-discovers RSS 2.0, Atom, HTML `<link rel="alternate">`, and YouTube `@handle` / `/channel/UC...` feeds.
-- `feed_service.py` runs a *new posts only* engine with configurable retention, optional eager summarization, and on-demand Gemini summaries.
+- `youtube_data_api.py` provides an optional YouTube Data API v3 connector (`YOUTUBE_DATA_API_KEY`) using low-cost endpoints only (`channels.list` once per channel cached in memory, `playlistItems.list` for latest uploads, and batched `videos.list` to skip upcoming live streams; never calls `search.list`). Trips a 15-minute cooldown on `quotaExceeded` / rate-limit errors.
+- `feed_discovery.py` auto-discovers RSS 2.0, Atom, HTML `<link rel="alternate">`, bare `@handle`, and YouTube `@handle` / `/channel/UC...` feeds, preferring `youtube_data_api.py` when configured and falling back transparently to `feeds/videos.xml` RSS XML.
+- `feed_service.py` runs a *new posts only* engine with configurable retention, optional eager summarization, and on-demand Gemini summaries; YouTube feed polls use `youtube_data_api.py` first with automatic RSS XML fallback.
 
 ### Podcasts & In-App Scheduler
 - Users queue items across projects (`podcast_queue.py`) or pick a project. `podcast_worker.py` runs in-process inside FastAPI to script (Gemini), synthesize (Gemini TTS or Fish Audio), assemble MP3 chunks in private object storage, and expose a short-lived signed audio URL plus a revocable **`Private Podcast Feed`** XML endpoint (`/api/podcasts/feed/{token}.xml`).
@@ -61,7 +62,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 - `main.py` — FastAPI app, lifecycle, CORS, static serving, health/version endpoints.
 - `auth.py`, `auth_routes.py` — Neon JWT verification, app tokens, PKCE mobile/extension auth, `DELETE /api/me`.
 - `routes.py`, `player_routes.py`, `document_routes.py`, `chat_routes.py`, `share_routes.py`, `stats_routes.py`, `events.py` — Links, projects, prompts, chapters, PDFs, chat, public share pages, canonical Time Reclaimed stats (60 s per-user in-memory cache), live SSE sync hub.
-- `feed_discovery.py`, `feed_service.py`, `feed_routes.py` — RSS/YouTube channel discovery & stream engine.
+- `feed_discovery.py`, `feed_service.py`, `feed_routes.py`, `youtube_data_api.py` — RSS/YouTube channel discovery (hybrid YouTube Data API v3 + RSS XML fallback) & stream engine.
 - `podcast_routes.py`, `podcast_queue.py`, `podcast_worker.py`, `podcast_script.py`, `rss_routes.py`, `scheduler.py`, `tts.py`, `storage.py`, `budget.py` — Podcasts, private feed XML, scheduler, TTS, storage, budget.
 - `admin_routes.py`, `admin_settings.py`, `usage.py`, `perf.py` — Role management, cost metering, pricing overrides, per-plan policies (`eager_mode_allowed`, `retention_days`, `auto_podcast_plans`, `auto_analyze_capture_plans`), and in-memory HTTP/SQL performance telemetry (`X-Response-Time-Ms`, `X-SQL-Count`, DB ping probe, pool & RSS diagnostics).
 - `text_service.py`, `text_routes.py`, `data/ui_texts_seed.json` — Editable UI texts organized by platform and screen, thread-safe in-memory override cache + ETag versioning, bounded per-field history (20 revisions), and SSE `"texts"` broadcast.
@@ -94,7 +95,7 @@ All three client surfaces talk to the same FastAPI HTTPS API. Clients never conn
 
 - **Hosting:** Single Render free web service (`render.yaml`) running Uvicorn/FastAPI and serving `web/dist`. Cold starts take ~30–60s after idle sleep.
 - **Data & Storage:** Neon PostgreSQL + Neon Auth + private S3-compatible object storage (Cloudflare R2).
-- **Key Env Var Groups:** Core (`DATABASE_URL`, `NEON_AUTH_URL`, `ADMIN_EMAILS`, `OWNER_EMAIL`, `MOBILE_REDIRECT_URIS`, `EXTENSION_REDIRECT_URIS`), AI/Transcript (`TRANSCRIPT_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, daily limits), PDF limits, Podcast/TTS/Storage (`FISH_API_KEY`, `GEMINI_TTS_MODEL`, `S3_*`, `PODCAST_MONTHLY_BUDGET_USD`).
+- **Key Env Var Groups:** Core (`DATABASE_URL`, `NEON_AUTH_URL`, `ADMIN_EMAILS`, `OWNER_EMAIL`, `MOBILE_REDIRECT_URIS`, `EXTENSION_REDIRECT_URIS`), AI/Transcript/YouTube (`TRANSCRIPT_API_KEY`, `YOUTUBE_DATA_API_KEY` optional, `GEMINI_API_KEY`, `GEMINI_MODEL`, daily limits), PDF limits, Podcast/TTS/Storage (`FISH_API_KEY`, `GEMINI_TTS_MODEL`, `S3_*`, `PODCAST_MONTHLY_BUDGET_USD`).
 - **Local builds:**
   - Web: `cd web && npm run build`
   - Extension: `cd web && npm run build:extension` (emits `web/dist-extension`)

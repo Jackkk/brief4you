@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import httpx
 
+from . import youtube_data_api
 from .article import extract_article
 from .errors import AnalysisError
 from .safe_fetch import (
@@ -53,11 +54,14 @@ class ParsedFeed:
 
 
 def is_youtube_channel_url(url: str) -> bool:
-    """True when `url` points to a YouTube channel/handle/feed rather than a single video."""
+    """True when `url` points to a YouTube channel/handle/feed (including bare `@handle`) rather than a single video."""
     if not url or extract_video_id(url):
         return False
+    stripped = url.strip()
+    if stripped.startswith("@") and len(stripped) > 2 and " " not in stripped and "/" not in stripped:
+        return True
     try:
-        parsed = urlparse(url.strip())
+        parsed = urlparse(stripped)
     except ValueError:
         return False
     host = (parsed.hostname or "").lower()
@@ -399,11 +403,18 @@ def discover_feeds(
     cleaned = (url or "").strip()
     if not cleaned:
         raise AnalysisError("Please enter a URL.", code="url_not_allowed")
-    if not cleaned.startswith(("http://", "https://")):
+    if cleaned.startswith("@") and is_youtube_channel_url(cleaned):
+        cleaned = f"https://www.youtube.com/{cleaned}"
+    elif not cleaned.startswith(("http://", "https://")):
         cleaned = "https://" + cleaned
 
-    # Fast path: direct YouTube /channel/UC... or /feeds/videos.xml?channel_id=UC...
+    # Hybrid YouTube channel path: prefer official YouTube Data API v3 when configured, fallback to RSS XML
     if is_youtube_channel_url(cleaned):
+        if youtube_data_api.is_configured():
+            api_feed = youtube_data_api.fetch_channel_feed(cleaned)
+            if api_feed is not None:
+                return [api_feed]
+        # Fast path: direct YouTube /channel/UC... or /feeds/videos.xml?channel_id=UC...
         direct_cid = _extract_youtube_channel_id(cleaned)
         if direct_cid:
             yt_feed_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={direct_cid}"

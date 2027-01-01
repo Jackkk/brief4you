@@ -519,9 +519,13 @@ export interface ExtensionSettings {
 
 // ---------- RSS Feeds, Posts, Schedules & Inbox Messages ----------
 
+const YT_BARE_HANDLE_RE = /^@[A-Za-z0-9._-]{3,30}$/;
+
 export const isYouTubeChannelUrl = (value: string): boolean => {
+  const trimmed = value.trim();
+  if (YT_BARE_HANDLE_RE.test(trimmed)) return true;
   try {
-    const u = new URL(value.trim());
+    const u = new URL(trimmed);
     const host = u.hostname.toLowerCase();
     if (host !== "youtube.com" && host !== "www.youtube.com" && host !== "m.youtube.com") return false;
     const p = u.pathname;
