@@ -343,6 +343,8 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
     let minutes: Int
     let language: String?
     let linkCount: Int
+    let topicPrompt: String?
+    let searchFallback: Bool
     let audio: Audio?
     let cost: CostReport?
     /// nil for podcasts made before contract v1.3.
@@ -353,6 +355,7 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
          createdAt: Date? = nil, completedAt: Date? = nil, status: Status, progress: Double? = nil,
          queuePosition: Int? = nil, error: JobError? = nil, provider: Provider = .google,
          style: Style = .narrator, minutes: Int = 10, language: String? = nil, linkCount: Int = 0,
+         topicPrompt: String? = nil, searchFallback: Bool = false,
          audio: Audio? = nil, cost: CostReport? = nil, length: Length? = nil, voices: Voices? = nil) {
         self.id = id
         self.projectID = projectID
@@ -369,6 +372,8 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         self.minutes = minutes
         self.language = language
         self.linkCount = linkCount
+        self.topicPrompt = topicPrompt
+        self.searchFallback = searchFallback
         self.audio = audio
         self.cost = cost
         self.length = length
@@ -393,7 +398,19 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         let percent: Double?
     }
 
-    private struct Source: Decodable {}
+    private struct Source: Decodable {
+        let sourceKind: String?
+        let type: String?
+        let title: String?
+        let prompt: String?
+        let searchFallback: Bool?
+
+        enum CodingKeys: String, CodingKey {
+            case type, title, prompt
+            case sourceKind = "source_kind"
+            case searchFallback = "search_fallback"
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, title, provider, style, language, status, stage, progress, error, audio, cost, sources, length, voices
@@ -427,7 +444,11 @@ nonisolated struct Podcast: Decodable, Identifiable, Sendable, Equatable {
         style = rawStyle.flatMap(Style.init(rawValue:)) ?? .narrator
         minutes = (try? container.decodeIfPresent(Int.self, forKey: .minutes)) ?? 10
         language = try? container.decodeIfPresent(String.self, forKey: .language)
-        linkCount = ((try? container.decodeIfPresent([Source].self, forKey: .sources)) ?? nil)?.count ?? 0
+        let decodedSources = (try? container.decodeIfPresent([Source].self, forKey: .sources)) ?? []
+        linkCount = decodedSources.count
+        let topicSrc = decodedSources.first(where: { $0.sourceKind == "topic" || $0.type == "topic" })
+        topicPrompt = topicSrc?.prompt ?? topicSrc?.title
+        searchFallback = topicSrc?.searchFallback ?? false
         audio = try? container.decodeIfPresent(Audio.self, forKey: .audio)
         cost = try? container.decodeIfPresent(CostReport.self, forKey: .cost)
         length = try? container.decodeIfPresent(Length.self, forKey: .length)

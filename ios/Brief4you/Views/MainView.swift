@@ -73,6 +73,9 @@ struct MainView: View {
         .sheet(isPresented: $showAbout) {
             AboutSheet()
         }
+        .sheet(isPresented: Bindable(model.podcasts).showTopicSheet) {
+            TopicPodcastSheet(podcasts: model.podcasts, startWithVoice: model.podcasts.startTopicWithVoice)
+        }
         .onChange(of: model.isAdmin) { _, isAdmin in
             if !isAdmin && page == .prompts { page = .links }
         }

@@ -166,7 +166,7 @@ def podcast_out(db: Session, p: Podcast, lang: str) -> dict:
             "uncertain": bool(p.uncertain),
         },
         "sources": [{**{k: s.get(k) for k in ("link_id", "title", "url", "used", "truncated")},
-                     **{k: s.get(k) for k in ("source_kind", "rss_post_id", "word_count", "duration_seconds", "search_grounded", "search_fallback") if s.get(k) is not None},
+                     **{k: s.get(k) for k in ("source_kind", "rss_post_id", "word_count", "duration_seconds", "search_grounded", "search_fallback", "prompt") if s.get(k) is not None},
                      "type": s.get("type") or ("video" if s.get("video_id") else "web")} for s in p.sources or []],
         "missing_sources": [],
         "length": length_out(p, lang),
@@ -546,7 +546,8 @@ def create_topic_podcast(body: TopicPodcastIn, user: User = Depends(current_user
             raise ApiError(429, "daily_limit", lang, {"limit": limit}, limit=limit)
     month = _reserve_or_402(db, lang, total)
 
-    short_topic = re.sub(r"\s+", " ", body.topic).strip()[:80]
+    full_topic = body.topic.strip()
+    short_topic = re.sub(r"\s+", " ", full_topic)[:80]
     topic_label = message("topic_name", language)
     now = utcnow()
     p = Podcast(
@@ -556,7 +557,7 @@ def create_topic_podcast(body: TopicPodcastIn, user: User = Depends(current_user
         language=language, status="queued", stage="queued",
         sources=[{"link_id": None, "title": short_topic, "url": "", "video_id": None,
                   "type": "topic", "source_kind": "topic", "used": ["topic"],
-                  "truncated": False, "search_grounded": use_search}],
+                  "truncated": False, "search_grounded": use_search, "prompt": full_topic}],
         source_material=body.topic, prompt_snapshot="",
         tts_settings=voices,
         length_info={"mode": "topic", "use_search": use_search,

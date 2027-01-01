@@ -1142,6 +1142,8 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
   };
 
   const isTopic = p.sources.some((s) => s.source_kind === "topic" || s.type === "topic");
+  const topicSource = p.sources.find((s) => s.source_kind === "topic" || s.type === "topic");
+  const topicPrompt = topicSource?.prompt || topicSource?.title || null;
   const isSearchGrounded = p.sources.some((s) => s.search_grounded);
   const isSearchFallback = p.sources.some((s) => s.search_fallback);
   const topicLabel = isTopic
@@ -1194,6 +1196,11 @@ function PodcastItem({ podcast: p, showProject, onChanged, onError }: ItemProps)
         <div className="link-info">
           <div className="prompt-title">{p.title ?? t("podcastUntitled")}</div>
           {showProject && <div className="link-url">{p.project_name}</div>}
+          {isTopic && topicPrompt && (
+            <div className="small-text muted" style={{ marginTop: 2, fontStyle: "italic" }}>
+              {lang === "fr" ? `Prompt : « ${topicPrompt} »` : `Prompt: “${topicPrompt}”`}
+            </div>
+          )}
           <div className="link-date">{meta.join(" · ")}</div>
           {p.voices && (
             <div className="link-date">

@@ -319,7 +319,8 @@ def _script_step(podcast_id: int, token: str) -> bool:
         # The first script is saved now: if the server stops during the extension, a retry goes on with it.
         p.script = script
         p.length_info = info
-        p.title = script["title"] or p.title
+        if not is_topic:
+            p.title = script["title"] or p.title
         p.updated_at = utcnow()
         db.commit()
     log.info("podcast %s script: %s words for a target of %s", podcast_id, words, target_words)
@@ -376,7 +377,8 @@ def _extend_step(podcast_id, token, request, script, model, max_out, min_segment
                 if words > info.get("first_words", 0):
                     longer["title"] = longer["title"] or p.script.get("title", "")
                     p.script = longer
-                    p.title = longer["title"] or p.title
+                    if not is_topic:
+                        p.title = longer["title"] or p.title
                     info["script_words"] = words
         p.length_info = info
         p.updated_at = utcnow()

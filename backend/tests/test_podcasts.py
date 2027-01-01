@@ -842,7 +842,9 @@ def test_topic_podcast_options_grounding_and_speed(client, pod, monkeypatch):
     assert r_free.status_code == 202, r_free.text
     p_free = r_free.json()
     assert p_free["status"] == "done"
+    assert p_free["title"] == "How lithium batteries work"  # kept from user prompt, not overwritten by script title
     assert p_free["sources"][0]["source_kind"] == "topic"
+    assert p_free["sources"][0]["prompt"] == "How lithium batteries work"
     assert p_free["sources"][0]["search_grounded"] is False
     assert p_free["voices"]["speed"] == 0.8
     assert calls[-1]["is_topic"] is True and calls[-1]["use_search"] is False

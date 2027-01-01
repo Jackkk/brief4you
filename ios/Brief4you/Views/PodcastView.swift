@@ -29,9 +29,6 @@ struct PodcastView: View {
         }
 
         Color.clear.frame(height: 0)
-            .sheet(isPresented: Bindable(podcasts).showTopicSheet) {
-                TopicPodcastSheet(podcasts: podcasts, startWithVoice: podcasts.startTopicWithVoice)
-            }
             .alert(
                 L("Retry and maybe pay twice?"),
                 isPresented: Binding(get: { podcasts.retryToConfirm != nil }, set: { if !$0 { podcasts.retryToConfirm = nil } }),
@@ -716,6 +713,19 @@ private struct PodcastRow: View {
                         .foregroundStyle(isCurrent ? Theme.accent : Theme.text)
                         .multilineTextAlignment(.leading)
                         .accessibilityIdentifier("podcastTitle")
+                }
+
+                if let prompt = podcast.topicPrompt, !prompt.isEmpty {
+                    Text(L("Prompt: “\(prompt)”"))
+                        .font(.caption)
+                        .italic()
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(showMore ? nil : 2)
+                }
+                if podcast.searchFallback {
+                    Text(L("Web search deactivated"))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.muted)
                 }
 
                 HStack(spacing: 6) {

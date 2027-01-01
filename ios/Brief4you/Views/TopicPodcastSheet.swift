@@ -3,15 +3,18 @@ import Speech
 import SwiftUI
 
 /// Speech-to-text helper using Apple's native Speech framework + AVAudioEngine.
+/// Requests BOTH Microphone and Speech Recognition permissions and configures audio
+/// off the main thread so the sheet UI never freezes.
 @MainActor
 @Observable
 final class TopicSpeechRecognizer {
     var isRecording = false
     var errorMessage: String?
 
-    @ObservationIgnored private var audioEngine = AVAudioEngine()
+    @ObservationIgnored private var audioEngine: AVAudioEngine?
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
+    @ObservationIgnored private var startGeneration = 0
 
     func toggle(localeID: String, onText: @escaping @MainActor (String) -> Void) {
         if isRecording {
@@ -23,82 +26,167 @@ final class TopicSpeechRecognizer {
 
     func start(localeID: String, onText: @escaping @MainActor (String) -> Void) {
         errorMessage = nil
-        SFSpeechRecognizer.requestAuthorization { authStatus in
-            Task { @MainActor in
-                guard authStatus == .authorized else {
-                    self.errorMessage = L("Allow Speech Recognition in Settings to dictate a topic.")
-                    return
-                }
-                self.beginSession(localeID: localeID, onText: onText)
+        startGeneration += 1
+        let gen = startGeneration
+
+        Task {
+            // 1. Request microphone permission first (never touch inputNode without it).
+            let micGranted = await AVAudioApplication.requestRecordPermission()
+            guard gen == startGeneration else { return }
+            guard micGranted else {
+                errorMessage = L("Allow Microphone access in Settings to dictate a topic.")
+                return
             }
-        }
-    }
 
-    private func beginSession(localeID: String, onText: @escaping @MainActor (String) -> Void) {
-        stop()
-        let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeID))
-            ?? SFSpeechRecognizer(locale: AppLanguage.current.locale)
-        guard let recognizer, recognizer.isAvailable else {
-            errorMessage = L("Speech recognition isn't available right now.")
-            return
-        }
+            // 2. Request speech recognition permission via a nonisolated helper (callback runs off main thread).
+            let speechStatus = await Self.requestSpeechAuthorization()
+            guard gen == startGeneration else { return }
+            guard speechStatus == .authorized else {
+                errorMessage = L("Allow Speech Recognition in Settings to dictate a topic.")
+                return
+            }
 
-        let audioSession = AVAudioSession.sharedInstance()
-        do {
-            try audioSession.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
-        } catch {
-            errorMessage = L("Couldn't start the microphone.")
-            return
-        }
+            // 3. Activate audio session off the main thread so sheet animations/taps never block.
+            let normalizedLocale = Self.speechLocaleID(localeID)
+            guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: normalizedLocale))
+                ?? SFSpeechRecognizer(locale: AppLanguage.current.locale),
+                  recognizer.isAvailable else {
+                errorMessage = L("Speech recognition isn't available right now.")
+                return
+            }
 
-        let recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
-        recognitionRequest.shouldReportPartialResults = true
-        self.request = recognitionRequest
+            let sessionError: String? = await Self.activateAudioSession()
+            guard gen == startGeneration else { return }
+            if let sessionError {
+                errorMessage = sessionError
+                return
+            }
 
-        let inputNode = audioEngine.inputNode
-        let format = inputNode.outputFormat(forBus: 0)
-        inputNode.removeTap(onBus: 0)
-        inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak recognitionRequest] buffer, _ in
-            recognitionRequest?.append(buffer)
-        }
+            // 4. Start a fresh AVAudioEngine with validated input format.
+            let engine = AVAudioEngine()
+            let inputNode = engine.inputNode
+            let format = inputNode.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else {
+                errorMessage = L("No microphone input is available.")
+                return
+            }
 
-        audioEngine.prepare()
-        do {
-            try audioEngine.start()
-        } catch {
-            inputNode.removeTap(onBus: 0)
-            errorMessage = L("Couldn't start the microphone.")
-            return
-        }
+            let recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
+            recognitionRequest.shouldReportPartialResults = true
+            self.request = recognitionRequest
+            self.audioEngine = engine
 
-        isRecording = true
-        task = recognizer.recognitionTask(with: recognitionRequest) { [weak self] result, error in
-            let text = result?.bestTranscription.formattedString
-            let isFinal = result?.isFinal ?? false
-            let hasError = error != nil
-            Task { @MainActor in
-                if let text, !text.isEmpty {
-                    onText(text)
-                }
-                if isFinal || hasError {
-                    self?.stop()
+            // Install the tap from a nonisolated helper so Swift 6 doesn't assert main-queue execution
+            // on CoreAudio's realtime input thread.
+            Self.installAudioTap(on: inputNode, format: format, request: recognitionRequest)
+
+            engine.prepare()
+            do {
+                try engine.start()
+            } catch {
+                inputNode.removeTap(onBus: 0)
+                self.audioEngine = nil
+                self.request = nil
+                errorMessage = L("Couldn't start the microphone.")
+                return
+            }
+
+            isRecording = true
+            // Start recognitionTask from a nonisolated helper so Speech's background callback
+            // doesn't trip Swift 6's main-queue assertion.
+            task = Self.startRecognitionTask(recognizer: recognizer, request: recognitionRequest) { [weak self] text, done in
+                Task { @MainActor in
+                    guard let self, gen == self.startGeneration else { return }
+                    if let text, !text.isEmpty {
+                        onText(text)
+                    }
+                    if done {
+                        self.stop()
+                    }
                 }
             }
         }
     }
 
     func stop() {
+        startGeneration += 1
         task?.cancel()
         task = nil
         request?.endAudio()
         request = nil
-        if audioEngine.isRunning {
-            audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
+        if let engine = audioEngine {
+            audioEngine = nil
+            if engine.isRunning {
+                engine.stop()
+            }
+            engine.inputNode.removeTap(onBus: 0)
         }
         isRecording = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        Self.deactivateAudioSession()
+    }
+
+    private nonisolated static func requestSpeechAuthorization() async -> SFSpeechRecognizerAuthorizationStatus {
+        await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { status in
+                continuation.resume(returning: status)
+            }
+        }
+    }
+
+    private nonisolated static func activateAudioSession() async -> String? {
+        await Task.detached(priority: .userInitiated) {
+            let session = AVAudioSession.sharedInstance()
+            do {
+                try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+                try session.setActive(true, options: .notifyOthersOnDeactivation)
+                return nil
+            } catch {
+                return L("Couldn't start the microphone.")
+            }
+        }.value
+    }
+
+    private nonisolated static func deactivateAudioSession() {
+        Task.detached(priority: .utility) {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    private nonisolated static func installAudioTap(
+        on inputNode: AVAudioInputNode,
+        format: AVAudioFormat,
+        request: SFSpeechAudioBufferRecognitionRequest
+    ) {
+        inputNode.removeTap(onBus: 0)
+        inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            request.append(buffer)
+        }
+    }
+
+    private nonisolated static func startRecognitionTask(
+        recognizer: SFSpeechRecognizer,
+        request: SFSpeechAudioBufferRecognitionRequest,
+        handler: @escaping @Sendable (String?, Bool) -> Void
+    ) -> SFSpeechRecognitionTask {
+        recognizer.recognitionTask(with: request) { result, error in
+            let text = result?.bestTranscription.formattedString
+            let done = (result?.isFinal ?? false) || error != nil
+            handler(text, done)
+        }
+    }
+
+    private static func speechLocaleID(_ code: String) -> String {
+        switch code {
+        case "en": "en-US"
+        case "fr": "fr-FR"
+        case "it": "it-IT"
+        case "pt": "pt-PT"
+        case "de": "de-DE"
+        case "sv": "sv-SE"
+        case "pl": "pl-PL"
+        case "es-LA": "es-419"
+        default: code
+        }
     }
 }
 
@@ -176,8 +264,10 @@ struct TopicPodcastSheet: View {
                     .disabled(isCreating)
                 }
             }
-            .onAppear {
+            .task {
                 if startWithVoice {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
                     speech.start(localeID: selectedLanguage.rawValue) { text in
                         topic = text
                     }
