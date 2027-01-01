@@ -60,6 +60,13 @@ class ReviewTranslateIn(BaseModel):
     label: str = Field(default="", max_length=60)
 
 
+class ReviewEditIn(BaseModel):
+    key: str = Field(min_length=1, max_length=320)
+    platform: str = Field(min_length=1, max_length=30)
+    lang: str = Field(min_length=2, max_length=10)
+    value: str = Field(max_length=5000)
+
+
 @public_router.post("/languages/request", status_code=status.HTTP_204_NO_CONTENT)
 def record_language_request(payload: LanguageRequestIn, db: Session = Depends(get_db)):
     """Anonymous ping recording requested UI language by platform (powers Admin → Languages)."""
@@ -151,6 +158,29 @@ def admin_add_language(
 def admin_get_reviews(db: Session = Depends(get_db)):
     """Cached `{lang: {total, resolved}}` summaries for the Review X/Y badges."""
     return {"summaries": text_ai_service.get_all_review_summaries(db)}
+
+
+@admin_router.get("/review/progress")
+def admin_get_review_progress(lang: str = Query(min_length=2, max_length=10)):
+    """Live progress percentage while a language review is running."""
+    prog = text_ai_service.get_review_progress(lang)
+    return prog or {"checked": 0, "total": 0, "percent": 0, "running": False}
+
+
+@admin_router.post("/review/edit")
+def admin_review_edit(
+    payload: ReviewEditIn,
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Save a manual edit inside the Review modal and auto-mark the row as 'resolved' (Reviewed)."""
+    actor = user.email or user.name or str(user.id)
+    try:
+        return text_ai_service.save_manual_review_edit(
+            db, payload.key, payload.platform, payload.lang, payload.value, actor=actor
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from None
 
 
 @admin_router.post("/review")

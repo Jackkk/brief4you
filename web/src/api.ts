@@ -562,6 +562,15 @@ export const textsApi = {
       method: "POST",
       body: JSON.stringify({ lang, label }),
     }),
+  reviewProgress: (lang: string) =>
+    request<{ checked: number; total: number; percent: number; running?: boolean }>(
+      `/api/admin/texts/review/progress?lang=${encodeURIComponent(lang)}`,
+    ),
+  editReviewItem: (key: string, platform: string, lang: string, value: string) =>
+    request<{ value: string; review: UiTextReviewResponse }>("/api/admin/texts/review/edit", {
+      method: "POST",
+      body: JSON.stringify({ key, platform, lang, value }),
+    }),
   setReviewKeep: (key: string, platform: string, lang: string, keep: boolean) =>
     request<UiTextReviewResponse>("/api/admin/texts/review/keep", {
       method: "POST",

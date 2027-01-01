@@ -8,6 +8,7 @@
 import hashlib
 import json
 import re
+import threading
 from typing import Dict, List, Optional, Tuple
 
 from google import genai
@@ -22,7 +23,55 @@ from .models import UiText, UiTextCheck, utcnow
 TRANSLATE_BATCH_SIZE = 70
 REVIEW_BATCH_SIZE = 80
 AI_TIMEOUT_SECONDS = 120
+_PLACEHOLDER_RE = re.compile(r"\{[a-zA-Z0-9_]+\}|%@|%d|%[0-9]+\$@")
 _BRAND_OR_SYMBOL_RE = re.compile(r"^[\s\d\W_]+$|^(Brief4you|YouTube|PDF|RSS|Google|Fish Audio|Chrome|iOS|Android)$", re.I)
+
+# International words whose presence alone must NEVER trigger a naturalness review.
+INTERNATIONAL_WORDS = (
+    "prompt", "prompts", "podcast", "podcasts", "weekend", "week-end", "email", "e-mail",
+    "mail", "mails", "streaming", "chat", "brief", "briefs", "feedback", "dashboard",
+    "marketing", "login", "logout", "online", "offline", "ok", "beta", "admin", "api",
+    "url", "urls", "pdf", "pdfs", "rss", "ai", "ia", "app", "apps", "web", "browser",
+    "chrome", "safari", "ios", "android", "iphone", "youtube", "google", "fish audio",
+    "brief4you", "widget", "widgets", "token", "tokens", "markdown", "json", "xml",
+    "podcasting", "design", "focus", "bug", "bugs", "cache", "sync", "tag", "tags",
+)
+
+# Live in-memory progress while a language review runs: {lang: {checked, total, percent}}.
+_review_progress_lock = threading.Lock()
+_review_progress: Dict[str, dict] = {}
+
+
+def _set_progress(lang: str, checked: int, total: int) -> None:
+    pct = 100 if total <= 0 else min(99, int(round((checked / total) * 100)))
+    with _review_progress_lock:
+        _review_progress[lang] = {"checked": checked, "total": total, "percent": pct}
+
+
+def _clear_progress(lang: str) -> None:
+    with _review_progress_lock:
+        _review_progress.pop(lang, None)
+
+
+def get_review_progress(lang: str) -> Optional[dict]:
+    code = _clean_lang_code(lang)
+    with _review_progress_lock:
+        return dict(_review_progress[code]) if code in _review_progress else None
+
+
+def _is_only_international_or_token(en_text: str, target_text: str, note: str) -> bool:
+    """Deterministic guard: drop flags whose only reason is a format token (%@, %d, {x}) or international word."""
+    note_l = (note or "").lower()
+    if any(tok in note_l for tok in ("%@", "%d", "%s", "$@", "placeholder", "token")):
+        return True
+    stripped_target = _PLACEHOLDER_RE.sub(" ", target_text or "").strip().lower()
+    if not stripped_target:
+        return True
+    # If the note explicitly quotes a single word that is in INTERNATIONAL_WORDS, skip it.
+    quoted = re.findall(r"['\"«»“”]([a-zA-Z0-9-]+)['\"«»“”]", note_l)
+    if quoted and all(q in INTERNATIONAL_WORDS for q in quoted):
+        return True
+    return False
 
 
 def content_hash(en_text: str, target_text: str) -> str:
@@ -87,6 +136,7 @@ def call_review_batch(target_lang: str, target_label: str, items: List[dict]) ->
     Returns `{id: {"note": str, "suggestion": str}}` ONLY for flagged items.
     Kept separate so tests can mock it.
     """
+    intl_list = ", ".join(INTERNATIONAL_WORDS)
     system = (
         f"You are a native {target_label} ({target_lang}) UI copy reviewer.\n"
         "Flag ONLY strings where `target` contains words or expressions that are NOT regular, natural, "
@@ -94,9 +144,10 @@ def call_review_batch(target_lang: str, target_label: str, items: List[dict]) ->
         "- Accidentally untranslated English words or awkward calques (e.g. 'keypoint' in French).\n"
         "- Wrong language or clear spelling/grammar mistakes.\n"
         "DO NOT flag:\n"
-        "- Widely accepted loanwords commonly used in that language (e.g. 'weekend', 'email', 'podcast', 'streaming' in French).\n"
-        "- Brand/product names (Brief4you, YouTube, PDF, RSS, Google, Fish Audio, Chrome, iOS, Android).\n"
-        "- Format placeholders ({name}, {count}, %@, %d, etc.).\n"
+        f"- International / widely accepted words: {intl_list}.\n"
+        "  The presence of any of these words is NOT sufficient to trigger a review.\n"
+        "- Format placeholders and printf tokens (%@, %d, %1$@, %s, {name}, {count}, etc.). "
+        "  Never mention or flag these tokens.\n"
         "For each flagged item, provide:\n"
         "- `note`: concise reason (max 120 chars), e.g. \"'keypoint' is not standard French; use 'point clé'.\"\n"
         f"- `suggestion`: natural {target_label} UI translation of `en` preserving all placeholders.\n"
@@ -105,6 +156,7 @@ def call_review_batch(target_lang: str, target_label: str, items: List[dict]) ->
     payload = [{"id": item["id"], "en": item["en"], "target": item["target"]} for item in items]
     data = _gemini_json_call(system, json.dumps(payload, ensure_ascii=False))
     flagged_list = data.get("flagged") if isinstance(data.get("flagged"), list) else []
+    by_id = {item["id"]: item for item in items}
     out: Dict[str, dict] = {}
     for entry in flagged_list:
         if not isinstance(entry, dict):
@@ -114,6 +166,9 @@ def call_review_batch(target_lang: str, target_label: str, items: List[dict]) ->
             continue
         note = str(entry.get("note") or "").strip()[:300]
         suggestion = str(entry.get("suggestion") or "").strip()
+        src = by_id.get(item_id)
+        if src and _is_only_international_or_token(src["en"], src["target"], note):
+            continue
         out[item_id] = {"note": note, "suggestion": suggestion}
     return out
 
@@ -219,7 +274,8 @@ def _review_items_for_lang(db: Session, lang: str) -> dict:
             "suggestion": c.suggestion or "",
             "updated_at": c.updated_at.isoformat() if c.updated_at else None,
         })
-    items.sort(key=lambda x: (0 if x["status"] == "flagged" else 1, x["platform"], x["screen"], x["key"]))
+    # Keep stable order — do NOT move reviewed items to the bottom!
+    items.sort(key=lambda x: (x["platform"], x["screen"], x["key"]))
     return {"lang": lang, "total": len(items), "resolved": resolved, "items": items}
 
 
@@ -278,9 +334,15 @@ def review_language_texts(db: Session, lang_code: str, lang_label: str) -> dict:
         })
 
     flagged_results: Dict[str, dict] = {}
-    for start in range(0, len(to_check), REVIEW_BATCH_SIZE):
-        batch = to_check[start : start + REVIEW_BATCH_SIZE]
-        flagged_results.update(call_review_batch(code, lang_label or code, batch))
+    total_to_check = len(to_check)
+    _set_progress(code, 0, total_to_check)
+    try:
+        for start in range(0, total_to_check, REVIEW_BATCH_SIZE):
+            batch = to_check[start : start + REVIEW_BATCH_SIZE]
+            flagged_results.update(call_review_batch(code, lang_label or code, batch))
+            _set_progress(code, min(start + len(batch), total_to_check), total_to_check)
+    finally:
+        _clear_progress(code)
 
     now = utcnow()
     for item in to_check:
@@ -332,6 +394,53 @@ def set_review_keep(db: Session, key: str, platform: str, lang: str, keep: bool)
     check.updated_at = utcnow()
     db.commit()
     return _review_items_for_lang(db, code)
+
+
+def save_manual_review_edit(db: Session, key: str, platform: str, lang: str, value: str,
+                            actor: Optional[str]) -> dict:
+    """Save a manual edit made inside the Review modal, record history, and mark the row as 'resolved' (Reviewed)."""
+    code = _clean_lang_code(lang)
+    target_row = db.scalar(
+        select(UiText).where(UiText.key == key, UiText.platform == platform, UiText.lang == code)
+    )
+    en_row = db.scalar(
+        select(UiText).where(UiText.key == key, UiText.platform == platform, UiText.lang == "en")
+    )
+    if target_row is None:
+        raise ValueError("Text item not found")
+
+    new_val = value
+    if target_row.max_length and len(new_val) > target_row.max_length:
+        new_val = new_val[: target_row.max_length]
+
+    if new_val != target_row.value:
+        text_service._record_history(db, key, platform, code, target_row.value, actor)
+        target_row.value = new_val
+        target_row.updated_at = utcnow()
+        target_row.updated_by = actor
+        text_service._bump_version_db(db)
+        text_service._sync_extension_settings_if_needed(db, {key})
+        text_service.invalidate_cache()
+        events.notify_all("texts")
+
+    check = db.scalar(
+        select(UiTextCheck).where(
+            UiTextCheck.text_key == key,
+            UiTextCheck.platform == platform,
+            UiTextCheck.lang == code,
+        )
+    )
+    if check is not None:
+        en_val = (en_row.value or en_row.default_value) if en_row else ""
+        check.content_hash = content_hash(en_val, new_val)
+        check.status = "resolved"
+        check.updated_at = utcnow()
+    db.commit()
+
+    return {
+        "value": new_val,
+        "review": _review_items_for_lang(db, code),
+    }
 
 
 def translate_review_item(db: Session, key: str, platform: str, lang: str, lang_label: str,

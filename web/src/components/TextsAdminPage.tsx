@@ -71,8 +71,10 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
   // AI naturalness review state & modal
   const [reviewSummaries, setReviewSummaries] = useState<Record<string, { total: number; resolved: number }>>({});
   const [reviewLoadingLang, setReviewLoadingLang] = useState<string | null>(null);
+  const [reviewProgressPct, setReviewProgressPct] = useState<number>(0);
   const [reviewModal, setReviewModal] = useState<UiTextReviewResponse | null>(null);
   const [reviewBusyKey, setReviewBusyKey] = useState<string | null>(null);
+  const [reviewDrafts, setReviewDrafts] = useState<Record<string, string>>({});
   const [modalOpenHistoryId, setModalOpenHistoryId] = useState<string | null>(null);
 
   const load = useCallback(
@@ -319,15 +321,27 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
   const handleRunReview = async (lg: string) => {
     const meta = languageMeta(lg);
     setReviewLoadingLang(lg);
+    setReviewProgressPct(0);
+    const poll = window.setInterval(() => {
+      textsApi
+        .reviewProgress(lg)
+        .then((p) => {
+          if (typeof p.percent === "number") setReviewProgressPct(p.percent);
+        })
+        .catch(() => undefined);
+    }, 800);
     try {
       const res = await textsApi.reviewLanguage(lg, meta.label);
       setReviewSummaries((prev) => ({ ...prev, [lg]: { total: res.total, resolved: res.resolved } }));
       setReviewModal(res);
+      setReviewDrafts({});
       setModalOpenHistoryId(null);
     } catch (err) {
       onError(err);
     } finally {
+      window.clearInterval(poll);
       setReviewLoadingLang(null);
+      setReviewProgressPct(0);
     }
   };
 
@@ -336,10 +350,45 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
     const rk = `${it.platform}::${it.key}`;
     setReviewBusyKey(rk);
     try {
-      const nextKeep = it.status !== "keep";
-      const updated = await textsApi.setReviewKeep(it.key, it.platform, reviewModal.lang, nextKeep);
+      const isCurrentlyReviewed = it.status === "keep" || it.status === "resolved";
+      const updated = await textsApi.setReviewKeep(it.key, it.platform, reviewModal.lang, !isCurrentlyReviewed);
       setReviewModal(updated);
       setReviewSummaries((prev) => ({ ...prev, [reviewModal.lang]: { total: updated.total, resolved: updated.resolved } }));
+    } catch (err) {
+      onError(err);
+    } finally {
+      setReviewBusyKey(null);
+    }
+  };
+
+  const handleReviewManualSave = async (it: UiTextReviewItem, nextValue: string) => {
+    if (!reviewModal) return;
+    const rk = `${it.platform}::${it.key}`;
+    setReviewBusyKey(rk);
+    try {
+      const res = await textsApi.editReviewItem(it.key, it.platform, reviewModal.lang, nextValue);
+      setReviewModal(res.review);
+      setReviewSummaries((prev) => ({
+        ...prev,
+        [reviewModal.lang]: { total: res.review.total, resolved: res.review.resolved },
+      }));
+      setReviewDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[rk];
+        return copy;
+      });
+      setItems((prev) =>
+        prev.map((row) =>
+          row.key === it.key && row.platform === it.platform
+            ? {
+                ...row,
+                values: { ...row.values, [reviewModal.lang]: res.value },
+                modified: { ...row.modified, [reviewModal.lang]: res.value !== (row.defaults[reviewModal.lang] ?? "") },
+              }
+            : row,
+        ),
+      );
+      void refreshTexts();
     } catch (err) {
       onError(err);
     } finally {
@@ -431,7 +480,12 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
                       style={{ fontSize: "0.7rem", padding: "1px 6px" }}
                     >
                       {checking
-                        ? "…"
+                        ? (
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                            <span className="spinner" aria-hidden style={{ width: 10, height: 10, borderWidth: 1.5 }} />
+                            {reviewProgressPct > 0 ? `${reviewProgressPct}%` : (fr ? "Vérif…" : "Checking…")}
+                          </span>
+                        )
                         : sum && sum.total > 0
                           ? `${fr ? "À revoir" : "Review"} ${sum.resolved}/${sum.total}`
                           : fr ? "À revoir" : "Review"}
@@ -852,7 +906,9 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
                 {reviewModal.items.map((it) => {
                   const rk = `${it.platform}::${it.key}`;
                   const isBusy = reviewBusyKey === rk;
-                  const isKeep = it.status === "keep";
+                  const isReviewed = it.status === "keep" || it.status === "resolved";
+                  const draftVal = rk in reviewDrafts ? reviewDrafts[rk] : it.target;
+                  const isEdited = rk in reviewDrafts && reviewDrafts[rk] !== it.target;
                   const histId = fieldId(it.platform, it.key, reviewModal.lang);
                   const histOpen = modalOpenHistoryId === histId;
                   const histItems = historyCache[histId] ?? [];
@@ -871,6 +927,16 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
                           >
                             {fr ? "Historique" : "History"}
                           </button>
+                          {isEdited && (
+                            <button
+                              type="button"
+                              className="small"
+                              disabled={isBusy}
+                              onClick={() => void handleReviewManualSave(it, draftVal)}
+                            >
+                              {isBusy ? "…" : fr ? "Enregistrer" : "Save"}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="small"
@@ -883,14 +949,15 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
                             type="button"
                             className="small"
                             disabled={isBusy}
+                            aria-pressed={isReviewed}
                             onClick={() => void handleReviewKeep(it)}
                             style={
-                              isKeep
+                              isReviewed
                                 ? { background: "#16a34a", color: "#fff", borderColor: "#16a34a" }
-                                : { background: "transparent", color: "var(--text)", borderColor: "var(--border)" }
+                                : { background: "#6b7280", color: "#fff", borderColor: "#6b7280" }
                             }
                           >
-                            {fr ? "Garder tel quel" : "Keep like that"}
+                            {isReviewed ? (fr ? "Revu" : "Reviewed") : (fr ? "À revoir" : "To review")}
                           </button>
                         </div>
                       </div>
@@ -901,7 +968,17 @@ export default function TextsAdminPage({ onError, refreshKey = 0 }: Props) {
                         </div>
                         <div>
                           <div className="small-text muted">{reviewModal.lang.toUpperCase()}</div>
-                          <div style={{ fontSize: "0.9rem", fontWeight: 600 }}>{it.target}</div>
+                          <textarea
+                            value={draftVal}
+                            rows={Math.max(2, Math.ceil(draftVal.length / 45))}
+                            disabled={isBusy}
+                            onChange={(e) => setReviewDrafts((prev) => ({ ...prev, [rk]: e.target.value }))}
+                            onBlur={() => {
+                              if (isEdited) void handleReviewManualSave(it, draftVal);
+                            }}
+                            style={{ width: "100%", fontSize: "0.9rem", fontWeight: 600 }}
+                            aria-label={`${it.key} (${reviewModal.lang})`}
+                          />
                         </div>
                       </div>
                       {it.note && (

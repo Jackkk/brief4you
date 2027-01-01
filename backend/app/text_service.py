@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import events
-from .models import AppMeta, LanguageDemand, UiText, UiTextHistory, utcnow
+from .models import AppMeta, LanguageDemand, UiText, UiTextCheck, UiTextHistory, utcnow
 from .schemas import iso8601
 
 SEED_PATH = Path(__file__).resolve().parent / "data" / "ui_texts_seed.json"
@@ -351,6 +351,18 @@ def apply_batch_updates(db: Session, changes: List[dict], actor: Optional[str]) 
         row.updated_by = actor
         updated_count += 1
         touched_keys.add(key)
+
+        # If this row was flagged in Review, editing it automatically marks it as "resolved" (Reviewed).
+        check = db.scalar(
+            select(UiTextCheck).where(
+                UiTextCheck.text_key == key,
+                UiTextCheck.platform == platform,
+                UiTextCheck.lang == lang,
+            )
+        )
+        if check is not None and check.status == "flagged":
+            check.status = "resolved"
+            check.updated_at = now
 
     if updated_count > 0:
         version = _bump_version_db(db)
