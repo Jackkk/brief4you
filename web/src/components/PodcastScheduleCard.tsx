@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { podcastSchedulesApi, rssFeedsApi } from "../api";
 import { useI18n } from "../i18n";
+import { VioletArtisan } from "./MicroDelight";
 import {
   PODCAST_LANGUAGES,
   type PodcastLanguage,
@@ -1149,6 +1150,7 @@ export default function PodcastScheduleCard({
                 <button
                   type="button"
                   className="small"
+                  style={isRunning ? { cursor: "wait" } : undefined}
                   disabled={isRunning || !s.plan_allowed}
                   data-tip={fr ? "Lancer immédiatement cette planification" : "Run this schedule right now"}
                   onClick={() => void handleRunNow(s)}
@@ -1159,13 +1161,33 @@ export default function PodcastScheduleCard({
                 <button
                   type="button"
                   className="secondary small"
+                  disabled={isRunning}
                   data-tip={fr ? "Modifier cette planification" : "Edit this schedule"}
                   onClick={() => startEdit(s)}
                 >
                   <IconEdit />
                   <span>{fr ? "Modifier" : "Edit"}</span>
                 </button>
-                {feedback?.id === s.id && (
+                {isRunning && (
+                  <span
+                    role="status"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                      fontSize: "0.84rem",
+                      color: "var(--muted)",
+                    }}
+                  >
+                    <VioletArtisan work="digging" size={32} />
+                    <span>
+                      {fr
+                        ? "Vérification des nouveautés & récupération des transcriptions…"
+                        : "Checking latest posts & fetching transcripts…"}
+                    </span>
+                  </span>
+                )}
+                {!isRunning && feedback?.id === s.id && (
                   <span className={feedback.tone === "ok" ? "sched-feedback ok" : "sched-feedback"}>
                     {feedback.text}
                   </span>
