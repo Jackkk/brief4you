@@ -115,13 +115,13 @@ def test_gemini_api_errors_have_clear_messages(client, fake_ai):
         assert expected in link["analysis_error"], link["analysis_error"]
 
 
-def test_gemini_retries_transient_errors_up_to_three_attempts(client, monkeypatch):
+def test_gemini_retries_transient_errors_up_to_three_retries(client, monkeypatch):
     calls = []
     sleeps = []
 
     def flaky(request, **options):
         calls.append(1)
-        if len(calls) < 3:
+        if len(calls) < 4:
             raise errors.ServerError(503, {"error": {"message": "overloaded"}})
         return '{"sections": [{"prompt_id": 1, "content": "ok"}, {"prompt_id": 2, "content": "ok"}, {"prompt_id": 3, "content": "ok"}]}'
 
@@ -130,11 +130,11 @@ def test_gemini_retries_transient_errors_up_to_three_attempts(client, monkeypatc
 
     res = gemini._ask("hello")
     assert '"sections"' in res
-    assert len(calls) == 3
+    assert len(calls) == 4
     assert sleeps == list(gemini.RETRY_BACKOFF_SECONDS)
 
 
-def test_gemini_stops_after_three_failed_transient_attempts(monkeypatch):
+def test_gemini_stops_after_three_failed_retries(monkeypatch):
     calls = []
 
     def always_timeout(request, **options):
@@ -147,7 +147,7 @@ def test_gemini_stops_after_three_failed_transient_attempts(monkeypatch):
     with pytest.raises(AnalysisError) as exc_info:
         gemini._ask("hello")
     assert exc_info.value.code == "provider_timeout"
-    assert len(calls) == 3
+    assert len(calls) == 4
 
 
 def test_gemini_does_not_retry_permanent_errors(monkeypatch):

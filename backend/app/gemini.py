@@ -17,8 +17,8 @@ from .errors import AnalysisError
 logger = logging.getLogger(__name__)
 _last_usage = threading.local()
 
-MAX_ATTEMPTS = 3
-RETRY_BACKOFF_SECONDS = (1.0, 2.0)  # wait before attempt 2 and attempt 3
+MAX_ATTEMPTS = 4  # 1 initial call + 3 silent retries on transient errors (e.g. 503 spikes)
+RETRY_BACKOFF_SECONDS = (2.0, 5.0, 10.0)  # wait before retry 1, retry 2, and retry 3
 RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 _sleep = time.sleep  # module-local alias so tests can stub retries without patching global time.sleep
 
