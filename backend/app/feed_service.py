@@ -617,7 +617,7 @@ def _post_to_podcast_source(db: Session, user: User, post: RssPost, feed: Option
         src.analysis = "\n\n".join(f"{s.get('title', '')}:\n{s.get('content', '')}" for s in post.analysis_sections)
         src.analysis_language = user.language
     if post.video_id:
-        meta = db.get(VideoMeta, post.video_id)
+        meta = db.scalar(select(VideoMeta).where(VideoMeta.video_id == post.video_id))
         if meta and meta.length_seconds and meta.length_seconds > 0:
             src.duration_seconds = int(meta.length_seconds)
         tr_row = db.scalar(select(VideoTranscript).where(VideoTranscript.video_id == post.video_id))
